@@ -1,0 +1,10 @@
+---
+description: Kullanıcı deneyimi
+alwaysApply: true
+---
+- Dokunma hedefi en az 44x44. Telefonda ve dikey tablette alt gezinme; geniş ekranda yan panel. Kırılım genişliğe göre yapılır, cihaz türüne göre değil.
+- Her ekranda yükleniyor, boş, hata ve çevrimdışı durumları tasarlanır.
+- WCAG 2.2 AA kontrast; ekran okuyucu etiketleri; hareketi azalt tercihi; yazı büyütmede taşma yok.
+- Renk tek başına anlam taşımaz (ikon veya metin eşlik eder).
+- Metinler i18n anahtarlarından gelir (tr, en; diğer dillerde en).
+- Geri alınamaz işlemler açık onay ister. Eğitim uyarısı görünür ama akışı kesmez.

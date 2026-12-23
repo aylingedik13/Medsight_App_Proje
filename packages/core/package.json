@@ -1,0 +1,8 @@
+{
+  "name": "@medsight/core",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\""
+  }
+}

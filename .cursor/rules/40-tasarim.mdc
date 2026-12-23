@@ -1,0 +1,12 @@
+---
+description: Front-end tasarım kalitesi
+globs: apps/mobile/**,packages/shared/theme/**
+alwaysApply: false
+---
+- Renk, boşluk, köşe ve yazı yalnızca token'lardan gelir; bileşende hex yazma.
+- Lacivert #0A192F / #112240, beyaz #FFFFFF / #F8FAFC. Klinik renkler: kritik, uyarı, güvenli, bilgi; iki temada ayrı tonlar.
+- Tek yazı ailesi: IBM Plex Sans (Türkçe karakter desteği); sayılarda tabular rakam.
+- Hiyerarşiyi boşluk ve ölçekle kur; her şeyi aynı karta koyma, süs gradyanı kullanma.
+- Keşif duygusu 3D sahnede yoğunlaşır; diğer ekranlar sakin kalır.
+- Referans görseller `design/referanslar/` altındadır; kopyalanmaz, yön gösterir.
+- Gezinme ve ekran düzeni için `design/referanslar/mobil-ekran-duzeni.md` esastır.

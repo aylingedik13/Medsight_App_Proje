@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18
+        env:
+          POSTGRES_USER: medsight
+          POSTGRES_PASSWORD: medsight
+          POSTGRES_DB: medsight
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U medsight -d medsight"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8.12.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      APP_ENV: development
+      DATABASE_URL: postgresql://medsight:medsight@localhost:5432/medsight
+      REDIS_URL: redis://localhost:6379
+      API_HOST: 127.0.0.1
+      API_PORT: 3001
+      LLM_API_KEY_DEV: ci-dev-key
+      LLM_API_KEY_PROD: ci-prod-key
+      DEV_MONTHLY_SPEND_CAP_USD: "5"
+      PROD_MONTHLY_SPEND_CAP_USD: "50"
+      PAID_FEATURES_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.30.1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Test
+        run: pnpm test
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

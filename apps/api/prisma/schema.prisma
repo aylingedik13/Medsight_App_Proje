@@ -1,0 +1,46 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model CaseRecord {
+  id            String   @id
+  schemaVersion Int      @map("schema_version")
+  title         String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("case_records")
+}
+
+model NoteRecord {
+  id            String   @id
+  schemaVersion Int      @map("schema_version")
+  body          String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("note_records")
+}
+
+model SummaryRecord {
+  id            String   @id
+  schemaVersion Int      @map("schema_version")
+  sourceId      String   @map("source_id")
+  text          String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("summary_records")
+}
+
+model ReferenceRecord {
+  id            String   @id
+  schemaVersion Int      @map("schema_version")
+  citation      String
+  url           String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("reference_records")
+}

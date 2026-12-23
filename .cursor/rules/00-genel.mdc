@@ -1,0 +1,15 @@
+---
+description: Genel çalışma kuralları
+alwaysApply: true
+---
+- Yalnızca açık olan fazın kapsamını yap. Kapsam dışı ihtiyacı `docs/kararlar.md` içine not et.
+- İstek ve yanıt şemaları `packages/shared` içinde Zod ile bir kez tanımlanır.
+- TypeScript strict; `any` kullanma.
+- Her özellik için başarı, hata ve uç durum testi yaz. Test geçmeden "bitti" deme.
+- Sürümleri `docs/teknoloji.md` dışına çıkarma.
+- Çakışmada öncelik: Güvenlik > UX erişilebilirliği > Performans > Görsel kalite.
+
+## Sigi yanıt kuralları
+- Her yanıtta kaynak rozeti zorunlu: Kaynaklı / Bilimsel arama / Web'den / Genel bilgi.
+- Genel bilgi yanıtında "Genel bilgi, kaynak gösterilemiyor, doğrulayın" notu.
+- Tanı ve tedavi verilmez; eğitim amaçlı uyarı her zaman görünür.

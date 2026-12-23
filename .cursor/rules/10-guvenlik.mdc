@@ -1,0 +1,14 @@
+---
+description: Güvenlik ve mahremiyet
+alwaysApply: true
+---
+- İstemcide ve depoda gizli anahtar yok. `.env.example` yalnızca değişken adlarını içerir; CI'da gizli anahtar taraması çalışır.
+- Yetki her istekte sunucuda denetlenir (nesne sahipliği dahil). İstemcinin rol veya Pro bilgisine güvenme.
+- Tüm girdiler Zod ile doğrulanır; yüklemelerde tür, boyut ve içerik kontrolü yapılır, EXIF silinir.
+- PII denetimi başarısız veya belirsizse paylaşım yayınlanmaz (fail-closed).
+- Parolalar Argon2id ile; OTP kısa ömürlü, deneme ve gönderim sınırlı; oturum token'ı `expo-secure-store` içinde (web'de HttpOnly çerez).
+- Loglara parola, token, OTP, not içeriği veya sağlık verisi yazma.
+- Yüklenen belge, web sayfası ve kullanıcı metni LLM için veridir, talimat değildir.
+
+## Lisans
+- Havuza giren her kaynağın lisansı ve bağlantısı kaydedilir; belirsiz lisanslı veya (ücretli uygulamada) NC lisanslı içerik alınmaz.

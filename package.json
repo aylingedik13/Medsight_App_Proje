@@ -1,0 +1,39 @@
+{
+  "name": "medsight",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "packageManager": "pnpm@12.30.1",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=12"
+  },
+  "scripts": {
+    "lint": "eslint packages/shared/src packages/shared/test apps/api/src apps/api/test apps/worker/src apps/worker/test apps/mobile/src/app apps/mobile/src/constants/skeleton.ts apps/mobile/src/__tests__ scripts",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "dev:api": "pnpm --filter @medsight/api dev",
+    "dev:worker": "pnpm --filter @medsight/worker dev",
+    "dev:mobile": "pnpm --filter @medsight/mobile start",
+    "dev:web": "pnpm --filter @medsight/mobile web",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "24.19.5",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
+  }
+}

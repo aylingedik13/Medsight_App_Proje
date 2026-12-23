@@ -1,0 +1,9 @@
+---
+description: Maliyet kontrolü
+alwaysApply: true
+---
+- Ücretli her çağrı (model, web araması, embedding, OCR, SMS) tek sarmalayıcıdan geçer; kullanıcı kotası ve küresel bütçe tavanı olmadan yazılmaz.
+- Yeni bir ücretli özellik varsayılan olarak kapalı veya sınırlı başlar.
+- Tavan dolunca ücretli özellikler kapanır, ücretsiz özellikler çalışır.
+- Toplu işlerde önce kuru çalıştırma ve tahmini maliyet gösterilir.
+- Sağlayıcı panelinde de tavan ve uyarı ayarlanır; yalnızca koda güvenilmez.

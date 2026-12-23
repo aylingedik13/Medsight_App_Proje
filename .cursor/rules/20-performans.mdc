@@ -1,0 +1,10 @@
+---
+description: Performans ve hız
+alwaysApply: true
+---
+Hedefler (orta segment Android):
+- Soğuk açılış < 3 sn; API p95 < 400 ms (AI hariç); liste kaydırma 60 fps; 3D en az 30 fps.
+- Listeler sanallaştırılır ve imleç tabanlı sayfalanır.
+- 3D ve ağır modüller tembel yüklenir; modeller glTF + Draco/meshopt, mobil sürüm < 10 MB.
+- Uzun işler (OCR, 2D-to-3D, özet) kuyrukta çalışır; istemci durum gösterir ve iptal edebilir.
+- AI yanıtları akışla (stream) gelir; kullanıcı başına maliyet kotası vardır.
