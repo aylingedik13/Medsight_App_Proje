@@ -20,6 +20,7 @@
     "src/components/ui/**/*.tsx",
     "src/components/shell/**/*.ts",
     "src/components/shell/**/*.tsx",
+    "src/components/branch-picker.tsx",
     "src/screens/**/*.ts",
     "src/screens/**/*.tsx",
     "src/auth/**/*.ts",

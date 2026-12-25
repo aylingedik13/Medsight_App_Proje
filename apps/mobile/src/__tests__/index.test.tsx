@@ -1,4 +1,4 @@
-import { t } from '@medsight/shared';
+import { seedBranchCatalog, t } from '@medsight/shared';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useWindowDimensions } from 'react-native';
 
@@ -40,6 +40,17 @@ describe('Faz 01 kabuk', () => {
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes('/branches') && !url.includes('suggest')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            categories: ['lisans', 'onlisans', 'health_worker', 'other'],
+            branches: seedBranchCatalog,
+          }),
+        };
+      }
       if (url.includes('/sigi/pool/')) {
         return {
           ok: true,
@@ -87,14 +98,29 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Dilinizi seçin')).toBeTruthy();
     await fireEvent.press(screen.getByText('Devam'));
     expect(screen.getByText('Bölümünü seç')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText('Önce kategoriyi seçin')).toBeTruthy();
+    });
+    expect(screen.getByText('Lisans')).toBeTruthy();
+    expect(screen.getByText('Ön lisans')).toBeTruthy();
+    expect(screen.getByText('Sağlık çalışanı')).toBeTruthy();
+    expect(screen.getByText('Diğer / Meraklı')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Ön lisans'));
+    expect(screen.getByLabelText('Branş ara')).toBeTruthy();
     expect(screen.getByText('Anestezi')).toBeTruthy();
     expect(screen.getByText('Listede yok, ekle')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Branş ara'), 'anestezi');
+    expect(screen.getByText('Anestezi')).toBeTruthy();
+    expect(screen.queryByText('Diyaliz')).toBeNull();
   });
 
   it('ana kabukta menü, çipler ve Takip et vardır', async () => {
     useAppStore.setState({ onboardingComplete: true });
     await render(<IndexScreen />);
     expect(screen.getByLabelText('Menüyü aç')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT')).toBeTruthy();
+    expect(screen.queryByText('Hemşirelik')).toBeNull();
     expect(screen.getByText('Tümü')).toBeTruthy();
     expect(screen.getAllByText('Takip et').length).toBeGreaterThan(0);
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
@@ -151,8 +177,8 @@ describe('Faz 01 kabuk', () => {
   it('hata durumunda yeniden dene gösterir', async () => {
     useAppStore.setState({ onboardingComplete: true, screenStatus: 'error' });
     await render(<IndexScreen />);
-    expect(screen.getByText('Bir sorun oluştu')).toBeTruthy();
-    expect(screen.getByText('Yeniden dene')).toBeTruthy();
+    expect(screen.getByText('İçerik yüklenemedi')).toBeTruthy();
+    expect(screen.getByText('Tekrar dene')).toBeTruthy();
   });
 
   it('çevrimdışı durumunu gösterir', async () => {
@@ -280,9 +306,9 @@ describe('Faz 01 kabuk', () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'pool' });
     await render(<IndexScreen />);
     await waitFor(() => {
-      expect(screen.getByText('Bir sorun oluştu')).toBeTruthy();
+      expect(screen.getByText('İçerik yüklenemedi')).toBeTruthy();
     });
-    expect(screen.getByText('Yeniden dene')).toBeTruthy();
+    expect(screen.getByText('Tekrar dene')).toBeTruthy();
   });
 
   it('havuz ekranı çevrimdışıyken kayıt yüklemez', async () => {
@@ -307,6 +333,7 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Sigi')).toBeTruthy();
     expect(screen.getByText('Eğitim amaçlı yardımcı · tanı koymaz')).toBeTruthy();
     expect(screen.getByText('Eğitim amaçlıdır; tanı veya tedavi değildir.')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
     expect(screen.getByLabelText("Sigi'ye sor")).toBeTruthy();
   });
 

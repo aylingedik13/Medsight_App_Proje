@@ -18,7 +18,6 @@ import {
   unfreezeSchema,
   deleteRequestSchema,
   type DeclaredRole,
-  type ProfileBranch,
 } from '@medsight/shared';
 import { randomUUID } from 'node:crypto';
 import {
@@ -75,8 +74,18 @@ export function createIdentityService(
   store: IdentityStore,
   sms: SmsAdapter,
   now: () => number = Date.now,
-  hooks?: { beforeSms?: (phone: string) => Promise<void>; onAnonymized?: (userId: string) => void },
+  hooks?: {
+    beforeSms?: (phone: string) => Promise<void>;
+    onAnonymized?: (userId: string) => void;
+    isActiveBranch?: (id: string) => boolean;
+  },
 ) {
+  function assertActiveBranch(id: string) {
+    const allowed = hooks?.isActiveBranch ? hooks.isActiveBranch(id) : true;
+    if (!allowed) {
+      throw new AuthError('Branş seçilemedi');
+    }
+  }
   function issueSession(user: UserRecord, deviceId: string): AuthTokens {
     const accessToken = randomToken();
     const refreshToken = randomToken();
@@ -165,6 +174,7 @@ export function createIdentityService(
       const parsed = registerEmailSchema.parse(input);
       const username = normalizeUsername(parsed.username);
       if (!username) throw new AuthError('Kullanıcı adı geçersiz');
+      assertActiveBranch(parsed.branch);
       const user: UserRecord = {
         id: randomUUID(),
         email: parsed.email.toLowerCase(),
@@ -270,6 +280,7 @@ export function createIdentityService(
         if (!username || !parsed.displayName || !parsed.declaredRole || !parsed.branch || parsed.adultConfirmed !== true) {
           throw new AuthError('Kayıt için kullanıcı adı, rol, branş ve yaş onayı gerekli');
         }
+        assertActiveBranch(parsed.branch);
         user = {
           id: randomUUID(),
           email: null,
@@ -338,7 +349,10 @@ export function createIdentityService(
       const next = { ...user };
       if (parsed.displayName) next.displayName = parsed.displayName;
       if (parsed.declaredRole) next.declaredRole = parsed.declaredRole as DeclaredRole;
-      if (parsed.branch) next.branch = parsed.branch as ProfileBranch;
+      if (parsed.branch) {
+        assertActiveBranch(parsed.branch);
+        next.branch = parsed.branch;
+      }
       if (parsed.classYear) next.classYear = parsed.classYear;
       if (parsed.username) {
         const username = normalizeUsername(parsed.username);

@@ -11,11 +11,11 @@ Bağımlılık: Faz 01
 - [x] Rol seçimi: öğrenci, çalışan, meraklı (doğrulanmamış beyan olarak)
 - [x] 2FA (TOTP + kurtarma kodları), oturum listesi ve iptali
 - [x] Dondurma ve geri döndürme; 30 gün beklemeli silme ve anonimleştirme
-- [ ] Branş seçimi iki kademeli: önce kategori (Lisans / Ön lisans / Sağlık çalışanı / Diğer-Meraklı), sonra o kategoriye ait branş listesi; arama kutusu zorunlu
-- [ ] Lisans örnekleri: Tıp, Diş Hekimliği, Eczacılık, Hemşirelik, Ebelik, Fizyoterapi ve Rehabilitasyon, Beslenme ve Diyetetik, Ergoterapi, Odyoloji, Dil ve Konuşma Terapisi, Sağlık Yönetimi, Acil Yardım ve Afet Yönetimi, Gerontoloji 
-- [ ] Ön lisans örnekleri: Tıbbi Laboratuvar Teknikleri, Anestezi, İlk ve Acil Yardım, Ameliyathane Hizmetleri, Tıbbi Görüntüleme Teknikleri, Radyoterapi, Ağız ve Diş Sağlığı, Eczane Hizmetleri, Fizyoterapi, Yaşlı Bakımı, Diyaliz, Odyometri, Patoloji Laboratuvar Teknikleri, Tıbbi Dokümantasyon (liste resmî program adlarıyla doğrulanır)
-- [ ] Branş listesi koda gömülmez; veri dosyasından gelir, yönetici ekranından güncellenir
-- [ ] Her listede "Listede yok, ekle": kullanıcının yazdığı ad kaydedilir, yönetici onaylayınca listeye girer
+- [x] Branş seçimi iki kademeli: önce kategori (Lisans / Ön lisans / Sağlık çalışanı / Diğer-Meraklı), sonra o kategoriye ait branş listesi; arama kutusu zorunlu
+- [x] Lisans örnekleri: Tıp, Diş Hekimliği, Eczacılık, Hemşirelik, Ebelik, Fizyoterapi ve Rehabilitasyon, Beslenme ve Diyetetik, Ergoterapi, Odyoloji, Dil ve Konuşma Terapisi, Sağlık Yönetimi, Acil Yardım ve Afet Yönetimi, Gerontoloji 
+- [x] Ön lisans örnekleri: Tıbbi Laboratuvar Teknikleri, Anestezi, İlk ve Acil Yardım, Ameliyathane Hizmetleri, Tıbbi Görüntüleme Teknikleri, Radyoterapi, Ağız ve Diş Sağlığı, Eczane Hizmetleri, Fizyoterapi, Yaşlı Bakımı, Diyaliz, Odyometri, Patoloji Laboratuvar Teknikleri, Tıbbi Dokümantasyon (liste resmî program adlarıyla doğrulanır)
+- [x] Branş listesi koda gömülmez; veri dosyasından gelir, yönetici ekranından güncellenir
+- [x] Her listede "Listede yok, ekle": kullanıcının yazdığı ad kaydedilir, yönetici onaylayınca listeye girer
 - [x] Oturum süresi: erişim token’ı ömrü ve yenileme; "tüm cihazlardan çıkış"
 - [x] Şüpheli giriş veya parola/OTP değişiminde eski oturumların iptali
 - [x] Silme öncesi açık onay ve geri dönüş süresi bilgisi; anonimleştirme ve yasal saklama sınırları

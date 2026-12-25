@@ -1,5 +1,7 @@
 # Durum
 
+Faz 02 branş seçimi düzeltildi: kategori sonra branş, katalog `packages/shared/data/branches.json` dosyasından gelir, arama ve “Listede yok, ekle” vardır, öneri yönetici onayından sonra listeye girer, kayıtlar branş kimliğiyle bağlanır.
+
 Faz 06 bilgi havuzu ve kalite güvencesi kuruldu: sohbet ve paylaşım adayları `inceleme_bekliyor` girer, yönetici web panelinde onaylar, çelişki/çift kayıt/kırık bağlantı işaretlenir, referans yenileme denetim kaydına yazılır. Mobilde kullanıcı yalnızca kendi öneri durumunu görür.
 
 Faz 05 Sigi çekirdeği, Faz 04 çevrimdışı dayanıklılık ve not kasası, Faz 03 güvenlik kapısı, Faz 02 kimlik, Faz 01 kabuk ve Faz 00 iskeleti duruyor.

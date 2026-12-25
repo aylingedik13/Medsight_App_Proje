@@ -8,7 +8,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "eslint src/app src/auth src/components/ui src/components/shell src/screens src/state src/theme src/i18n src/upload src/vault src/__tests__",
+    "lint": "eslint src/app src/auth src/components/ui src/components/shell src/components/branch-picker.tsx src/screens src/state src/theme src/i18n src/upload src/vault src/__tests__",
     "typecheck": "tsc --noEmit",
     "test": "jest --watchAll=false"
   },

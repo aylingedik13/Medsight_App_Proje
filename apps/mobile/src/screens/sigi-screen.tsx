@@ -453,6 +453,9 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
         <AppText tokens={tokens} size="sm" tone="muted">
           {t('sigiEducationLine')}
         </AppText>
+        <AppText tokens={tokens} size="sm" tone="muted">
+          {t('educationWarning')}
+        </AppText>
       </ScrollView>
 
       {citation ? (

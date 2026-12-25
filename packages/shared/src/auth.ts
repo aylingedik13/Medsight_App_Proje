@@ -1,9 +1,9 @@
 import { z } from 'zod';
+import { branchIdSchema } from './branches.ts';
 
 export const RESERVED_USERNAMES = ['admin', 'sigi', 'medsight', 'support', 'root'] as const;
 
-export const profileBranches = ['medicine', 'nursing', 'pharmacy', 'midwifery'] as const;
-export type ProfileBranch = (typeof profileBranches)[number];
+export type ProfileBranch = string;
 
 export const declaredRoles = ['student', 'worker', 'enthusiast'] as const;
 export type DeclaredRole = (typeof declaredRoles)[number];
@@ -53,7 +53,7 @@ export const registerEmailSchema = z.object({
   username: usernameSchema,
   displayName: z.string().trim().min(2).max(80),
   declaredRole: z.enum(declaredRoles),
-  branch: z.enum(profileBranches),
+  branch: branchIdSchema,
   adultConfirmed: z.literal(true),
   deviceId: z.string().trim().min(8).max(80),
 });
@@ -76,7 +76,7 @@ export const otpVerifySchema = z.object({
   username: usernameSchema.optional(),
   displayName: z.string().trim().min(2).max(80).optional(),
   declaredRole: z.enum(declaredRoles).optional(),
-  branch: z.enum(profileBranches).optional(),
+  branch: branchIdSchema.optional(),
   adultConfirmed: z.literal(true).optional(),
 });
 
@@ -94,7 +94,7 @@ export const profileUpdateSchema = z.object({
   displayName: z.string().trim().min(2).max(80).optional(),
   username: usernameSchema.optional(),
   declaredRole: z.enum(declaredRoles).optional(),
-  branch: z.enum(profileBranches).optional(),
+  branch: branchIdSchema.optional(),
   classYear: z.number().int().min(1).max(8).optional(),
 });
 
@@ -129,7 +129,7 @@ export const publicProfileSchema = z.object({
   displayName: z.string().min(2),
   declaredRole: z.enum(declaredRoles),
   role: z.enum(accountRoles),
-  branch: z.enum(profileBranches),
+  branch: branchIdSchema,
   classYear: z.number().int().nullable(),
   status: z.enum(['active', 'frozen', 'pending_deletion', 'anonymized']),
   totpEnabled: z.boolean(),

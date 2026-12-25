@@ -50,6 +50,7 @@ type AppState = {
   toggleTheme: (system: ThemeName) => void;
   setOnboardingStep: (step: 'language' | 'department') => void;
   toggleDepartment: (id: string) => void;
+  setSelectedBranch: (id: string) => void;
   addCustomDepartment: (label: string) => void;
   completeOnboarding: () => void;
   setDrawerOpen: (open: boolean) => void;
@@ -94,6 +95,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         : [...selected, id],
     });
   },
+  setSelectedBranch: (id) => set({ selectedDepartments: [id] }),
   addCustomDepartment: (label) => {
     const trimmed = label.trim();
     if (!trimmed) return;

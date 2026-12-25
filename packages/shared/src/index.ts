@@ -57,6 +57,32 @@ export {
 } from './departments.ts';
 export type { DepartmentId } from './departments.ts';
 export {
+  BRANCH_SCHEMA_VERSION,
+  branchAdminUpdateSchema,
+  branchCategories,
+  branchCatalogFileSchema,
+  branchIdSchema,
+  branchLabel,
+  branchListResponseSchema,
+  branchRecordSchema,
+  branchSuggestSchema,
+  branchSuggestionReviewSchema,
+  branchSuggestionSchema,
+  filterBranches,
+  findBranch,
+  isActiveBranchId,
+  listActiveBranches,
+  seedBranchCatalog,
+  slugifyBranchId,
+} from './branches.ts';
+export type {
+  BranchCategory,
+  BranchListResponse,
+  BranchRecord,
+  BranchSuggestInput,
+  BranchSuggestion,
+} from './branches.ts';
+export {
   ACCESS_TOKEN_TTL_MS,
   DELETION_GRACE_MS,
   GENERIC_AUTH_ERROR,
@@ -76,7 +102,6 @@ export {
   otpVerifySchema,
   passwordChangeSchema,
   phoneChangeConfirmSchema,
-  profileBranches,
   profileUpdateSchema,
   publicProfileSchema,
   refreshSchema,

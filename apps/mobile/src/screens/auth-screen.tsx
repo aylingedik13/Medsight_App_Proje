@@ -1,12 +1,10 @@
 import {
   authSuccessSchema,
   declaredRoles,
-  profileBranches,
   radius,
   spacing,
   touchTarget,
   type DeclaredRole,
-  type ProfileBranch,
   type ThemeTokens,
 } from '@medsight/shared';
 import { useState } from 'react';
@@ -14,6 +12,7 @@ import { Pressable, ScrollView, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { apiBase, getDeviceId, saveTokens } from '@/auth/session';
+import { BranchPicker } from '@/components/branch-picker';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { useCopy } from '@/i18n/use-copy';
@@ -25,17 +24,11 @@ const roleKey: Record<DeclaredRole, 'roleStudent' | 'roleWorker' | 'roleEnthusia
   enthusiast: 'roleEnthusiast',
 };
 
-const branchKey: Record<ProfileBranch, 'branchMedicine' | 'branchNursing' | 'branchPharmacy' | 'branchMidwifery'> = {
-  medicine: 'branchMedicine',
-  nursing: 'branchNursing',
-  pharmacy: 'branchPharmacy',
-  midwifery: 'branchMidwifery',
-};
-
 export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
   const setAuthenticated = useAppStore((state) => state.setAuthenticated);
   const setProfile = useAppStore((state) => state.setProfile);
+  const selectedDepartments = useAppStore((state) => state.selectedDepartments);
   const [mode, setMode] = useState<'login' | 'register' | 'otp' | 'unfreeze'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -45,7 +38,7 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
   const [otp, setOtp] = useState('');
   const [totp, setTotp] = useState('');
   const [role, setRole] = useState<DeclaredRole>('student');
-  const [branch, setBranch] = useState<ProfileBranch>('nursing');
+  const [branch, setBranch] = useState<string>(selectedDepartments[0] ?? 'nursing');
   const [adult, setAdult] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -188,9 +181,7 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
             {declaredRoles.map((item) => (
               <Choice key={item} tokens={tokens} label={t(roleKey[item])} selected={role === item} onPress={() => setRole(item)} />
             ))}
-            {profileBranches.map((item) => (
-              <Choice key={item} tokens={tokens} label={t(branchKey[item])} selected={branch === item} onPress={() => setBranch(item)} />
-            ))}
+            <BranchPicker tokens={tokens} value={branch} onChange={setBranch} />
             <Choice tokens={tokens} label={t('adultConfirm')} selected={adult} onPress={() => setAdult((value) => !value)} />
           </>
         ) : null}

@@ -1,17 +1,18 @@
 import {
   declaredRoles,
-  profileBranches,
   radius,
   spacing,
   touchTarget,
+  type BranchRecord,
+  type BranchSuggestion,
   type DeclaredRole,
-  type ProfileBranch,
   type ThemeTokens,
 } from '@medsight/shared';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { apiFetch, clearTokens, saveTokens } from '@/auth/session';
+import { BranchPicker } from '@/components/branch-picker';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { useCopy } from '@/i18n/use-copy';
@@ -33,7 +34,9 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
   const [username, setUsername] = useState(profile?.username ?? '');
   const [role, setRole] = useState<DeclaredRole>((profile?.declaredRole as DeclaredRole) ?? 'student');
-  const [branch, setBranch] = useState<ProfileBranch>((profile?.branch as ProfileBranch) ?? 'nursing');
+  const [branch, setBranch] = useState<string>(profile?.branch ?? 'nursing');
+  const [branchCatalog, setBranchCatalog] = useState<BranchRecord[]>([]);
+  const [suggestions, setSuggestions] = useState<BranchSuggestion[]>([]);
   const [classYear, setClassYear] = useState(profile?.classYear ? String(profile.classYear) : '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -57,6 +60,27 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
         const body: unknown = await response.json();
         if (body && typeof body === 'object' && 'sessions' in body && Array.isArray(body.sessions)) {
           setSessions(body.sessions.filter(isSessionItem));
+        }
+        if (profile?.role === 'admin' && Platform.OS === 'web') {
+          const catalogResponse = await apiFetch('/branches?all=1');
+          const suggestionResponse = await apiFetch('/branches/suggestions');
+          if (catalogResponse.ok) {
+            const catalogBody: unknown = await catalogResponse.json();
+            if (catalogBody && typeof catalogBody === 'object' && 'branches' in catalogBody && Array.isArray(catalogBody.branches)) {
+              setBranchCatalog(catalogBody.branches.filter(isBranchRecord));
+            }
+          }
+          if (suggestionResponse.ok) {
+            const suggestionBody: unknown = await suggestionResponse.json();
+            if (
+              suggestionBody &&
+              typeof suggestionBody === 'object' &&
+              'suggestions' in suggestionBody &&
+              Array.isArray(suggestionBody.suggestions)
+            ) {
+              setSuggestions(suggestionBody.suggestions.filter(isSuggestion));
+            }
+          }
         }
         if (!cancelled) setStatus('ready');
       } catch {
@@ -196,8 +220,18 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
         onPress={() => setSigiAdminUpload(!sigiAdminUpload)}
       />
       {status === 'loading' ? <AppText tokens={tokens}>{t('loading')}</AppText> : null}
-      {status === 'offline' ? <AppText tokens={tokens}>{t('offlineBody')}</AppText> : null}
-      {status === 'error' ? <AppText tokens={tokens}>{t('errorTitle')}</AppText> : null}
+      {status === 'offline' ? (
+        <>
+          <AppText tokens={tokens}>{t('offlineTitle')}</AppText>
+          <AppText tokens={tokens}>{t('offlineBody')}</AppText>
+        </>
+      ) : null}
+      {status === 'error' ? (
+        <>
+          <AppText tokens={tokens}>{t('errorTitle')}</AppText>
+          <AppText tokens={tokens}>{t('errorBody')}</AppText>
+        </>
+      ) : null}
 
       <Field tokens={tokens} label={t('displayName')} value={displayName} onChange={setDisplayName} />
       <Field tokens={tokens} label={t('username')} value={username} onChange={setUsername} />
@@ -205,10 +239,65 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
       {declaredRoles.map((item) => (
         <Choice key={item} tokens={tokens} label={t(roleLabel[item])} selected={role === item} onPress={() => setRole(item)} />
       ))}
-      {profileBranches.map((item) => (
-        <Choice key={item} tokens={tokens} label={t(branchLabel[item])} selected={branch === item} onPress={() => setBranch(item)} />
-      ))}
+      <BranchPicker tokens={tokens} value={branch} onChange={setBranch} />
       <AppButton tokens={tokens} label={t('saveProfile')} onPress={() => void saveProfile()} />
+      {profile?.role === 'admin' && Platform.OS === 'web' ? (
+        <View style={{ gap: spacing.sm }}>
+          <AppText tokens={tokens} weight="semibold">
+            {t('branchAdminTitle')}
+          </AppText>
+          <AppText tokens={tokens} tone="muted">
+            {t('branchAdminHint')}
+          </AppText>
+          {suggestions.map((item) => (
+            <View key={item.id} style={{ gap: spacing.sm }}>
+              <AppText tokens={tokens}>
+                {item.name} · {t('branchPending')}
+              </AppText>
+              <AppButton
+                tokens={tokens}
+                label={t('branchApprove')}
+                onPress={() => {
+                  void apiFetch('/branches/suggestions/review', {
+                    method: 'POST',
+                    body: JSON.stringify({ schema_version: 1, suggestionId: item.id, decision: 'onayli' }),
+                  }).then(() => setSuggestions((current) => current.filter((entry) => entry.id !== item.id)));
+                }}
+              />
+              <AppButton
+                tokens={tokens}
+                variant="secondary"
+                label={t('branchReject')}
+                onPress={() => {
+                  void apiFetch('/branches/suggestions/review', {
+                    method: 'POST',
+                    body: JSON.stringify({ schema_version: 1, suggestionId: item.id, decision: 'reddedildi' }),
+                  }).then(() => setSuggestions((current) => current.filter((entry) => entry.id !== item.id)));
+                }}
+              />
+            </View>
+          ))}
+          {branchCatalog.map((item) => (
+            <AppButton
+              key={item.id}
+              tokens={tokens}
+              variant="secondary"
+              label={`${item.nameTr} · ${item.active ? t('branchDeactivate') : t('branchActivate')}`}
+              onPress={() => {
+                void apiFetch(`/branches/${item.id}`, {
+                  method: 'PATCH',
+                  body: JSON.stringify({ schema_version: 1, active: !item.active }),
+                }).then(async (response) => {
+                  if (!response.ok) return;
+                  setBranchCatalog((current) =>
+                    current.map((entry) => (entry.id === item.id ? { ...entry, active: !entry.active } : entry)),
+                  );
+                });
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
 
       <Field tokens={tokens} label={t('currentPassword')} value={currentPassword} onChange={setCurrentPassword} secure />
       <Field tokens={tokens} label={t('newPassword')} value={newPassword} onChange={setNewPassword} secure />
@@ -340,12 +429,35 @@ const roleLabel: Record<DeclaredRole, 'roleStudent' | 'roleWorker' | 'roleEnthus
   enthusiast: 'roleEnthusiast',
 };
 
-const branchLabel: Record<ProfileBranch, 'branchMedicine' | 'branchNursing' | 'branchPharmacy' | 'branchMidwifery'> = {
-  medicine: 'branchMedicine',
-  nursing: 'branchNursing',
-  pharmacy: 'branchPharmacy',
-  midwifery: 'branchMidwifery',
-};
+function isBranchRecord(value: unknown): value is BranchRecord {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      'id' in value &&
+      'nameTr' in value &&
+      'nameEn' in value &&
+      'category' in value &&
+      'active' in value &&
+      typeof value.id === 'string' &&
+      typeof value.nameTr === 'string' &&
+      typeof value.nameEn === 'string' &&
+      typeof value.category === 'string' &&
+      typeof value.active === 'boolean',
+  );
+}
+
+function isSuggestion(value: unknown): value is BranchSuggestion {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      'id' in value &&
+      'name' in value &&
+      'category' in value &&
+      'status' in value &&
+      typeof value.id === 'string' &&
+      typeof value.name === 'string',
+  );
+}
 
 async function persistTokens(body: unknown) {
   if (

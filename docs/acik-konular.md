@@ -16,7 +16,7 @@
 | Kapsam | Tek sürüm için çok geniş. | MVP: Faz 00-06. |
 | 18 yaş altı | Uygulama genel meraklılara açık; yaş sınırı tanımsız. | **Karar gerekiyor.** Faz 02'den önce yaş sınırı veya ebeveyn onayı belirlenir. |
 | Yurt dışına veri aktarımı | Dış AI/OCR servisi kişisel veriyi yurt dışında işleyebilir. | Sağlayıcı seçilmeden önce KVKK için hukukçuya danışılır. |
-| Branşlar | Planda dört branş var (tıp, hemşirelik, eczacılık, ebelik). | **Karar gerekiyor.** İlk sürümde hangileri açılacak? Vaka şablonları (Faz 09) buna göre. |
+| Branşlar | Katalog artık veri dosyasındadır; ilk sürümde hangilerinin `aktif` kalacağı ürün kararıdır. | Yönetici pasife alabilir. Vaka şablonları (Faz 09) açık kalan kimliklere göre yazılır. |
 | Bilgi havuzuna sohbetten kayıt | Sohbetten gelen bilgi yanlış veya kişisel veri içerebilir. | Otomatik onay yok; yalnızca insan onayı. |
 | Diş hekimliği | Ortak havuz şemasında `dentistry` branşı geçiyor, ama planda dört branş var. | **Karar gerekiyor.** İlk sürümdeki branşlara dahil mi? |
 | DergiPark ve benzeri sitelerin kullanım koşulları | Makale lisansları dergiden dergiye değişir, üst veri alımı tam metin saklama izni anlamına gelmez. | Toplu alımdan önce her kaynağın kullanım koşulları ve lisansı kontrol edilir; hukukçu görüşü alınır. |

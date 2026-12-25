@@ -1,7 +1,8 @@
 import {
-  departmentCatalog,
-  departmentLabel,
+  branchLabel,
+  findBranch,
   radius,
+  seedBranchCatalog,
   spacing,
   touchTarget,
   type ThemeTokens,
@@ -14,15 +15,9 @@ import { AppText } from '@/components/ui/app-text';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
 
-function selectedDepartmentLabel(
-  id: string,
-  locale: string,
-  extras: { id: string; labelTr: string; labelEn: string }[],
-): string {
-  const item = [...departmentCatalog.lisans, ...departmentCatalog.onlisans, ...extras].find(
-    (entry) => entry.id === id,
-  );
-  return item ? departmentLabel(locale, item) : id;
+function selectedDepartmentLabel(id: string, locale: string): string {
+  const item = findBranch(seedBranchCatalog, id);
+  return item ? branchLabel(locale, item) : id;
 }
 
 export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
@@ -33,21 +28,11 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
   const setProfile = useAppStore((state) => state.setProfile);
   const setRoute = useAppStore((state) => state.setRoute);
   const departments = useAppStore((state) => state.selectedDepartments);
-  const extras = useAppStore((state) => state.customDepartments);
   const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
   const [poolPending, setPoolPending] = useState(0);
-  const branchLabel =
-    profile?.branch === 'medicine'
-      ? t('branchMedicine')
-      : profile?.branch === 'pharmacy'
-        ? t('branchPharmacy')
-        : profile?.branch === 'midwifery'
-          ? t('branchMidwifery')
-          : t('branchNursing');
-  const yearLabel = profile?.classYear ? `${branchLabel}-${profile.classYear}` : branchLabel;
-  const departmentChip = departments[0]
-    ? selectedDepartmentLabel(departments[0], locale, extras)
-    : null;
+  const resolvedBranch = selectedDepartmentLabel(profile?.branch ?? departments[0] ?? 'nursing', locale);
+  const yearLabel = profile?.classYear ? `${resolvedBranch}-${profile.classYear}` : resolvedBranch;
+  const departmentChip = departments[0] ? selectedDepartmentLabel(departments[0], locale) : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +95,7 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
   if (status === 'offline' && !profile) {
     return (
       <View style={{ padding: spacing.lg, gap: spacing.md }}>
+        <AppText tokens={tokens}>{t('offlineTitle')}</AppText>
         <AppText tokens={tokens}>{t('offlineBody')}</AppText>
       </View>
     );
@@ -117,8 +103,9 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
 
   if (status === 'error' && !profile) {
     return (
-      <View style={{ padding: spacing.lg }}>
+      <View style={{ padding: spacing.lg, gap: spacing.md }}>
         <AppText tokens={tokens}>{t('errorTitle')}</AppText>
+        <AppText tokens={tokens}>{t('errorBody')}</AppText>
       </View>
     );
   }
@@ -150,7 +137,7 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>
           <Chip tokens={tokens} label={t('academicPending')} accent />
           <Chip tokens={tokens} label={yearLabel} />
-          {departmentChip && departmentChip !== branchLabel ? (
+          {departmentChip && departmentChip !== resolvedBranch ? (
             <Chip tokens={tokens} label={departmentChip} />
           ) : null}
         </View>

@@ -24,6 +24,8 @@ import { createNotesService, type NotesService } from './notes/service.ts';
 import { createMockLlmAdapter, type LlmAdapter } from './sigi/llm.ts';
 import { registerSigiRoutes } from './sigi/routes.ts';
 import { createSigiService, type SigiService } from './sigi/service.ts';
+import { registerBranchRoutes } from './branches/routes.ts';
+import { createBranchService, type BranchService } from './branches/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -33,6 +35,7 @@ export type AppDeps = HealthDeps & {
   cost?: CostService;
   audit?: AuditLog;
   notes?: NotesService;
+  branches?: BranchService;
   sigi?: SigiService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
@@ -58,6 +61,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     });
   const sms = createMockSmsAdapter();
   const notesStore = createNotesMemoryStore();
+  let branchCatalog = deps.branches;
   const identity =
     deps.identity ??
     createIdentityService(createMemoryStore(), sms, Date.now, {
@@ -74,8 +78,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       onAnonymized: (userId) => {
         notesStore.deleteByOwner(userId);
       },
+      isActiveBranch: (id) => (branchCatalog ? branchCatalog.isActive(id) : true),
     });
+  const branches = deps.branches ?? createBranchService(identity);
+  branchCatalog = branches;
   await registerAuthRoutes(app, identity);
+  await registerBranchRoutes(app, branches);
   const notes = deps.notes ?? createNotesService(notesStore, identity);
   await registerNotesRoutes(app, notes);
   const audit = deps.audit ?? createMemoryAuditLog();

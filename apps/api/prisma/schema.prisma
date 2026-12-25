@@ -152,3 +152,24 @@ model UserNote {
   @@index([ownerId])
   @@map("user_notes")
 }
+
+model Branch {
+  id       String  @id
+  nameTr   String  @map("name_tr")
+  nameEn   String  @map("name_en")
+  category String
+  active   Boolean @default(true)
+
+  @@map("branches")
+}
+
+model BranchSuggestion {
+  id        String   @id
+  name      String
+  category  String
+  status    String
+  ownerId   String?  @map("owner_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("branch_suggestions")
+}
