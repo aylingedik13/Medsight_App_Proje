@@ -621,6 +621,37 @@ describe('Faz 01 kabuk', () => {
     expect(screen.queryByText('Yönetici modu açık')).toBeNull();
   });
 
+  it('kişisel dosyada rıza olmadan havuza öneri gitmez', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/sigi/personal-files') && init?.method === 'POST') {
+        return { ok: true, status: 200, json: async () => ({ id: 'file-1' }) };
+      }
+      if (url.includes('/sigi/contributions/mine')) {
+        return { ok: true, status: 200, json: async () => ({ schema_version: 1, contributions: [] }) };
+      }
+      if (url.includes('/sigi/quota')) {
+        return { ok: true, status: 200, json: async () => ({ used: 0, limit: 20 }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'sigi' });
+    await render(<IndexScreen />);
+    fireEvent.press(screen.getByLabelText('Kişisel dosya yükle'));
+    await waitFor(() => {
+      expect(screen.getByText('Ortak havuza öner')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByLabelText('Ortak havuza öner'));
+    await waitFor(() => {
+      expect(screen.getByText('Paylaşım rızası')).toBeTruthy();
+    });
+    expect(screen.getByText('Bu dosyayı paylaşma hakkım var, ortak havuzda kullanılmasına izin veriyorum')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Rıza ver ve öner'));
+    await waitFor(() => {
+      expect(screen.getByText('Rıza vermeden dosya karantinaya alınmaz.')).toBeTruthy();
+    });
+  });
+
   it('yönetici Sigi panelinde dosya yükleme ve teyit kartını görür', async () => {
     useAppStore.setState({
       onboardingComplete: true,

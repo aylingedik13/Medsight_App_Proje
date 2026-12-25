@@ -4,12 +4,19 @@ import {
   chunkText,
   citationSchema,
   clipResponse,
+  CONTRIBUTION_DAILY_LIMIT,
+  CONTRIBUTION_REPEAT_LIMIT_MESSAGE,
   containsUnsourcedClinicalDetail,
+  contributionProcessSchema,
+  contributionProposeSchema,
+  contributionWithdrawSchema,
   decodeUploadText,
   detectEmergency,
+  extractContribution,
   faqCacheKey,
   GENERAL_KNOWLEDGE_NOTE,
   groundSourcedText,
+  looksCopyrightedMaterial,
   personalFileSchema,
   poolApproveSchema,
   poolFromChatSchema,
@@ -31,7 +38,11 @@ import {
   verifyPoolCandidate,
   type BulkJob,
   type Citation,
+  type ContributionStatus,
+  type ContributionView,
+  type ExtractionResult,
   type IngestResult,
+  type KnowledgeCard,
   type PoolOrigin,
   type PoolRecordView,
   type PoolScope,
@@ -142,8 +153,31 @@ export function createSigiService(deps: {
   const cache = new Map<string, CacheEntry>();
   const daily = new Map<string, number>();
   const questions = new Map<string, StoredQuestion>();
-  const personalFiles = new Map<string, { ownerId: string; text: string }>();
+  const personalFiles = new Map<string, { ownerId: string; text: string; title: string }>();
   const jobs = new Map<string, BulkJob>();
+  const contributions = new Map<
+    string,
+    {
+      id: string;
+      ownerId: string;
+      personalFileId: string;
+      title: string;
+      text: string;
+      sourceUrl: string;
+      license: string;
+      doi: string;
+      pmid: string;
+      topic: string;
+      branch: string;
+      level: string;
+      language: string;
+      status: ContributionStatus;
+      extraction: ExtractionResult | null;
+      poolRecordIds: string[];
+      createdAt: number;
+    }
+  >();
+  const proposalCounts = new Map<string, number>();
 
   function decodeBase64(value: string): string {
     return Buffer.from(value, 'base64').toString('utf8');
@@ -197,6 +231,150 @@ export function createSigiService(deps: {
     const next = (daily.get(key) ?? 0) + 1;
     daily.set(key, next);
     return next;
+  }
+
+  function toContributionView(contribution: {
+    id: string;
+    personalFileId: string;
+    title: string;
+    status: ContributionStatus;
+    extraction: ExtractionResult | null;
+    poolRecordIds: string[];
+  }): ContributionView {
+    return {
+      schema_version: SIGI_SCHEMA_VERSION,
+      id: contribution.id,
+      personalFileId: contribution.personalFileId,
+      title: contribution.title,
+      status: contribution.status,
+      ...(contribution.extraction ? { karar: contribution.extraction.karar, gerekce: contribution.extraction.gerekce } : {}),
+      bulunan_sorunlar: contribution.extraction?.bulunan_sorunlar ?? [],
+      bilgi_karti_sayisi: contribution.extraction?.bilgi_kartlari.length ?? 0,
+      poolRecordIds: contribution.poolRecordIds,
+    };
+  }
+
+  function removeContributionChunks(contribution: { poolRecordIds: string[] }) {
+    for (const recordId of contribution.poolRecordIds) {
+      index.replaceDocument(recordId, []);
+      const at = records.findIndex((record) => record.id === recordId);
+      if (at >= 0) records.splice(at, 1);
+    }
+  }
+
+  function publishKnowledgeCards(
+    contribution: {
+      id: string;
+      ownerId: string;
+      title: string;
+      sourceUrl: string;
+      license: string;
+      doi: string;
+      pmid: string;
+      topic: string;
+      branch: string;
+      poolRecordIds: string[];
+    },
+    cards: KnowledgeCard[],
+    reason: string,
+  ) {
+    removeContributionChunks(contribution);
+    contribution.poolRecordIds = [];
+    for (const [indexInCards, card] of cards.entries()) {
+      const record: CatalogRecord = {
+        id: randomUUID(),
+        schemaVersion: SIGI_SCHEMA_VERSION,
+        title: `${contribution.title} · kart ${indexInCards + 1}`,
+        journal: 'Kullanıcı katkısı',
+        year: new Date(now()).getUTCFullYear(),
+        doi: contribution.doi,
+        pmid: contribution.pmid,
+        url: contribution.sourceUrl,
+        license: contribution.license,
+        excerpt: card.metin,
+        topic: (contribution.topic || contribution.title).toLocaleLowerCase('tr'),
+        status: 'inceleme_bekliyor',
+        scope: 'genel',
+        origin: 'contribution',
+        ownerId: contribution.ownerId,
+        retracted: false,
+        linkOk: contribution.sourceUrl.startsWith('https://'),
+        flagged: false,
+        qualityFlags: [],
+        reviewNote: reason,
+        lastCheckedAt: now(),
+        sourceKind: 'bilgi_karti',
+        branch: contribution.branch === 'medicine' || contribution.branch === 'pharmacy' || contribution.branch === 'midwifery' || contribution.branch === 'dentistry'
+          ? contribution.branch
+          : 'nursing',
+        metadataOnly: false,
+        updatedAt: now(),
+      };
+      records.push(record);
+      syncChunks(record);
+      contribution.poolRecordIds.push(record.id);
+    }
+    cache.clear();
+  }
+
+  function applyExtraction(contribution: {
+    id: string;
+    ownerId: string;
+    title: string;
+    text: string;
+    sourceUrl: string;
+    license: string;
+    doi: string;
+    pmid: string;
+    topic: string;
+    branch: string;
+    level: string;
+    language: string;
+    status: ContributionStatus;
+    extraction: ExtractionResult | null;
+    poolRecordIds: string[];
+  }) {
+    const extraction = extractContribution({
+      title: contribution.title,
+      text: contribution.text,
+      sourceUrl: contribution.sourceUrl,
+      license: contribution.license,
+      doi: contribution.doi || undefined,
+      pmid: contribution.pmid || undefined,
+      topic: contribution.topic || undefined,
+      branch: contribution.branch || undefined,
+      level: contribution.level || undefined,
+      language: contribution.language || undefined,
+      existing: records.map((record) => ({
+        id: record.id,
+        doi: record.doi,
+        pmid: record.pmid,
+        url: record.url,
+        title: record.title,
+      })),
+    });
+    contribution.extraction = extraction;
+    if (extraction.karar === 'reddet') {
+      removeContributionChunks(contribution);
+      contribution.poolRecordIds = [];
+      contribution.status = 'reddedildi';
+      return;
+    }
+    publishKnowledgeCards(contribution, extraction.bilgi_kartlari, extraction.gerekce);
+    contribution.status = 'inceleme_bekliyor';
+  }
+
+  function processPendingContributions() {
+    const pending = [...contributions.values()].filter(
+      (item) => item.status === 'karantina' || item.status === 'inceleme_bekliyor',
+    );
+    for (const contribution of pending) {
+      applyExtraction(contribution);
+    }
+    return {
+      processed: pending.length,
+      contributions: pending.map(toContributionView),
+    };
   }
 
   function toView(record: CatalogRecord): PoolRecordView {
@@ -362,6 +540,34 @@ export function createSigiService(deps: {
     const { user } = deps.identity.requireUser(accessToken);
     const parsed = sigiChatRequestSchema.parse(body);
     const used = usedToday(user.id);
+
+    const command = parsed.message.trim();
+    if (command === '/havuza-oner' || command.startsWith('/havuza-oner ')) {
+      return emptyResponse('answer', used, dailyLimit, {
+        sections: [
+          {
+            badge: 'general',
+            text: 'Ortak havuza önermek için rıza gerekir: Bu dosyayı paylaşma hakkım var, ortak havuzda kullanılmasına izin veriyorum. Rıza olmadan dosya karantinaya alınmaz.',
+            citations: [],
+            generalNote: GENERAL_KNOWLEDGE_NOTE,
+          },
+        ],
+      });
+    }
+    if (command === '/havuz-isle' || command.startsWith('/havuz-isle ')) {
+      requireAdmin(accessToken);
+      const processed = processPendingContributions();
+      return emptyResponse('answer', used, dailyLimit, {
+        sections: [
+          {
+            badge: 'general',
+            text: `Havuz adayları işlendi: ${processed.processed}. Otomatik onay yok.`,
+            citations: [],
+            generalNote: GENERAL_KNOWLEDGE_NOTE,
+          },
+        ],
+      });
+    }
 
     if (detectEmergency(parsed.message)) {
       return emptyResponse('emergency', used, dailyLimit, {
@@ -641,9 +847,35 @@ export function createSigiService(deps: {
       const parsed = poolApproveSchema.parse(body);
       const record = records.find((item) => item.id === parsed.recordId);
       if (!record) throw new SigiError('Kayıt bulunamadı', 404);
+      if (
+        parsed.decision === 'onayli' &&
+        (record.origin === 'contribution' ||
+          looksCopyrightedMaterial({
+            title: record.title,
+            text: record.excerpt,
+            license: record.license,
+            sourceKind: record.sourceKind,
+          }))
+      ) {
+        if (
+          looksCopyrightedMaterial({
+            title: record.title,
+            text: record.excerpt,
+            license: record.license,
+            sourceKind: record.sourceKind,
+          })
+        ) {
+          throw new SigiError('Telifli ders kitabı veya slayt onaylı olamaz', 422);
+        }
+      }
       record.status = parsed.decision;
       record.reviewNote = parsed.reason;
       record.updatedAt = now();
+      for (const contribution of contributions.values()) {
+        if (contribution.poolRecordIds.includes(record.id)) {
+          contribution.status = parsed.decision === 'onayli' ? 'onayli' : 'reddedildi';
+        }
+      }
       runHourlySourceCheck(records, now());
       resyncAllChunks();
       cache.clear();
@@ -726,7 +958,7 @@ export function createSigiService(deps: {
         throw new SigiError('Dosya metni okunamadı', 400);
       }
       const id = randomUUID();
-      personalFiles.set(id, { ownerId: user.id, text });
+      personalFiles.set(id, { ownerId: user.id, text, title: parsed.title });
       const record: CatalogRecord = {
         id,
         schemaVersion: SIGI_SCHEMA_VERSION,
@@ -852,16 +1084,108 @@ export function createSigiService(deps: {
       if (!job) throw new SigiError('Toplu iş bulunamadı', 404);
       return job;
     },
+    listPersonalFiles(accessToken: string | undefined) {
+      const { user } = deps.identity.requireUser(accessToken);
+      return {
+        schema_version: SIGI_SCHEMA_VERSION,
+        files: [...personalFiles.entries()]
+          .filter(([, file]) => file.ownerId === user.id)
+          .map(([id, file]) => ({ id, title: file.title })),
+      };
+    },
+    proposeContribution(accessToken: string | undefined, body: unknown) {
+      const { user } = deps.identity.requireUser(accessToken);
+      const parsed = contributionProposeSchema.parse(body);
+      const file = personalFiles.get(parsed.personalFileId);
+      if (!file || file.ownerId !== user.id) {
+        throw new SigiError('Kişisel dosya bulunamadı', 404);
+      }
+      const day = `${user.id}:${dayKey(now())}`;
+      const used = proposalCounts.get(day) ?? 0;
+      if (used >= CONTRIBUTION_DAILY_LIMIT) {
+        throw new SigiError(CONTRIBUTION_REPEAT_LIMIT_MESSAGE, 429);
+      }
+      const pendingSame = [...contributions.values()].some(
+        (item) =>
+          item.ownerId === user.id &&
+          item.personalFileId === parsed.personalFileId &&
+          (item.status === 'karantina' || item.status === 'inceleme_bekliyor'),
+      );
+      if (pendingSame) {
+        throw new SigiError(CONTRIBUTION_REPEAT_LIMIT_MESSAGE, 429);
+      }
+      proposalCounts.set(day, used + 1);
+      const id = randomUUID();
+      const copy = {
+        id,
+        ownerId: user.id,
+        personalFileId: parsed.personalFileId,
+        title: parsed.title ?? file.title,
+        text: file.text,
+        sourceUrl: parsed.sourceUrl,
+        license: parsed.license,
+        doi: parsed.doi ?? '',
+        pmid: parsed.pmid ?? '',
+        topic: parsed.topic ?? '',
+        branch: parsed.branch ?? '',
+        level: parsed.level ?? '',
+        language: parsed.language ?? '',
+        status: 'karantina' as const,
+        extraction: null,
+        poolRecordIds: [] as string[],
+        createdAt: now(),
+      };
+      contributions.set(id, copy);
+      applyExtraction(copy);
+      return toContributionView(copy);
+    },
+    withdrawContribution(accessToken: string | undefined, body: unknown) {
+      const { user } = deps.identity.requireUser(accessToken);
+      const parsed = contributionWithdrawSchema.parse(body);
+      const contribution = contributions.get(parsed.contributionId);
+      if (!contribution || contribution.ownerId !== user.id) {
+        throw new SigiError('Katkı bulunamadı', 404);
+      }
+      removeContributionChunks(contribution);
+      contribution.status = 'geri_cekildi';
+      contribution.poolRecordIds = [];
+      cache.clear();
+      return toContributionView(contribution);
+    },
+    listContributions(accessToken: string | undefined) {
+      const { user } = deps.identity.requireUser(accessToken);
+      return {
+        schema_version: SIGI_SCHEMA_VERSION,
+        contributions: [...contributions.values()]
+          .filter((item) => item.ownerId === user.id)
+          .map(toContributionView),
+      };
+    },
+    processContributions(accessToken: string | undefined, body: unknown) {
+      requireAdmin(accessToken);
+      const parsed = contributionProcessSchema.parse(body ?? { schema_version: 1 });
+      if (parsed.contributionId) {
+        const contribution = contributions.get(parsed.contributionId);
+        if (!contribution) throw new SigiError('Katkı bulunamadı', 404);
+        applyExtraction(contribution);
+        return { schema_version: SIGI_SCHEMA_VERSION, processed: 1, contributions: [toContributionView(contribution)] };
+      }
+      return { schema_version: SIGI_SCHEMA_VERSION, ...processPendingContributions() };
+    },
     deletePersonalByOwner(userId: string) {
       index.deleteByOwner(userId);
       for (let i = records.length - 1; i >= 0; i -= 1) {
         const record = records[i];
-        if (record?.scope === 'kisisel' && record.ownerId === userId) {
+        if (record?.ownerId === userId && (record.scope === 'kisisel' || record.origin === 'contribution')) {
+          index.replaceDocument(record.id, []);
           records.splice(i, 1);
         }
       }
       for (const [id, file] of personalFiles) {
         if (file.ownerId === userId) personalFiles.delete(id);
+      }
+      for (const [id, contribution] of contributions) {
+        if (contribution.ownerId === userId) contributions.delete(id);
       }
     },
     hourlyCheck() {

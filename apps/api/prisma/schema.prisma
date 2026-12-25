@@ -159,6 +159,29 @@ model PoolChunk {
   @@map("pool_chunks")
 }
 
+model ContributionQuarantine {
+  id             String   @id
+  ownerId        String   @map("owner_id")
+  personalFileId String   @map("personal_file_id")
+  title          String
+  text           String
+  sourceUrl      String   @map("source_url")
+  license        String
+  doi            String?
+  pmid           String?
+  status         String
+  decision       String?
+  reason         String?
+  problems       String   @default("")
+  cards          String   @default("[]")
+  poolRecordIds  String   @default("[]") @map("pool_record_ids")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@index([personalFileId])
+  @@map("contribution_quarantine")
+}
+
 model BulkIngestJob {
   id           String   @id
   status       String

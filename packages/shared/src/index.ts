@@ -302,3 +302,30 @@ export type {
   RagChunk,
   SourceKind,
 } from './rag.ts';
+export {
+  CONTRIBUTION_CONSENT_TEXT,
+  CONTRIBUTION_DAILY_LIMIT,
+  CONTRIBUTION_REPEAT_LIMIT_MESSAGE,
+  contributionProcessSchema,
+  contributionProposeSchema,
+  contributionStatuses,
+  contributionViewSchema,
+  contributionWithdrawSchema,
+  extractContribution,
+  extractionContainsIdentity,
+  extractionDecisions,
+  extractionResultSchema,
+  knowledgeCardSchema,
+  looksCopyrightedMaterial,
+} from './contribution.ts';
+export type {
+  ContributionProcessInput,
+  ContributionProposeInput,
+  ContributionStatus,
+  ContributionView,
+  ContributionWithdrawInput,
+  ExtractionDecision,
+  ExtractionResult,
+  ExtractContributionInput,
+  KnowledgeCard,
+} from './contribution.ts';

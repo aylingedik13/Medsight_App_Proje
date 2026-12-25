@@ -193,4 +193,49 @@ export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService
       return reply.code(mapped.status).send(mapped.body);
     }
   });
+
+  app.get('/sigi/personal-files', async (request, reply) => {
+    try {
+      return sigi.listPersonalFiles(bearer(request));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/sigi/contributions', async (request, reply) => {
+    try {
+      return reply.code(201).send(sigi.proposeContribution(bearer(request), request.body));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.get('/sigi/contributions/mine', async (request, reply) => {
+    try {
+      return sigi.listContributions(bearer(request));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/sigi/contributions/withdraw', async (request, reply) => {
+    try {
+      return sigi.withdrawContribution(bearer(request), request.body);
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/sigi/contributions/process', async (request, reply) => {
+    try {
+      return sigi.processContributions(bearer(request), request.body);
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
 }

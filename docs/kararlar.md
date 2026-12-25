@@ -53,3 +53,8 @@
 | 2026-12-25 | 07 | Lisans boşsa tam metin saklanmaz, yalnızca üst veri ve bağlantı kalır. NC lisans genel havuza girmez | Ücretli uygulama kararı açık; fail-closed |
 | 2026-12-25 | 07 | Kişisel parçalar hesap anonimleşince bellek indeksinden silinir. Yönetici yükleme ve onayı append-only denetim kaydına yazılır; 2FA yoksa yönetici işlemi yoktur | Silme hakkı ve değişmez kayıt takma kimlikle sınırlı kalır |
 | 2026-12-25 | 07 | Yükleme paneli web’de Sigi ekranındadır. Mobilde kaynak ve “inceleme bekliyor” etiketi görünür; gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 07 mobil adımı |
+| 2026-12-25 | 08 | Kullanıcı katkısı açık rıza ister; kişisel kopya kalır, ayrı kopya karantinaya alınır. Rıza yoksa tarama ve karantina yoktur | Kişisel dosyalar kendiliğinden taranmaz |
+| 2026-12-25 | 08 | Ayıklama yerelde kural hattıdır; çıktı `öner` / `reddet` / `insan_incelemesi` olur, kayıt `inceleme_bekliyor` kalır. Asistan `onayli` yapamaz | İnsan onayı ve maliyet kuralı |
+| 2026-12-25 | 08 | Havuza tam metin yerine `bilgi_karti` girer. PII gerekçesinde yalnızca kategori söylenir. Telifli ders kitabı veya slayt `onayli` olamaz | Fail-closed gizlilik ve telif |
+| 2026-12-25 | 08 | Aynı dosyanın bekleyen önerisi ve günlük katkı sınırı vardır. Geri çekilince havuz parçaları indeksten silinir | Tekrar gönderim ve silme hakkı |
+| 2026-12-25 | 08 | `/havuza-oner` rıza ister; `/havuz-isle` yalnızca 2FA’lı yöneticidedir. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 08 sohbet komutları |

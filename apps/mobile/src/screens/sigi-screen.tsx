@@ -1,7 +1,9 @@
 import {
+  CONTRIBUTION_CONSENT_TEXT,
   radius,
   spacing,
   touchTarget,
+  type ContributionView,
   type SourceBadge,
   type ThemeTokens,
 } from '@medsight/shared';
@@ -77,6 +79,14 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
   const [question, setQuestion] = useState<{ id: string; prompt: string; choices: string[] } | null>(null);
   const [chatTitle, setChatTitle] = useState('');
   const [chatSource, setChatSource] = useState('');
+  const [personalFileId, setPersonalFileId] = useState<string | null>(null);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
+  const [contribSource, setContribSource] = useState('https://example.edu/source');
+  const [contribLicense, setContribLicense] = useState('cc-by');
+  const [contribDoi, setContribDoi] = useState('10.0000/medsight.contrib.local');
+  const [contributions, setContributions] = useState<ContributionView[]>([]);
+  const [withdrawId, setWithdrawId] = useState<string | null>(null);
   const [bulkLinks, setBulkLinks] = useState('');
   const [bulkJob, setBulkJob] = useState<{ done: number; total: number; failed: number; estimatedUsd: number } | null>(
     null,
@@ -91,6 +101,13 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
         if (isQuota(body)) setQuota(body);
       })
       .catch(() => setMessage(t('sigiWeakNetwork')));
+    void apiFetch('/sigi/contributions/mine')
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body: unknown = await response.json();
+        if (isContributionList(body)) setContributions(body.contributions);
+      })
+      .catch(() => undefined);
   }, [t]);
 
   async function ask(scientificSearch = false) {
@@ -206,7 +223,69 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
       setMessage(t('sigiIngestRejected'));
       return;
     }
+    const body: unknown = await response.json();
+    if (body && typeof body === 'object' && 'id' in body && typeof body.id === 'string') {
+      setPersonalFileId(body.id);
+    }
     setMessage(t('sigiPersonalUpload'));
+  }
+
+  async function proposeContribution() {
+    if (!personalFileId || !consentChecked) {
+      setMessage(t('contribConsentRequired'));
+      return;
+    }
+    const response = await apiFetch('/sigi/contributions', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        personalFileId,
+        consent: true,
+        consentText: CONTRIBUTION_CONSENT_TEXT,
+        sourceUrl: contribSource.trim() || 'https://example.edu/source',
+        license: contribLicense.trim() || 'cc-by',
+        doi: contribDoi.trim() || undefined,
+        title: 'Kişisel kalp notu',
+        topic: 'kalp',
+        branch: 'nursing',
+        level: 'temel',
+        language: 'tr',
+      }),
+    });
+    const body: unknown = await response.json();
+    if (!response.ok || !isContribution(body)) {
+      setMessage(
+        response.status === 429
+          ? t('contribLimit')
+          : typeof body === 'object' && body && 'error' in body
+            ? String(body.error)
+            : t('sigiIngestRejected'),
+      );
+      return;
+    }
+    setContributions((items) => [body, ...items.filter((item) => item.id !== body.id)]);
+    setConsentOpen(false);
+    setConsentChecked(false);
+    setMessage(
+      body.status === 'reddedildi'
+        ? `${t('contribRejected')}: ${body.gerekce ?? ''}`
+        : t('contribPending'),
+    );
+  }
+
+  async function withdrawContribution(contributionId: string) {
+    const response = await apiFetch('/sigi/contributions/withdraw', {
+      method: 'POST',
+      body: JSON.stringify({ schema_version: 1, contributionId }),
+    });
+    const body: unknown = await response.json();
+    if (!response.ok || !isContribution(body)) {
+      setMessage(t('errorBody'));
+      return;
+    }
+    setContributions((items) => items.map((item) => (item.id === body.id ? body : item)));
+    setWithdrawId(null);
+    setMessage(t('contribWithdrawn'));
   }
 
   async function startBulk(dryRun: boolean, oai = false) {
@@ -544,6 +623,121 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
             {message}
           </AppText>
         ) : null}
+        {personalFileId ? (
+          <View style={{ gap: spacing.sm }}>
+            <AppButton tokens={tokens} label={t('contribPropose')} onPress={() => setConsentOpen(true)} />
+          </View>
+        ) : null}
+        {consentOpen ? (
+          <View
+            style={{
+              backgroundColor: tokens.surface,
+              borderRadius: radius.lg,
+              padding: spacing.md,
+              gap: spacing.sm,
+            }}
+          >
+            <AppText tokens={tokens} weight="semibold">
+              {t('contribConsentTitle')}
+            </AppText>
+            <AppText tokens={tokens}>{t('contribConsentText')}</AppText>
+            <AppText tokens={tokens} size="sm" tone="muted">
+              {t('contribSourceHint')}
+            </AppText>
+            <TextInput
+              accessibilityLabel={t('sourceLabel')}
+              value={contribSource}
+              onChangeText={setContribSource}
+              placeholder="https://"
+              placeholderTextColor={tokens.muted}
+              style={{
+                minHeight: touchTarget,
+                borderWidth: 1,
+                borderColor: tokens.border,
+                borderRadius: radius.md,
+                color: tokens.text,
+                paddingHorizontal: spacing.md,
+              }}
+            />
+            <TextInput
+              accessibilityLabel={t('licenseLabel')}
+              value={contribLicense}
+              onChangeText={setContribLicense}
+              placeholder="cc-by"
+              placeholderTextColor={tokens.muted}
+              style={{
+                minHeight: touchTarget,
+                borderWidth: 1,
+                borderColor: tokens.border,
+                borderRadius: radius.md,
+                color: tokens.text,
+                paddingHorizontal: spacing.md,
+              }}
+            />
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: consentChecked }}
+              accessibilityLabel={t('contribConsentText')}
+              onPress={() => setConsentChecked((value) => !value)}
+              style={{ minHeight: touchTarget, justifyContent: 'center' }}
+            >
+              <AppText tokens={tokens}>
+                {consentChecked ? '☑' : '☐'} {t('contribConsentText')}
+              </AppText>
+            </Pressable>
+            <AppButton tokens={tokens} label={t('contribConsentConfirm')} onPress={() => void proposeContribution()} />
+          </View>
+        ) : null}
+        {contributions.length === 0 ? (
+          <AppText tokens={tokens} size="sm" tone="muted">
+            {t('contribEmpty')}
+          </AppText>
+        ) : (
+          contributions.map((item) => (
+            <View
+              key={item.id}
+              style={{
+                backgroundColor: tokens.surface,
+                borderRadius: radius.lg,
+                padding: spacing.md,
+                gap: spacing.xs,
+              }}
+            >
+              <AppText tokens={tokens} weight="semibold">
+                {item.title}
+              </AppText>
+              <AppText tokens={tokens} size="sm">
+                {item.status === 'onayli'
+                  ? t('contribApproved')
+                  : item.status === 'reddedildi'
+                    ? t('contribRejected')
+                    : item.status === 'geri_cekildi'
+                      ? t('contribWithdrawn')
+                      : t('contribPending')}
+              </AppText>
+              {item.gerekce ? (
+                <AppText tokens={tokens} size="sm" tone="muted">
+                  {item.gerekce}
+                </AppText>
+              ) : null}
+              {item.status !== 'geri_cekildi' ? (
+                <AppButton
+                  tokens={tokens}
+                  variant="secondary"
+                  label={t('contribWithdraw')}
+                  onPress={() => setWithdrawId(item.id)}
+                />
+              ) : null}
+            </View>
+          ))
+        )}
+        {withdrawId ? (
+          <View style={{ gap: spacing.sm }}>
+            <AppText tokens={tokens}>{t('contribWithdrawConfirm')}</AppText>
+            <AppButton tokens={tokens} label={t('contribWithdraw')} onPress={() => void withdrawContribution(withdrawId)} />
+            <AppButton tokens={tokens} variant="secondary" label={t('close')} onPress={() => setWithdrawId(null)} />
+          </View>
+        ) : null}
         <View style={{ gap: spacing.sm }}>
           <AppText tokens={tokens} weight="semibold">
             {t('poolFromChat')}
@@ -716,6 +910,21 @@ function isBulkJob(value: unknown): value is { done: number; total: number; fail
       'failed' in value &&
       'estimatedUsd' in value,
   );
+}
+
+function isContribution(value: unknown): value is ContributionView {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      'id' in value &&
+      'status' in value &&
+      'personalFileId' in value &&
+      'poolRecordIds' in value,
+  );
+}
+
+function isContributionList(value: unknown): value is { contributions: ContributionView[] } {
+  return Boolean(value && typeof value === 'object' && 'contributions' in value && Array.isArray(value.contributions));
 }
 
 function isCandidate(value: unknown): value is {

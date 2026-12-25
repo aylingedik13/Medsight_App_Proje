@@ -303,10 +303,13 @@ function statusLabel(
 
 function originLabel(
   origin: PoolRecordView['origin'],
-  t: (key: 'poolOriginChat' | 'poolOriginShare' | 'poolOriginAdmin' | 'poolOriginSeed') => string,
+  t: (
+    key: 'poolOriginChat' | 'poolOriginShare' | 'poolOriginAdmin' | 'poolOriginSeed' | 'poolOriginContribution',
+  ) => string,
 ): string {
   if (origin === 'chat') return t('poolOriginChat');
   if (origin === 'share') return t('poolOriginShare');
   if (origin === 'admin') return t('poolOriginAdmin');
+  if (origin === 'contribution') return t('poolOriginContribution');
   return t('poolOriginSeed');
 }

@@ -3,7 +3,7 @@ import { checkLicenseAndSource } from './license.ts';
 import { schemaVersionSchema } from './schema-version.ts';
 import { poolScopes, poolStatuses, type PoolScope, type PoolStatus } from './sigi.ts';
 
-export const poolOrigins = ['seed', 'chat', 'share', 'admin'] as const;
+export const poolOrigins = ['seed', 'chat', 'share', 'admin', 'contribution'] as const;
 export type PoolOrigin = (typeof poolOrigins)[number];
 
 export const poolQualityFlags = [

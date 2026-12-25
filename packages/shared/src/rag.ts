@@ -106,7 +106,7 @@ export const ingestResultSchema = z.object({
   id: z.string().min(1),
   status: z.enum(poolStatuses),
   scope: z.enum(poolScopes),
-  origin: z.enum(['seed', 'chat', 'share', 'admin']).optional(),
+  origin: z.enum(['seed', 'chat', 'share', 'admin', 'contribution']).optional(),
   chunks: z.number().int().nonnegative(),
   piiClear: z.boolean(),
   licenseOk: z.boolean(),
