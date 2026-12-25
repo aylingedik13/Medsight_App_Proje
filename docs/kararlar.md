@@ -16,3 +16,9 @@
 | 2026-12-23 | 01 | Alt gezinme yeni Ana sayfa görseline göredir: Ana sayfa, Keşfet, Sigi, Notlarım, Profil. Yazılı tarifteki Ara, Keşfet’e karşılık gelir; Kamera ve Beğeni sonraki faz içeriğidir | Görseller Faz 01 akışının güncel kaynağı |
 | 2026-12-23 | 01 | İlk açılışta dil, ardından görsellerdeki lisans/önlisans listesi, arama ve “Listede yok, ekle” vardır. Diş Hekimliği seçim listesindedir; ilk sürüm branş kararı hâlâ açıktır | 2 yıllık programlar dışarıda kalmasın |
 | 2026-12-23 | 01 | Kataloglar menüde durur; içeriği `docs/acik-konular.md` içinde açıktır | Faz 01 madde listesi korunur |
+| 2026-12-23 | 02 | Kayıt 18+ beyanı ister; yaş politikası `docs/acik-konular.md` içinde hâlâ açıktır | Faz 02 kimlik akışı yaş kararı olmadan durmasın |
+| 2026-12-23 | 02 | Branş seçimi Tıp, Hemşirelik, Eczacılık, Ebelik olarak durur; ilk sürümde hangilerinin açılacağı açıktır | Faz 02 kişiselleştirme için dört branş yeter |
+| 2026-12-23 | 02 | Kullanıcı adı yalnızca ASCII; Türkçe I/İ/ı/i reddedilir, ayrılmış adlar alınamaz | Büyük/küçük harf ve Türkçe i belirsizliğini keser |
+| 2026-12-23 | 02 | SMS yerelde mock; ücretli SMS varsayılan kapalı. Docker yokken kimlik bellek deposunda çalışır; Postgres şemasında kullanıcı adı benzersizdir | Yerel geliştirme ve maliyet kuralı |
+| 2026-12-23 | 02 | Web oturumu HttpOnly çerezde, native token SecureStore içindedir. Admin rolü sunucuda tutulur ve 2FA açılmadan admin yapılamaz | İstemci rol bilgisine güvenilmez |
+| 2026-12-23 | 02 | Profil sayıları sosyal faz gelene kadar 0 yer tutucudur; akademik çip beyanın doğrulanmadığını söyler | Tasarım korunur, sahte sosyal veri üretilmez |

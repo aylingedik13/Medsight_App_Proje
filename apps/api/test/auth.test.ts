@@ -155,7 +155,7 @@ describe('kimlik', () => {
       method: 'POST',
       url: '/auth/password',
       headers: { authorization: `Bearer ${oldToken}` },
-      payload: { currentPassword: 'GucluParola1', newPassword: 'YeniGucluParola2' },
+      payload: { currentPassword: 'GucluParola1', newPassword: 'YeniParola2' },
     });
     expect(changed.statusCode).toBe(200);
     const stale = await app.inject({

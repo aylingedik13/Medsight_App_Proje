@@ -1,13 +1,13 @@
 # Durum
 
-Faz 01 kabuğu kuruldu: tema token’ları, tr/en sözlük, ilk açılış, çekmece, alt gezinme, yan panel, içerik çipleri ve boş/yükleniyor/hata/çevrimdışı durumları. Menü, faz maddeleri ile `design/Menü.png` görsellerinin birleşimidir.
+Faz 02 kimlik, branş ve hesap yaşam döngüsü kuruldu: e-posta + parola, telefon + SMS OTP (mock), benzersiz ASCII kullanıcı adı, rol ve branş beyanı, TOTP + kurtarma kodları, oturum listesi, yenileme, tüm cihazlardan çıkış, dondurma, 30 gün beklemeli silme. Profil ekranı `design/Profil.png` ve koyu tema görseline göredir; takipçi sayıları sonraki faz yer tutucusudur.
+
+Faz 01 kabuğu duruyor: tema token’ları, tr/en sözlük, ilk açılış, çekmece, alt gezinme, yan panel, içerik çipleri ve boş/yükleniyor/hata/çevrimdışı durumları.
 
 Faz 00 iskeleti duruyor: pnpm monorepo, Expo uygulaması, Fastify API, worker, Docker Compose, `/health`, ortam şeması, `schema_version`, maliyet anahtar ayrımı ve CI iş akışı.
 
-Yerelde doğrulananlar: paylaşılan paket, API, worker, çekirdek ve mobil kabuk testleri; tip denetimi; lint; web’de aydınlık/karanlık tema, ilk açılış, çekmece, 320/390 genişlik ve geniş ekran yan paneli. Veritabanı kapalıyken `/health` 503 döndü.
+Yerelde doğrulananlar: paylaşılan paket, API kimlik testleri, worker, çekirdek ve mobil testler; tip denetimi; lint; gizli anahtar taraması. Docker Desktop yokken kimlik bellek deposundadır; `/health` veritabanı kapalıyken 503 döner.
 
-`pnpm-lock.yaml` üretildi; `apps/api`, `apps/mobile`, `apps/worker` ve `packages/shared` kilitlendi.
-
-Henüz bu makinede doğrulanamayanlar: Docker Desktop yok (PostgreSQL/Redis ayağa kalkmadı), gerçek iOS/Android cihaz testi yok, EAS derlemesi açılmadı, GitHub CI çalışmadı. `pnpm.exe` Device Guard tarafından engelleniyor.
+Henüz bu makinede doğrulanamayanlar: gerçek iOS/Android cihaz, EAS preview, GitHub CI, Postgres kimlik deposu. `pnpm.exe` Device Guard tarafından engelleniyor.
 
 `packages/core` içindeki Faz 00-13 kural taslakları duruyor. Bunlar gerçek kullanıcı verisi için yeterli değildir.
