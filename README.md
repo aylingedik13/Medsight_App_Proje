@@ -91,4 +91,4 @@ docs/  phases/  design/referanslar/
 
 ## Fazlar
 
-Yalnızca açık fazın kapsamı yapılır. Faz 00 iskelet ve CI'dır. Faz 01 tasarım sistemi ve adaptif kabuktur. Sonraki faza geçmeden önce onay gerekir.
+Yalnızca açık fazın kapsamı yapılır. Faz 00 iskelet ve CI'dır. Faz 01 tasarım sistemi ve adaptif kabuktur. Faz 04 not kasası cihazda şifrelenir. Sonraki faza geçmeden önce onay gerekir.

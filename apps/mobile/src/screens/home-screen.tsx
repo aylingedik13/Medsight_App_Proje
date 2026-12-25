@@ -22,7 +22,7 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
   const status = useAppStore((state) => state.screenStatus);
   const setScreenStatus = useAppStore((state) => state.setScreenStatus);
 
-  if (status !== 'ready') {
+  if (status !== 'ready' && status !== 'offline') {
     return <ScreenState tokens={tokens} status={status} onRetry={() => setScreenStatus('ready')} />;
   }
 

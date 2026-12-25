@@ -111,3 +111,21 @@ model UploadQuarantine {
 
   @@map("upload_quarantine")
 }
+
+model UserNote {
+  id            String   @id
+  ownerId       String   @map("owner_id")
+  schemaVersion Int      @map("schema_version")
+  title         String
+  body          String
+  pinned        Boolean  @default(false)
+  tags          String
+  revision      Int
+  deviceId      String   @map("device_id")
+  deleted       Boolean  @default(false)
+  conflictOf    String?  @map("conflict_of")
+  updatedAt     DateTime @map("updated_at")
+
+  @@index([ownerId])
+  @@map("user_notes")
+}

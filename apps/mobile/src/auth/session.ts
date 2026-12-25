@@ -76,7 +76,7 @@ export async function clearTokens(): Promise<void> {
 
 export const apiBase = 'http://localhost:3001';
 
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function apiFetch(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
   const token = await readAccessToken();
   const headers = new Headers(init.headers);
   if (!headers.has('content-type') && init.body) {
@@ -85,11 +85,21 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   if (token) {
     headers.set('authorization', `Bearer ${token}`);
   }
-  const response = await fetch(`${apiBase}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers,
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+  try {
+    response = await fetch(`${apiBase}${path}`, {
+      ...init,
+      credentials: 'include',
+      headers,
+      signal: init.signal ?? controller.signal,
+    });
+  } catch (error) {
+    clearTimeout(timer);
+    throw error;
+  }
+  clearTimeout(timer);
   if (response.status !== 401 || path === '/auth/refresh') {
     return response;
   }

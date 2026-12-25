@@ -47,8 +47,8 @@ export function ScreenState({ tokens, status, onRetry }: Props) {
       <AppText tokens={tokens} tone="muted">
         {body}
       </AppText>
-      {status === 'error' && onRetry ? (
-        <AppButton tokens={tokens} label={t('retry')} onPress={onRetry} />
+      {(status === 'error' || status === 'offline') && onRetry ? (
+        <AppButton tokens={tokens} label={status === 'offline' ? t('retryNow') : t('retry')} onPress={onRetry} />
       ) : null}
     </View>
   );

@@ -1,19 +1,24 @@
 import { layoutMode, type MessageKey } from '@medsight/shared';
+import { useEffect } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { apiBase } from '@/auth/session';
 import { BottomNav } from '@/components/shell/bottom-nav';
 import { DrawerMenu } from '@/components/shell/drawer-menu';
+import { OfflineBanner } from '@/components/shell/offline-banner';
 import { SidePanel } from '@/components/shell/side-panel';
 import { TopBar } from '@/components/shell/top-bar';
 import { HomeScreen } from '@/screens/home-screen';
+import { NotesScreen } from '@/screens/notes-screen';
 import { PlaceholderScreen } from '@/screens/placeholder-screen';
 import { ProfileScreen } from '@/screens/profile-screen';
 import { SettingsScreen } from '@/screens/settings-screen';
 import { StudyScreen } from '@/screens/study-screen';
-import { UploadScreen } from '@/screens/upload-screen';
 import { useAppStore } from '@/state/app-store';
 import { useAppTheme } from '@/theme/use-app-theme';
+import { getNotesVault } from '@/vault/runtime';
+import { syncNotesVault } from '@/vault/sync';
 
 const placeholderTitle: Record<string, MessageKey> = {
   discover: 'discover',
@@ -32,14 +37,47 @@ export function AppShell() {
   const { tokens } = useAppTheme();
   const { width } = useWindowDimensions();
   const route = useAppStore((state) => state.route);
+  const connection = useAppStore((state) => state.connection);
+  const setConnection = useAppStore((state) => state.setConnection);
   const mode = layoutMode(width);
+
+  async function probeConnection() {
+    try {
+      await fetch(`${apiBase}/health`);
+      setConnection('online');
+      const vault = await getNotesVault();
+      await vault.markDraftsReady();
+      await syncNotesVault();
+    } catch {
+      setConnection('offline');
+    }
+  }
+
+  useEffect(() => {
+    void probeConnection();
+    const onOnline = () => {
+      void probeConnection();
+    };
+    const onOffline = () => setConnection('offline');
+    const canListen = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+    if (canListen) {
+      window.addEventListener('online', onOnline);
+      window.addEventListener('offline', onOffline);
+    }
+    return () => {
+      if (canListen) {
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+      }
+    };
+  }, [setConnection]);
 
   let body = <HomeScreen tokens={tokens} />;
   if (route === 'lectureNotes') body = <StudyScreen tokens={tokens} kind="notes" />;
   else if (route === 'lesson3d') body = <StudyScreen tokens={tokens} kind="scene" />;
   else if (route === 'profile') body = <ProfileScreen tokens={tokens} />;
   else if (route === 'settings') body = <SettingsScreen tokens={tokens} />;
-  else if (route === 'myNotes') body = <UploadScreen tokens={tokens} />;
+  else if (route === 'myNotes') body = <NotesScreen tokens={tokens} />;
   else if (route !== 'home') {
     body = <PlaceholderScreen tokens={tokens} titleKey={placeholderTitle[route] ?? 'home'} />;
   }
@@ -49,7 +87,10 @@ export function AppShell() {
       <View style={{ flex: 1, flexDirection: mode === 'side-panel' ? 'row' : 'column' }}>
         {mode === 'side-panel' ? <SidePanel tokens={tokens} /> : null}
         <View style={{ flex: 1 }}>
-          <TopBar tokens={tokens} />
+          {route === 'myNotes' ? null : <TopBar tokens={tokens} />}
+          {connection === 'offline' ? (
+            <OfflineBanner tokens={tokens} onRetry={() => void probeConnection()} />
+          ) : null}
           <View style={{ flex: 1 }}>{body}</View>
           {mode === 'bottom-nav' ? <BottomNav tokens={tokens} /> : null}
         </View>

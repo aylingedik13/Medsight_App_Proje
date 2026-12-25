@@ -75,7 +75,7 @@ export function createIdentityService(
   store: IdentityStore,
   sms: SmsAdapter,
   now: () => number = Date.now,
-  hooks?: { beforeSms?: (phone: string) => Promise<void> },
+  hooks?: { beforeSms?: (phone: string) => Promise<void>; onAnonymized?: (userId: string) => void },
 ) {
   function issueSession(user: UserRecord, deviceId: string): AuthTokens {
     const accessToken = randomToken();
@@ -151,6 +151,7 @@ export function createIdentityService(
     };
     store.updateUser(anonymized);
     revokeUserSessions(user.id);
+    hooks?.onAnonymized?.(user.id);
     return anonymized;
   }
 

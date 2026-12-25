@@ -18,6 +18,9 @@ import { createPublishGate } from './privacy/publish-gate.ts';
 import { createRateLimiter } from './privacy/rate-limit.ts';
 import { registerPrivacyRoutes } from './privacy/routes.ts';
 import { createUploadStore } from './privacy/uploads.ts';
+import { createNotesMemoryStore } from './notes/memory-store.ts';
+import { registerNotesRoutes } from './notes/routes.ts';
+import { createNotesService, type NotesService } from './notes/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -26,6 +29,7 @@ export type AppDeps = HealthDeps & {
   faces?: FaceAdapter;
   cost?: CostService;
   audit?: AuditLog;
+  notes?: NotesService;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
 };
@@ -46,6 +50,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       capUsd: deps.capUsd ?? 5,
     });
   const sms = createMockSmsAdapter();
+  const notesStore = createNotesMemoryStore();
   const identity =
     deps.identity ??
     createIdentityService(createMemoryStore(), sms, Date.now, {
@@ -59,8 +64,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           execute: async () => undefined,
         });
       },
+      onAnonymized: (userId) => {
+        notesStore.deleteByOwner(userId);
+      },
     });
   await registerAuthRoutes(app, identity);
+  const notes = deps.notes ?? createNotesService(notesStore, identity);
+  await registerNotesRoutes(app, notes);
 
   const uploads = createUploadStore();
   const audit = deps.audit ?? createMemoryAuditLog();

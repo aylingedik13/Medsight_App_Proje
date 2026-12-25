@@ -1,0 +1,84 @@
+import {
+  createMemoryKeyValueStore,
+} from '../vault/memory';
+import { createNotesVault } from '../vault/notes-vault';
+import { VaultKeyLossError } from '../vault/crypto-key';
+
+describe('şifreli not kasası', () => {
+  it('uçak modunda yazılan not depoda düz metin durmaz ve sonra eşitlenir', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a', now: () => 1000 });
+    const secret = 'uçakta yazılan nöbet notu';
+    await vault.upsert({ body: secret, tags: ['shift', 'encrypted'] });
+    expect(await vault.containsPlaintext([secret])).toBe(false);
+    expect(await vault.pendingSync()).toBe(true);
+    const merged = await vault.syncWithRemote(await vault.list());
+    expect(merged.notes.some((note) => note.body === secret)).toBe(true);
+    expect(await vault.pendingSync()).toBe(false);
+  });
+
+  it('taslak cihazda düz metin durmaz', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    const draft = 'zaman aşımına uğrayan vaka yorumu';
+    await vault.saveDraft(draft, 'comment');
+    expect(await vault.containsPlaintext([draft])).toBe(false);
+    const drafts = await vault.listDrafts();
+    expect(drafts[0]?.body).toBe(draft);
+  });
+
+  it('anahtar kaybında kasa açılmaz', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    await vault.upsert({ body: 'gizli not' });
+    await keys.removeItem('medsight_vault_key');
+    const locked = createNotesVault({
+      storage,
+      keyStore: keys,
+      deviceId: 'device-a',
+      createKeyIfMissing: false,
+    });
+    await expect(locked.list()).rejects.toBeInstanceOf(VaultKeyLossError);
+    expect(await storage.dump()).not.toContain('gizli not');
+  });
+
+  it('silinen hesap için kasa temizlenir', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-b' });
+    await vault.upsert({ body: 'cihazdaki kasa notu' });
+    await vault.wipe();
+    expect(await storage.getItem('medsight.vault.blob')).toBeNull();
+    expect(await keys.getItem('medsight_vault_key')).toBeNull();
+  });
+
+  it('eski şemalı kayıt yeni sürümde açılır', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    await vault.upsert({ body: 'ilk kayıt' });
+    const listed = await vault.list();
+    expect(listed[0]?.schema_version).toBe(2);
+    const legacy = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    await expect(legacy.list()).resolves.toHaveLength(1);
+  });
+
+  it('önceden açılmış özet çevrimdışı salt okunur önbellekten gelir', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    await vault.cacheMaterial({
+      schema_version: 1,
+      id: 'summary-sample',
+      kind: 'summary',
+      text: 'önbellekteki slayt özeti',
+      source_id: 'src',
+    });
+    const cached = await vault.readCache('summary-sample');
+    expect(cached?.body).toBe('önbellekteki slayt özeti');
+    expect(await vault.containsPlaintext(['önbellekteki slayt özeti'])).toBe(false);
+  });
+});

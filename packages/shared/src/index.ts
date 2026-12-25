@@ -133,3 +133,34 @@ export {
 export type { AllowedUploadMime, PublishRequest, UploadRequest } from './upload.ts';
 export { PUBLISH_BLOCKED_MESSAGE, publishDecisionSchema } from './publish.ts';
 export type { PublishDecision } from './publish.ts';
+export {
+  LEGACY_NOTE_SCHEMA_VERSION,
+  VAULT_SCHEMA_VERSION,
+  mergeSyncedNotes,
+  migrateCachedMaterial,
+  migrateVaultDraft,
+  migrateVaultNote,
+  NoteRejectedError,
+  notesSyncRequestSchema,
+  pinNote,
+  searchNotes,
+  storageContainsPlaintext,
+  titleFromBody,
+  vaultDraftSchema,
+  vaultNoteSchema,
+} from './notes.ts';
+export type {
+  CachedMaterial,
+  NoteTag,
+  NotesSyncRequest,
+  VaultDraft,
+  VaultNote,
+} from './notes.ts';
+export {
+  decryptVaultPayload,
+  encryptVaultPayload,
+  generateVaultKeyBytes,
+  VaultCryptoError,
+  vaultKeyFromHex,
+  vaultKeyToHex,
+} from './vault-crypto.ts';

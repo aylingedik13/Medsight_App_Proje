@@ -27,6 +27,7 @@
     "src/theme/**/*.ts",
     "src/i18n/**/*.ts",
     "src/upload/**/*.ts",
+    "src/vault/**/*.ts",
     "src/types/**/*.d.ts",
     "src/__tests__/**/*.ts",
     "src/__tests__/**/*.tsx",

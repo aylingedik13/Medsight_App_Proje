@@ -29,3 +29,8 @@
 | 2026-12-25 | 03 | NC ve belirsiz lisans yayın kapısından geçmez; kaynak bağlantısı zorunlu | Ücretli uygulama varsayımı netleşene kadar fail-closed |
 | 2026-12-25 | 03 | Kota sayıları yapılandırmadan okunur; Pro bayrağı sunucuda tutulur, istemciye güvenilmez | Pro kotaları açık konuda; varsayılan ücretsiz limit |
 | 2026-12-25 | 03 | Tavan %50/%80/%100 yönetici bildirimi bellek listesindedir; %100 kill switch ücretli çağrıları kapatır | Sağlayıcı paneli tavanı ayrıca gerekir; koda tek başına güvenilmez |
+| 2026-12-25 | 04 | Not kasası cihazda AES-256-GCM ile şifrelenir; anahtar SecureStore’dadır. Web’de çevrimdışı kasa yoktur | Açık konu: web’de kasa yok; depoda düz metin not durmaz |
+| 2026-12-25 | 04 | `schema_version` sayısal kalır: eski not `1`, güncel kasa kaydı `2`. Göç varsayılan başlık, sabitleme ve etiket doldurur | Faz 00 sayısal sürüm kararı bozulmasın; eski kayıt açılsın |
+| 2026-12-25 | 04 | İki cihaz aynı notu düzenlerse sunucu yüksek revizyonu tutar, diğer kopya çakışma kaydı olur | Sessiz üzerine yazma veri kaybettirir |
+| 2026-12-25 | 04 | Bağlantı kopunca tam ekran hata yerine bant ve “Tekrar Dene” gösterilir; önceden açılan not/özet şifreli önbellekten salt okunur açılır | Faz 04 çevrimdışı dayanıklılık |
+| 2026-12-25 | 04 | Ekran görüntüsü engeli iOS/Android’de en iyi çabadır; web’de uygulanmaz | Açık konu: koruma tam değildir |

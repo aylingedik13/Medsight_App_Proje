@@ -5,6 +5,8 @@ import { createMemoryStore } from './identity/memory-store.ts';
 import { createIdentityService } from './identity/service.ts';
 import { createMockSmsAdapter } from './identity/sms.ts';
 import { createCostService } from './privacy/cost-service.ts';
+import { createNotesMemoryStore } from './notes/memory-store.ts';
+import { createNotesService } from './notes/service.ts';
 
 async function main(): Promise<void> {
   let env;
@@ -28,6 +30,7 @@ async function main(): Promise<void> {
     paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,
     capUsd: env.APP_ENV === 'development' ? env.DEV_MONTHLY_SPEND_CAP_USD : env.PROD_MONTHLY_SPEND_CAP_USD,
   });
+  const notesStore = createNotesMemoryStore();
   const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter(), Date.now, {
     beforeSms: async (phone) => {
       await cost.runPaidCall({
@@ -39,11 +42,16 @@ async function main(): Promise<void> {
         execute: async () => undefined,
       });
     },
+    onAnonymized: (userId) => {
+      notesStore.deleteByOwner(userId);
+    },
   });
+  const notes = createNotesService(notesStore, identity);
   const app = await buildApp({
     pingDatabase: () => pingDatabase(pool),
     pingRedis: () => pingRedis(redis),
     identity,
+    notes,
     authSecret: env.AUTH_SECRET,
     cost,
     paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,

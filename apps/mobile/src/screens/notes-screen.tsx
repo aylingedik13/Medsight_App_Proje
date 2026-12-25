@@ -1,0 +1,330 @@
+import {
+  radius,
+  spacing,
+  touchTarget,
+  type NoteTag,
+  type ThemeTokens,
+  type VaultNote,
+} from '@medsight/shared';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+
+import { AppButton } from '@/components/ui/app-button';
+import { AppText } from '@/components/ui/app-text';
+import { Glyph } from '@/components/ui/glyph';
+import { useCopy } from '@/i18n/use-copy';
+import { UploadScreen } from '@/screens/upload-screen';
+import { useAppStore } from '@/state/app-store';
+import { getNotesVault } from '@/vault/runtime';
+import { disableScreenshotGuard, enableScreenshotGuard } from '@/vault/screenshot';
+import { syncNotesVault } from '@/vault/sync';
+import { VaultKeyLossError } from '@/vault/crypto-key';
+
+const tagKey: Record<NoteTag, 'tagShift' | 'tagEncrypted' | 'tagLesson' | 'tagSigiSummary'> = {
+  shift: 'tagShift',
+  encrypted: 'tagEncrypted',
+  lesson: 'tagLesson',
+  sigiSummary: 'tagSigiSummary',
+};
+
+export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
+  const { t } = useCopy();
+  const setRoute = useAppStore((state) => state.setRoute);
+  const connection = useAppStore((state) => state.connection);
+  const setConnection = useAppStore((state) => state.setConnection);
+  const [notes, setNotes] = useState<VaultNote[]>([]);
+  const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [paste, setPaste] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [showUpload, setShowUpload] = useState(false);
+  const [locked, setLocked] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const vault = await getNotesVault();
+      setNotes(await vault.list(query));
+      setLocked(false);
+    } catch (error) {
+      if (error instanceof VaultKeyLossError) {
+        setLocked(true);
+        setNotes([]);
+        return;
+      }
+      setMessage(t('vaultLocked'));
+    }
+  }, [query, t]);
+
+  useEffect(() => {
+    void enableScreenshotGuard();
+    void load();
+    return () => {
+      void disableScreenshotGuard();
+    };
+  }, [load]);
+
+  const pinned = useMemo(() => notes.filter((note) => note.pinned), [notes]);
+  const rest = useMemo(() => notes.filter((note) => !note.pinned), [notes]);
+
+  async function savePaste(pin: boolean) {
+    const body = paste.trim();
+    if (!body) return;
+    const vault = await getNotesVault();
+    try {
+      await vault.upsert({
+        body,
+        pinned: pin,
+        tags: pin ? ['shift', 'encrypted'] : ['lesson'],
+      });
+      setPaste('');
+      if (connection === 'offline') {
+        setMessage(t('draftKept'));
+      } else {
+        try {
+          const synced = await syncNotesVault();
+          if (synced.wiped) {
+            setMessage(t('vaultWiped'));
+          } else if (synced.conflicts > 0) {
+            setMessage(t('conflictKept'));
+          }
+          setConnection('online');
+        } catch {
+          await vault.saveDraft(body);
+          setConnection('offline');
+          setMessage(t('draftKept'));
+        }
+      }
+      await load();
+    } catch (error) {
+      if (error instanceof VaultKeyLossError) {
+        setLocked(true);
+      }
+    }
+  }
+
+  async function sendReadyDrafts() {
+    const vault = await getNotesVault();
+    const drafts = await vault.listDrafts();
+    for (const draft of drafts.filter((item) => item.readyToSend || connection === 'online')) {
+      await vault.upsert({ body: draft.body });
+    }
+    try {
+      await syncNotesVault();
+      setConnection('online');
+      setMessage(t('draftReady'));
+      await load();
+    } catch {
+      setConnection('offline');
+      setMessage(t('draftKept'));
+    }
+  }
+
+  if (showUpload) {
+    return <UploadScreen tokens={tokens} />;
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: tokens.bg }}>
+      <View
+        style={{
+          minHeight: 56,
+          paddingHorizontal: spacing.md,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('back')}
+          onPress={() => setRoute('home')}
+          style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center' }}
+        >
+          <Glyph name="back" tokens={tokens} />
+        </Pressable>
+        <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
+          {t('notesTitle')}
+        </AppText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('notesSearch')}
+          onPress={() => setSearchOpen((open) => !open)}
+          style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Glyph name="search" tokens={tokens} />
+        </Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 96 }}>
+        <AppText tokens={tokens} size="sm" weight="semibold">
+          {t('educationWarning')}
+        </AppText>
+        <View
+          style={{
+            backgroundColor: tokens.accentSoft,
+            borderRadius: radius.pill,
+            paddingHorizontal: spacing.md,
+            minHeight: touchTarget,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.sm,
+          }}
+        >
+          <AppText tokens={tokens} tone="accent">
+            🔒
+          </AppText>
+          <AppText tokens={tokens} size="sm" tone="accent" weight="semibold">
+            {Platform.OS === 'web' ? t('vaultWebBanner') : t('vaultBanner')}
+          </AppText>
+        </View>
+        {Platform.OS !== 'web' ? (
+          <AppText tokens={tokens} size="xs" tone="muted">
+            {t('screenshotBlocked')}
+          </AppText>
+        ) : null}
+        {searchOpen ? (
+          <TextInput
+            accessibilityLabel={t('notesSearch')}
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t('notesSearch')}
+            placeholderTextColor={tokens.muted}
+            style={{
+              minHeight: touchTarget,
+              borderWidth: 1,
+              borderColor: tokens.border,
+              borderRadius: radius.md,
+              paddingHorizontal: spacing.md,
+              color: tokens.text,
+              backgroundColor: tokens.surface,
+            }}
+          />
+        ) : null}
+        {locked ? (
+          <AppText tokens={tokens} tone="danger">
+            {t('vaultLocked')}
+          </AppText>
+        ) : null}
+        <View
+          style={{
+            backgroundColor: tokens.surface,
+            borderRadius: radius.lg,
+            borderWidth: 1,
+            borderColor: tokens.border,
+            padding: spacing.md,
+            gap: spacing.sm,
+          }}
+        >
+          <TextInput
+            accessibilityLabel={t('quickPastePlaceholder')}
+            value={paste}
+            onChangeText={setPaste}
+            placeholder={t('quickPastePlaceholder')}
+            placeholderTextColor={tokens.muted}
+            multiline
+            style={{
+              minHeight: 88,
+              color: tokens.text,
+              textAlignVertical: 'top',
+            }}
+          />
+          <View style={{ alignItems: 'flex-end' }}>
+            <AppButton
+              tokens={tokens}
+              label={t('pinNote')}
+              onPress={() => void savePaste(true)}
+              style={{ borderRadius: radius.pill, minWidth: 96 }}
+            />
+          </View>
+        </View>
+        {message ? (
+          <AppText tokens={tokens} accessibilityLiveRegion="polite">
+            {message}
+          </AppText>
+        ) : null}
+        {connection === 'online' ? (
+          <AppButton tokens={tokens} variant="secondary" label={t('sendDraft')} onPress={() => void sendReadyDrafts()} />
+        ) : null}
+        <AppText tokens={tokens} weight="bold">
+          {t('pinnedNotes')}
+        </AppText>
+        {pinned.length === 0 ? (
+          <AppText tokens={tokens} tone="muted">
+            {t('emptyNotes')}
+          </AppText>
+        ) : (
+          pinned.map((note) => <NoteCard key={note.id} tokens={tokens} note={note} />)
+        )}
+        <AppText tokens={tokens} weight="bold">
+          {t('allNotes')}
+        </AppText>
+        {rest.map((note) => (
+          <NoteCard key={note.id} tokens={tokens} note={note} />
+        ))}
+        <AppButton tokens={tokens} variant="ghost" label={t('uploadFile')} onPress={() => setShowUpload(true)} />
+      </ScrollView>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('newNote')}
+        onPress={() => void savePaste(false)}
+        style={{
+          position: 'absolute',
+          right: spacing.lg,
+          bottom: spacing.lg,
+          width: 56,
+          height: 56,
+          borderRadius: 28,
+          backgroundColor: tokens.accent,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <AppText tokens={tokens} size="xl" weight="bold" tone="inverse">
+          +
+        </AppText>
+      </Pressable>
+    </View>
+  );
+}
+
+function NoteCard({ tokens, note }: { tokens: ThemeTokens; note: VaultNote }) {
+  const { t } = useCopy();
+  const preview = note.body.split(/\r?\n/).find((line) => line.trim().length > 0) ?? t('notePreviewFallback');
+  return (
+    <View
+      style={{
+        backgroundColor: tokens.surface,
+        borderRadius: radius.lg,
+        padding: spacing.lg,
+        gap: spacing.sm,
+        borderWidth: 1,
+        borderColor: tokens.border,
+      }}
+    >
+      <AppText tokens={tokens} weight="bold">
+        {note.title || t('untitledNote')}
+      </AppText>
+      <AppText tokens={tokens} tone="muted" size="sm">
+        {preview}
+      </AppText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        {note.tags.map((tag) => (
+          <View
+            key={tag}
+            style={{
+              backgroundColor: tag === 'shift' ? tokens.accentSoft : tokens.surfaceMuted,
+              borderRadius: radius.pill,
+              paddingHorizontal: spacing.md,
+              minHeight: 28,
+              justifyContent: 'center',
+            }}
+          >
+            <AppText tokens={tokens} size="xs" weight="semibold">
+              {t(tagKey[tag])}
+            </AppText>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}

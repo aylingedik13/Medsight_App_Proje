@@ -22,6 +22,7 @@ type AppState = {
   route: AppRoute;
   feedChip: FeedChipId;
   screenStatus: ScreenStatus;
+  connection: 'online' | 'offline';
   authenticated: boolean;
   profile: {
     displayName: string;
@@ -53,6 +54,7 @@ type AppState = {
   setTab: (tab: BottomTabId) => void;
   setFeedChip: (chip: FeedChipId) => void;
   setScreenStatus: (status: ScreenStatus) => void;
+  setConnection: (connection: 'online' | 'offline') => void;
 };
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -66,6 +68,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   route: 'home',
   feedChip: 'all',
   screenStatus: 'ready',
+  connection: 'online',
   authenticated: false,
   profile: null,
   setAuthenticated: (authenticated) => set({ authenticated }),
@@ -108,4 +111,5 @@ export const useAppStore = create<AppState>((set, get) => ({
   setTab: (tab) => set({ route: tab, drawerOpen: false }),
   setFeedChip: (feedChip) => set({ feedChip }),
   setScreenStatus: (screenStatus) => set({ screenStatus }),
+  setConnection: (connection) => set({ connection }),
 }));

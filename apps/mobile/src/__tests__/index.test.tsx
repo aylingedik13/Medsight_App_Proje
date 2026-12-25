@@ -27,6 +27,7 @@ function resetStore() {
     route: 'home',
     feedChip: 'all',
     screenStatus: 'ready',
+    connection: 'online',
     authenticated: true,
     profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
   });
@@ -36,6 +37,11 @@ describe('Faz 01 kabuk', () => {
   beforeEach(() => {
     resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    globalThis.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ notes: [], conflicts: [] }),
+    })) as unknown as typeof fetch;
   });
 
   afterEach(() => {
@@ -116,9 +122,11 @@ describe('Faz 01 kabuk', () => {
   });
 
   it('çevrimdışı durumunu gösterir', async () => {
-    useAppStore.setState({ onboardingComplete: true, screenStatus: 'offline' });
+    useAppStore.setState({ onboardingComplete: true, connection: 'offline' });
     await render(<IndexScreen />);
-    expect(screen.getByText('Çevrimdışısınız')).toBeTruthy();
+    expect(screen.getByText('Bağlantı yok. Kayıtlı notlar salt okunur açılır.')).toBeTruthy();
+    expect(screen.getByText('Tekrar Dene')).toBeTruthy();
+    expect(screen.getByText('Tümü')).toBeTruthy();
   });
 
   it('boş içerik durumunu gösterir', async () => {
@@ -165,10 +173,20 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
 
+  it('notlarım ekranı tasarım alanlarını ve eğitim uyarısını gösterir', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'myNotes' });
+    await render(<IndexScreen />);
+    expect(screen.getAllByText('Notlarım').length).toBeGreaterThan(0);
+    expect(screen.getByText('Sabitle')).toBeTruthy();
+    expect(screen.getByText('Sabitlenenler')).toBeTruthy();
+    expect(screen.getByText('Tümü')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
   it('not yükleme ekranında izin ve eğitim uyarısı görünür', async () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'myNotes' });
     await render(<IndexScreen />);
-    expect(screen.getByText('Dosya yükle')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Dosya yükle'));
     expect(screen.getByText('Galeriden seç')).toBeTruthy();
     expect(screen.getByText('Kamera ile çek')).toBeTruthy();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
