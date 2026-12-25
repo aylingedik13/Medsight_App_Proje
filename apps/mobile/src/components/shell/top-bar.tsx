@@ -23,7 +23,7 @@ export function TopBar({ tokens }: { tokens: ThemeTokens }) {
         gap: spacing.sm,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('menuOpen')}
@@ -37,11 +37,18 @@ export function TopBar({ tokens }: { tokens: ThemeTokens }) {
         >
           <Glyph name="menu" tokens={tokens} />
         </Pressable>
-        <AppText tokens={tokens} weight="bold" size="lg" accessibilityRole="header">
+        <AppText
+          tokens={tokens}
+          weight="bold"
+          size="lg"
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={{ flexShrink: 1 }}
+        >
           {t('appName')}
         </AppText>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('messages')}

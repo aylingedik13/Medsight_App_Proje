@@ -29,7 +29,7 @@ export function BottomNav({ tokens }: { tokens: ThemeTokens }) {
         backgroundColor: tokens.navBg,
         borderTopWidth: 1,
         borderTopColor: tokens.border,
-        paddingHorizontal: spacing.sm,
+        paddingHorizontal: spacing.xs,
         paddingTop: spacing.sm,
         paddingBottom: spacing.sm,
       }}
@@ -51,6 +51,7 @@ export function BottomNav({ tokens }: { tokens: ThemeTokens }) {
               justifyContent: 'center',
               gap: 2,
               flex: 1,
+              paddingHorizontal: 2,
             }}
           >
             <View
@@ -74,6 +75,7 @@ export function BottomNav({ tokens }: { tokens: ThemeTokens }) {
                 tokens={tokens}
                 size="xs"
                 weight={selected ? 'semibold' : 'regular'}
+                numberOfLines={1}
                 style={{ color: selected ? tokens.accent : tokens.muted, textAlign: 'center' }}
               >
                 {t(tab)}

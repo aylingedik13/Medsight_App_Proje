@@ -7,7 +7,7 @@ import {
   type ThemeTokens,
 } from '@medsight/shared';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
 import { AppText } from '@/components/ui/app-text';
@@ -27,6 +27,8 @@ function selectedDepartmentLabel(
 
 export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t, locale } = useCopy();
+  const { width } = useWindowDimensions();
+  const stackActions = width < 400;
   const profile = useAppStore((state) => state.profile);
   const setProfile = useAppStore((state) => state.setProfile);
   const setRoute = useAppStore((state) => state.setRoute);
@@ -144,9 +146,21 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
           <Stat tokens={tokens} value="0" label={t('following')} />
           <Stat tokens={tokens} value="0" label={t('contributions')} />
         </View>
-        <View style={{ flexDirection: 'row', gap: spacing.sm, width: '100%' }}>
-          <OutlineAction tokens={tokens} label={t('editProfile')} onPress={() => setRoute('settings')} />
-          <OutlineAction tokens={tokens} label={t('manageVerification')} onPress={() => setRoute('settings')} />
+        <View
+          style={{
+            flexDirection: stackActions ? 'column' : 'row',
+            flexWrap: 'wrap',
+            gap: spacing.sm,
+            width: '100%',
+          }}
+        >
+          <OutlineAction tokens={tokens} label={t('editProfile')} onPress={() => setRoute('settings')} stacked={stackActions} />
+          <OutlineAction
+            tokens={tokens}
+            label={t('manageVerification')}
+            onPress={() => setRoute('settings')}
+            stacked={stackActions}
+          />
         </View>
       </View>
 
@@ -183,14 +197,26 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
   );
 }
 
-function OutlineAction({ tokens, label, onPress }: { tokens: ThemeTokens; label: string; onPress: () => void }) {
+function OutlineAction({
+  tokens,
+  label,
+  onPress,
+  stacked,
+}: {
+  tokens: ThemeTokens;
+  label: string;
+  onPress: () => void;
+  stacked: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       style={{
-        flex: 1,
+        flexGrow: 1,
+        flexBasis: stacked ? undefined : 140,
+        width: stacked ? '100%' : undefined,
         minHeight: touchTarget,
         borderRadius: radius.pill,
         borderWidth: 1,
@@ -198,9 +224,10 @@ function OutlineAction({ tokens, label, onPress }: { tokens: ThemeTokens; label:
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
       }}
     >
-      <AppText tokens={tokens} tone="accent" weight="semibold">
+      <AppText tokens={tokens} tone="accent" weight="semibold" style={{ textAlign: 'center' }}>
         {label}
       </AppText>
     </Pressable>

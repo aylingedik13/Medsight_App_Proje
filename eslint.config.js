@@ -18,7 +18,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['scripts/**/*.mjs', 'scripts/*.mjs'],
+    files: ['**/*.mjs', '**/scripts/*.mjs'],
     languageOptions: {
       globals: {
         console: 'readonly',

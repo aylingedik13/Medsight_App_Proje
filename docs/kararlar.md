@@ -22,3 +22,4 @@
 | 2026-12-23 | 02 | SMS yerelde mock; ücretli SMS varsayılan kapalı. Docker yokken kimlik bellek deposunda çalışır; Postgres şemasında kullanıcı adı benzersizdir | Yerel geliştirme ve maliyet kuralı |
 | 2026-12-23 | 02 | Web oturumu HttpOnly çerezde, native token SecureStore içindedir. Admin rolü sunucuda tutulur ve 2FA açılmadan admin yapılamaz | İstemci rol bilgisine güvenilmez |
 | 2026-12-23 | 02 | Profil sayıları sosyal faz gelene kadar 0 yer tutucudur; akademik çip beyanın doğrulanmadığını söyler | Tasarım korunur, sahte sosyal veri üretilmez |
+| 2026-12-25 | 02 | 400 px altı genişlikte profil eylem düğmeleri alt alta dizilir; %200 yazıda üst çubuk başlığı ve alt gezinme etiketleri tek satırda kısalır | Dar ekranda düğmeler üst üste binmesin, metin taşmasın |

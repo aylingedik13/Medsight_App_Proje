@@ -171,4 +171,19 @@ describe('Faz 01 kabuk', () => {
     await fireEvent.press(screen.getByText('Hesabı sil'));
     expect(screen.getByText('Silme talebi 30 gün geri alınabilir. Onaylıyor musunuz?')).toBeTruthy();
   });
+
+  it('%200 yazı boyutunda profil eylemleri görünür kalır', async () => {
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'profile',
+      selectedDepartments: ['anesthesia'],
+    });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Profili düzenle')).toBeTruthy();
+    expect(screen.getByText('Doğrulamayı yönet')).toBeTruthy();
+    expect(screen.getByText('Ayarlar ve gizlilik')).toBeTruthy();
+    expect(screen.getAllByLabelText('Profil').length).toBeGreaterThan(0);
+  });
 });

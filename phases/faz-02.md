@@ -21,7 +21,7 @@ Bağımlılık: Faz 01
 ## Mobil adımlar
 - [x] SMS/OTP otomatik doldurma, parola yöneticisi; token SecureStore içinde.
 - [ ] iOS ve Android gerçek cihazda, küçük ve büyük ekranda denendi
-- [ ] Aydınlık/karanlık tema ve %200 yazı boyutu
+- [x] Aydınlık/karanlık tema ve %200 yazı boyutu
 - [ ] EAS preview derlemesi açıldı
 
 ## Uç durum testleri
