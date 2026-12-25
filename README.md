@@ -32,6 +32,11 @@ LLM_API_KEY_PROD=prod-local-key
 DEV_MONTHLY_SPEND_CAP_USD=5
 PROD_MONTHLY_SPEND_CAP_USD=50
 PAID_FEATURES_ENABLED=false
+AUTH_SECRET=local-auth-secret
+IDENTITY_STORE=memory
+SMS_PROVIDER=mock
+OCR_PROVIDER=mock
+FACE_PROVIDER=mock
 ```
 
 Geliştirme ve üretim anahtarları ayrıdır. Geliştirme tavanı üretim tavanından düşüktür. Ücretli özellikler varsayılan olarak kapalıdır.

@@ -23,3 +23,9 @@
 | 2026-12-23 | 02 | Web oturumu HttpOnly çerezde, native token SecureStore içindedir. Admin rolü sunucuda tutulur ve 2FA açılmadan admin yapılamaz | İstemci rol bilgisine güvenilmez |
 | 2026-12-23 | 02 | Profil sayıları sosyal faz gelene kadar 0 yer tutucudur; akademik çip beyanın doğrulanmadığını söyler | Tasarım korunur, sahte sosyal veri üretilmez |
 | 2026-12-25 | 02 | 400 px altı genişlikte profil eylem düğmeleri alt alta dizilir; %200 yazıda üst çubuk başlığı ve alt gezinme etiketleri tek satırda kısalır | Dar ekranda düğmeler üst üste binmesin, metin taşmasın |
+| 2026-12-25 | 03 | PII taraması fail-closed: OCR/yüz belirsiz veya servis çökükse yayın yok; gerekçede yalnızca kategori döner | Filtre her kimliği yakalayamaz; belirsizde engelle |
+| 2026-12-25 | 03 | OCR ve yüz tespiti yerelde mock adapter; ücretli çağrılar tek maliyet sarmalayıcısından geçer | Sağlayıcı seçilmeden yurt dışı işleme yok; maliyet kuralı |
+| 2026-12-25 | 03 | Denetim kaydı takma kimlikle append-only; UPDATE/DELETE bellek deposunda ve Postgres tetikleyicisinde yasak | Silme hakkı ile değişmez kayıt çelişkisini takma kimlikle sınırlar |
+| 2026-12-25 | 03 | NC ve belirsiz lisans yayın kapısından geçmez; kaynak bağlantısı zorunlu | Ücretli uygulama varsayımı netleşene kadar fail-closed |
+| 2026-12-25 | 03 | Kota sayıları yapılandırmadan okunur; Pro bayrağı sunucuda tutulur, istemciye güvenilmez | Pro kotaları açık konuda; varsayılan ücretsiz limit |
+| 2026-12-25 | 03 | Tavan %50/%80/%100 yönetici bildirimi bellek listesindedir; %100 kill switch ücretli çağrıları kapatır | Sağlayıcı paneli tavanı ayrıca gerekir; koda tek başına güvenilmez |

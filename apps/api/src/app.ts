@@ -10,21 +10,75 @@ import { createMemoryStore } from './identity/memory-store.ts';
 import { registerAuthRoutes } from './identity/routes.ts';
 import { createIdentityService, type IdentityService } from './identity/service.ts';
 import { createMockSmsAdapter } from './identity/sms.ts';
+import { createMemoryAuditLog, type AuditLog } from './privacy/audit.ts';
+import { createCostService, type CostService } from './privacy/cost-service.ts';
+import { createMockFaceAdapter, type FaceAdapter } from './privacy/faces.ts';
+import { createMockOcrAdapter, type OcrAdapter } from './privacy/ocr.ts';
+import { createPublishGate } from './privacy/publish-gate.ts';
+import { createRateLimiter } from './privacy/rate-limit.ts';
+import { registerPrivacyRoutes } from './privacy/routes.ts';
+import { createUploadStore } from './privacy/uploads.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
   authSecret?: string;
+  ocr?: OcrAdapter;
+  faces?: FaceAdapter;
+  cost?: CostService;
+  audit?: AuditLog;
+  paidFeaturesEnabled?: boolean;
+  capUsd?: number;
 };
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, bodyLimit: 12_000_000 });
   if (deps.authSecret) {
     await app.register(cookie, { secret: deps.authSecret });
   } else {
     await app.register(cookie);
   }
-  const identity = deps.identity ?? createIdentityService(createMemoryStore(), createMockSmsAdapter());
+
+  const cost =
+    deps.cost ??
+    createCostService({
+      appEnv: 'development',
+      paidFeaturesEnabled: deps.paidFeaturesEnabled ?? false,
+      capUsd: deps.capUsd ?? 5,
+    });
+  const sms = createMockSmsAdapter();
+  const identity =
+    deps.identity ??
+    createIdentityService(createMemoryStore(), sms, Date.now, {
+      beforeSms: async (phone) => {
+        await cost.runPaidCall({
+          userId: `sms:${phone}`,
+          actorPseudonym: phone.slice(-4),
+          kind: 'sms',
+          amountUsd: 0,
+          allowWhenPaidDisabled: true,
+          execute: async () => undefined,
+        });
+      },
+    });
   await registerAuthRoutes(app, identity);
+
+  const uploads = createUploadStore();
+  const audit = deps.audit ?? createMemoryAuditLog();
+  const gate = createPublishGate({
+    uploads,
+    ocr: deps.ocr ?? createMockOcrAdapter(),
+    faces: deps.faces ?? createMockFaceAdapter(),
+    audit,
+    cost,
+  });
+  await registerPrivacyRoutes(app, {
+    identity,
+    uploads,
+    gate,
+    limiter: createRateLimiter(),
+    cost,
+    audit,
+  });
 
   app.get('/health', async (_request, reply) => {
     const result = await checkHealth(deps);

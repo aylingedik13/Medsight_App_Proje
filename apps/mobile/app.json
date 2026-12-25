@@ -30,6 +30,13 @@
       "expo-router",
       "expo-dev-client",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Eğitim notu yüklemek için galeri erişimi gerekir.",
+          "cameraPermission": "Eğitim notu çekmek için kamera erişimi gerekir."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#0A192F",

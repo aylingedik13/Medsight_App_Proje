@@ -11,6 +11,7 @@
 | TypeScript | ~6.0.3 (Expo şablonuyla uyumlu; 7'ye geçmeyin) |
 | TanStack Query | 5.108 |
 | Zustand | 5.x |
+| expo-image-picker / expo-image-manipulator | ~58.0.10 / ~58.0.16 (Expo SDK 58) |
 | three / @react-three/fiber / expo-gl | 0.187 / 9.8.2 / ~58.0.4 (Faz 06'da cihazda doğrulanacak) |
 
 Expo paketleri `npx expo install` ile kurulur.

@@ -71,7 +71,12 @@ function publicProfile(user: UserRecord): PublicProfile {
   };
 }
 
-export function createIdentityService(store: IdentityStore, sms: SmsAdapter, now: () => number = Date.now) {
+export function createIdentityService(
+  store: IdentityStore,
+  sms: SmsAdapter,
+  now: () => number = Date.now,
+  hooks?: { beforeSms?: (phone: string) => Promise<void> },
+) {
   function issueSession(user: UserRecord, deviceId: string): AuthTokens {
     const accessToken = randomToken();
     const refreshToken = randomToken();
@@ -237,6 +242,9 @@ export function createIdentityService(store: IdentityStore, sms: SmsAdapter, now
         sends,
         consumedAt: null,
       });
+      if (hooks?.beforeSms) {
+        await hooks.beforeSms(parsed.phone);
+      }
       await sms.sendOtp(parsed.phone, code);
       return { sent: true };
     },
@@ -462,6 +470,9 @@ export function createIdentityService(store: IdentityStore, sms: SmsAdapter, now
         sends,
         consumedAt: null,
       });
+      if (hooks?.beforeSms) {
+        await hooks.beforeSms(parsed.phone);
+      }
       await sms.sendOtp(parsed.phone, code);
       return { sent: true };
     },

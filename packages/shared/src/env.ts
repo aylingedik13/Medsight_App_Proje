@@ -34,6 +34,10 @@ export const envSchema = z
     AUTH_SECRET: z.string().min(16, 'AUTH_SECRET en az 16 karakter olmalıdır'),
     IDENTITY_STORE: z.enum(['memory', 'postgres']).optional().default('memory'),
     SMS_PROVIDER: z.enum(['mock']).optional().default('mock'),
+    OCR_PROVIDER: z.enum(['mock']).optional().default('mock'),
+    FACE_PROVIDER: z.enum(['mock']).optional().default('mock'),
+    USER_DAILY_PAID_QUOTA: positiveNumberFromEnv.optional(),
+    USER_MONTHLY_PAID_QUOTA: positiveNumberFromEnv.optional(),
   })
   .superRefine((value, ctx) => {
     if (value.LLM_API_KEY_DEV === value.LLM_API_KEY_PROD) {

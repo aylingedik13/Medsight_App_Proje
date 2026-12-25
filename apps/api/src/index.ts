@@ -4,6 +4,7 @@ import { createDatabasePool, createRedis, pingDatabase, pingRedis } from './db.t
 import { createMemoryStore } from './identity/memory-store.ts';
 import { createIdentityService } from './identity/service.ts';
 import { createMockSmsAdapter } from './identity/sms.ts';
+import { createCostService } from './privacy/cost-service.ts';
 
 async function main(): Promise<void> {
   let env;
@@ -22,12 +23,31 @@ async function main(): Promise<void> {
 
   const pool = createDatabasePool(env.DATABASE_URL);
   const redis = createRedis(env.REDIS_URL);
-  const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter());
+  const cost = createCostService({
+    appEnv: env.APP_ENV,
+    paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,
+    capUsd: env.APP_ENV === 'development' ? env.DEV_MONTHLY_SPEND_CAP_USD : env.PROD_MONTHLY_SPEND_CAP_USD,
+  });
+  const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter(), Date.now, {
+    beforeSms: async (phone) => {
+      await cost.runPaidCall({
+        userId: `sms:${phone}`,
+        actorPseudonym: phone.slice(-4),
+        kind: 'sms',
+        amountUsd: 0,
+        allowWhenPaidDisabled: true,
+        execute: async () => undefined,
+      });
+    },
+  });
   const app = await buildApp({
     pingDatabase: () => pingDatabase(pool),
     pingRedis: () => pingRedis(redis),
     identity,
     authSecret: env.AUTH_SECRET,
+    cost,
+    paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,
+    capUsd: env.APP_ENV === 'development' ? env.DEV_MONTHLY_SPEND_CAP_USD : env.PROD_MONTHLY_SPEND_CAP_USD,
   });
   const anonymizeTimer = setInterval(() => {
     void identity.anonymizeDueAccounts();

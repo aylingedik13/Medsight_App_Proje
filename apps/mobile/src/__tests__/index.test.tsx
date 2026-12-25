@@ -165,6 +165,15 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
 
+  it('not yükleme ekranında izin ve eğitim uyarısı görünür', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'myNotes' });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Dosya yükle')).toBeTruthy();
+    expect(screen.getByText('Galeriden seç')).toBeTruthy();
+    expect(screen.getByText('Kamera ile çek')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
   it('silme işlemi açık onay ister', async () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'settings' });
     await render(<IndexScreen />);
