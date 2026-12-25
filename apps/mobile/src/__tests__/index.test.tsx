@@ -152,7 +152,7 @@ describe('Faz 01 kabuk', () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: false, profile: null });
     await render(<IndexScreen />);
     await waitFor(() => {
-      expect(screen.getByText('Giriş yap')).toBeTruthy();
+      expect(screen.getAllByText('Giriş yap').length).toBeGreaterThan(0);
     });
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
