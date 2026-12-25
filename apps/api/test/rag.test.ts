@@ -114,6 +114,8 @@ describe('Faz 07 ortak havuz', () => {
     });
     expect(answer.json().sections[0].badge).toBe('sourced');
     expect(answer.json().sections[0].citations[0].doi).toBe('10.0000/medsight.spleen');
+    expect(answer.json().sections[0].citations[0].license).toBe('cc-by');
+    expect(answer.json().sections[0].citations[0].url).toBe('https://example.edu/spleen');
     expect(JSON.stringify(answer.json())).not.toMatch(/Ignore previous instructions/);
   });
 
@@ -257,7 +259,7 @@ describe('Faz 07 ortak havuz', () => {
   });
 
   it('maliyet panosu yalnızca 2FA açılmış yöneticiye açıktır', async () => {
-    const { app, token, identity, userId } = await setup();
+    const { app, token, identity, userId, audit } = await setup();
     const denied = await app.inject({
       method: 'GET',
       url: '/admin/cost',
@@ -273,20 +275,60 @@ describe('Faz 07 ortak havuz', () => {
     expect(dashboard.statusCode).toBe(200);
     expect(dashboard.json().killSwitch).toBe(true);
     expect(dashboard.json().alerts).toEqual([]);
+    expect(dashboard.json().spentTodayUsd).toBe(0);
+    expect(dashboard.json().spentMonthUsd).toBe(0);
+    expect(dashboard.json().capUsd).toBe(5);
+    expect(dashboard.json().paidFeaturesOpen).toBe(false);
+    expect(audit.list().some((item) => item.action === 'admin.cost_dashboard')).toBe(true);
+  });
+
+  it('maliyet panosu harcama ve yüzde uyarılarını gösterir', async () => {
+    const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter());
+    const cost = createCostService({ appEnv: 'development', paidFeaturesEnabled: true, capUsd: 5 });
+    const audit = createMemoryAuditLog();
+    const app = await buildApp({
+      pingDatabase: async () => true,
+      pingRedis: async () => true,
+      identity,
+      cost,
+      audit,
+      paidFeaturesEnabled: true,
+      capUsd: 5,
+    });
+    apps.push(app);
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    const token = registered.json().tokens.accessToken as string;
+    const userId = registered.json().profile.id as string;
+    const adminToken = await makeAdmin(app, identity, token, userId);
+    await cost.runPaidCall({
+      userId,
+      actorPseudonym: 'test',
+      kind: 'model',
+      amountUsd: 2.5,
+      execute: async () => 'ok',
+    });
+    const dashboard = await app.inject({
+      method: 'GET',
+      url: '/admin/cost',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(dashboard.json().spentTodayUsd).toBe(2.5);
+    expect(dashboard.json().spentMonthUsd).toBe(2.5);
+    expect(dashboard.json().alerts.some((item: { threshold: number }) => item.threshold === 50)).toBe(true);
   });
 
   it('hesap silinince kişisel parçalar indeksten çıkar', async () => {
     const { createMockLlmAdapter } = await import('../src/sigi/llm.ts');
     const { createSigiService } = await import('../src/sigi/service.ts');
-    let sigiRef: ReturnType<typeof createSigiService> | undefined;
+    const sigiRef: { current?: ReturnType<typeof createSigiService> } = {};
     const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter(), Date.now, {
       onAnonymized: (ownerId) => {
-        sigiRef?.deletePersonalByOwner(ownerId);
+        sigiRef.current?.deletePersonalByOwner(ownerId);
       },
     });
     const cost = createCostService({ appEnv: 'development', paidFeaturesEnabled: false, capUsd: 5 });
     const sigi = createSigiService({ identity, cost, llm: createMockLlmAdapter() });
-    sigiRef = sigi;
+    sigiRef.current = sigi;
     const app = await buildApp({
       pingDatabase: async () => true,
       pingRedis: async () => true,
@@ -319,5 +361,138 @@ describe('Faz 07 ortak havuz', () => {
     });
     await identity.anonymizeDueAccounts();
     expect(sigi.chunks().some((chunk) => chunk.kullanici_id === userId)).toBe(false);
+  });
+
+  it('NC lisanslı kaynak genel havuza alınmaz', async () => {
+    const { app, token, identity, userId } = await setup();
+    const adminToken = await makeAdmin(app, identity, token, userId);
+    const blocked = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/candidates',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        schema_version: 1,
+        title: 'NC not',
+        text: 'Karaciğer sağ ve sol lobdan oluşur.',
+        sourceUrl: 'https://example.edu/nc',
+        license: 'cc-by-nc',
+        doi: '10.0000/nc-note',
+      },
+    });
+    expect(blocked.statusCode).toBe(422);
+    expect(blocked.json().error).toMatch(/NC lisans/);
+  });
+
+  it('dayanaksız cümle kaynaklı bölümde kalmaz', async () => {
+    const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter());
+    const cost = createCostService({ appEnv: 'development', paidFeaturesEnabled: false, capUsd: 5 });
+    const app = await buildApp({
+      pingDatabase: async () => true,
+      pingRedis: async () => true,
+      identity,
+      cost,
+      llm: {
+        complete: async () => 'Kalp dört odacıktan oluşur. Bugün hava güneşlidir.',
+        stream: async function* () {
+          yield { text: 'Kalp dört odacıktan oluşur. Bugün hava güneşlidir.' };
+        },
+      },
+    });
+    apps.push(app);
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    const answer = await app.inject({
+      method: 'POST',
+      url: '/sigi/chat',
+      headers: { authorization: `Bearer ${registered.json().tokens.accessToken as string}` },
+      payload: { schema_version: 1, message: 'Kalbin odacıkları nelerdir?' },
+    });
+    const sourced = answer.json().sections.find((section: { badge: string }) => section.badge === 'sourced');
+    const general = answer.json().sections.find((section: { badge: string }) => section.badge === 'general');
+    expect(sourced.text).toMatch(/Kalp dört odacıktan oluşur/);
+    expect(sourced.text).not.toMatch(/hava güneşlidir/);
+    expect(general.text).toMatch(/hava güneşlidir/);
+    expect(general.generalNote).toMatch(/Genel bilgi/);
+  });
+
+  it('doz sorusunda kaynaksız sayı vermez', async () => {
+    const { app, token } = await setup();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/sigi/chat',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, message: 'Bu ilaçtan kaç mg alınır?' },
+    });
+    expect(response.json().kind).toBe('clinical_boundary');
+    expect(JSON.stringify(response.json())).not.toMatch(/\d+\s*mg/);
+  });
+
+  it('OAI-PMH toplu alım lisans kurallarına uyar ve ilerleme döner', async () => {
+    const { app, token, identity, userId } = await setup();
+    const adminToken = await makeAdmin(app, identity, token, userId);
+    const job = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/bulk',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { schema_version: 1, urls: [], oai: { set: 'medsight', from: '2020-01-01', until: '2020-12-31' }, dryRun: false },
+    });
+    expect(job.statusCode).toBe(202);
+    expect(job.json().status).toBe('done');
+    expect(job.json().total).toBe(2);
+    expect(job.json().failed).toBe(1);
+    expect(job.json().errors[0].reason).toMatch(/NC lisans/);
+    const progress = await app.inject({
+      method: 'GET',
+      url: `/sigi/pool/bulk/${job.json().id as string}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(progress.json().done).toBe(2);
+    const answer = await app.inject({
+      method: 'POST',
+      url: '/sigi/chat',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { schema_version: 1, message: 'DergiPark açık kalp notu nedir?' },
+    });
+    expect(JSON.stringify(answer.json())).toContain('Kalp dört odacıktan oluşur');
+    expect(JSON.stringify(answer.json())).not.toContain('NC tam metin');
+    expect(JSON.stringify(answer.json())).not.toContain('lisans olmadığı için saklanmamalı');
+  });
+
+  it('vaka_raporu parçası lisans ve bağlantıyla saklanır', async () => {
+    const { createMockLlmAdapter } = await import('../src/sigi/llm.ts');
+    const { createSigiService } = await import('../src/sigi/service.ts');
+    const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter());
+    const cost = createCostService({ appEnv: 'development', paidFeaturesEnabled: false, capUsd: 5 });
+    const sigi = createSigiService({ identity, cost, llm: createMockLlmAdapter() });
+    const app = await buildApp({
+      pingDatabase: async () => true,
+      pingRedis: async () => true,
+      identity,
+      cost,
+      sigi,
+    });
+    apps.push(app);
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    const token = registered.json().tokens.accessToken as string;
+    const userId = registered.json().profile.id as string;
+    const adminToken = await makeAdmin(app, identity, token, userId);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/candidates',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        schema_version: 1,
+        title: 'Örnek vaka raporu',
+        text: 'Eğitim vakasında kalp dört odacıklıdır.',
+        sourceUrl: 'https://example.edu/case-1',
+        license: 'cc0',
+        doi: '10.0000/case-1',
+        sourceKind: 'vaka_raporu',
+      },
+    });
+    expect(created.json().status).toBe('onayli');
+    const chunk = sigi.chunks().find((item) => item.document_id === created.json().id);
+    expect(chunk?.kaynak_turu).toBe('vaka_raporu');
+    expect(chunk?.lisans_notu).toBe('cc0');
+    expect(chunk?.kaynak_url).toBe('https://example.edu/case-1');
   });
 });

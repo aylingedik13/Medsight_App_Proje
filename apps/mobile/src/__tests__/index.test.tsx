@@ -1,6 +1,6 @@
 import { seedBranchCatalog, t } from '@medsight/shared';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { useWindowDimensions } from 'react-native';
+import { Platform, useWindowDimensions } from 'react-native';
 
 import IndexScreen from '../app/index';
 import { useAppStore } from '../state/app-store';
@@ -48,6 +48,42 @@ describe('Faz 01 kabuk', () => {
             schema_version: 1,
             categories: ['lisans', 'onlisans', 'health_worker', 'other'],
             branches: seedBranchCatalog,
+          }),
+        };
+      }
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ error: 'Oturum yok' }),
+        };
+      }
+      if (url.includes('/sigi/pool/audit')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ schema_version: 1, events: [] }),
+        };
+      }
+      if (url.includes('/sigi/pool/candidates')) {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            schema_version: 1,
+            id: 'admin-1',
+            status: 'onayli',
+            scope: 'genel',
+            chunks: 3,
+            piiClear: true,
+            licenseOk: true,
+            sourceChecked: true,
+            duplicate: false,
+            metadataOnly: false,
+            reasons: [],
+            filename: 'dalak.pdf',
+            sizeBytes: 2_400_000,
+            pageCount: 12,
           }),
         };
       }
@@ -263,6 +299,57 @@ describe('Faz 01 kabuk', () => {
   });
 
   it('havuz ekranında mobilde yalnızca durum görünür', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'user-1',
+            username: 'ayse_med',
+            displayName: 'Ayşe Yılmaz',
+            declaredRole: 'student',
+            role: 'user',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: false,
+            email: 'ayse@example.com',
+            phone: null,
+          }),
+        };
+      }
+      if (url.includes('/sigi/pool/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            pending: 1,
+            approved: 0,
+            rejected: 0,
+            records: [
+              {
+                schema_version: 1,
+                id: 'cand-1',
+                title: 'Karaciğer lobları',
+                excerpt: 'Karaciğer sağ ve sol lobdan oluşur.',
+                status: 'inceleme_bekliyor',
+                scope: 'genel',
+                origin: 'chat',
+                license: 'cc-by',
+                sourceUrl: 'https://example.edu/liver',
+                flagged: false,
+                qualityFlags: [],
+                updatedAt: 1,
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'pool' });
     await render(<IndexScreen />);
     await waitFor(() => {
@@ -272,13 +359,208 @@ describe('Faz 01 kabuk', () => {
       expect(screen.getByText('Mobilde yalnızca öneri durumu görünür. Onay web panelindedir.')).toBeTruthy();
     });
     expect(screen.getByText('Karaciğer lobları')).toBeTruthy();
+    expect(screen.getByText('İnceleme bekliyor')).toBeTruthy();
     expect(screen.queryByText('Onayla')).toBeNull();
+    expect(screen.queryByText('Reddet')).toBeNull();
+    expect(screen.queryByText('Gerekçe')).toBeNull();
+    expect(screen.queryByText('Paylaşımdan havuza öner')).toBeNull();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
+  it('web yönetici panelinde bekleyen kayıt, gerekçe ve denetim kaydı görünür', async () => {
+    const originalOs = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'admin-1',
+            username: 'ayse_med',
+            displayName: 'Ayşe Yılmaz',
+            declaredRole: 'student',
+            role: 'admin',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: true,
+            email: 'ayse@example.com',
+            phone: null,
+          }),
+        };
+      }
+      if (url.includes('/sigi/pool/audit')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            events: [
+              {
+                schema_version: 1,
+                id: 'aud-1',
+                at: 1,
+                actorPseudonym: 'abcd',
+                action: 'pool.review',
+                detail: 'cand-0:reddedildi:Kaynak yetersiz',
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes('/sigi/pool/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            pending: 1,
+            approved: 0,
+            rejected: 0,
+            records: [
+              {
+                schema_version: 1,
+                id: 'cand-1',
+                title: 'Karaciğer lobları',
+                excerpt: 'Karaciğer sağ ve sol lobdan oluşur.',
+                status: 'inceleme_bekliyor',
+                scope: 'genel',
+                origin: 'chat',
+                license: 'cc-by',
+                sourceUrl: 'https://example.edu/liver',
+                flagged: false,
+                qualityFlags: [],
+                updatedAt: 1,
+              },
+            ],
+            contradictions: [],
+            duplicates: [],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'pool',
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Havuz incelemesi')).toBeTruthy();
+    });
+    expect(screen.getByText('Karaciğer lobları')).toBeTruthy();
+    expect(screen.getByLabelText('Gerekçe')).toBeTruthy();
+    expect(screen.getByText('Onayla')).toBeTruthy();
+    expect(screen.getByText('Reddet')).toBeTruthy();
+    expect(screen.getByText('Denetim kaydı')).toBeTruthy();
+    expect(screen.getByText('pool.review · cand-0:reddedildi:Kaynak yetersiz')).toBeTruthy();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
+  });
+
+  it('havuz ekranında onaylı ve reddedildi durumları görünür', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'user-1',
+            username: 'ayse_med',
+            displayName: 'Ayşe Yılmaz',
+            declaredRole: 'student',
+            role: 'user',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: false,
+            email: 'ayse@example.com',
+            phone: null,
+          }),
+        };
+      }
+      if (url.includes('/sigi/pool/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            pending: 0,
+            approved: 1,
+            rejected: 1,
+            records: [
+              {
+                schema_version: 1,
+                id: 'cand-ok',
+                title: 'Onaylı karaciğer',
+                excerpt: 'Karaciğer sağ ve sol lobdan oluşur.',
+                status: 'onayli',
+                scope: 'genel',
+                origin: 'chat',
+                license: 'cc-by',
+                sourceUrl: 'https://example.edu/liver',
+                flagged: false,
+                qualityFlags: [],
+                updatedAt: 1,
+              },
+              {
+                schema_version: 1,
+                id: 'cand-no',
+                title: 'Reddedilen böbrek',
+                excerpt: 'Böbrek kanı süzer.',
+                status: 'reddedildi',
+                scope: 'genel',
+                origin: 'share',
+                license: 'cc-by',
+                sourceUrl: 'https://example.edu/kidney',
+                flagged: false,
+                qualityFlags: [],
+                reviewNote: 'Kaynak yetersiz',
+                updatedAt: 1,
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'pool' });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Onaylı karaciğer')).toBeTruthy();
+    });
+    expect(screen.getByText('Onaylı')).toBeTruthy();
+    expect(screen.getByText('Reddedilen böbrek')).toBeTruthy();
+    expect(screen.getByText('Reddedildi')).toBeTruthy();
+    expect(screen.queryByText('Onayla')).toBeNull();
   });
 
   it('havuz ekranı boş durumda yer tutucu gösterir', async () => {
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'user-1',
+            username: 'ayse_med',
+            displayName: 'Ayşe Yılmaz',
+            declaredRole: 'student',
+            role: 'user',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: false,
+            email: 'ayse@example.com',
+            phone: null,
+          }),
+        };
+      }
       if (url.includes('/sigi/pool/')) {
         return {
           ok: true,
@@ -335,16 +617,91 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Eğitim amaçlıdır; tanı veya tedavi değildir.')).toBeTruthy();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
     expect(screen.getByLabelText("Sigi'ye sor")).toBeTruthy();
+    expect(screen.getByLabelText('Kişisel dosya yükle')).toBeTruthy();
+    expect(screen.queryByText('Yönetici modu açık')).toBeNull();
+  });
+
+  it('yönetici Sigi panelinde dosya yükleme ve teyit kartını görür', async () => {
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'sigi',
+      sigiAdminUpload: true,
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Yönetici modu açık')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Dosya yükle'));
+    await waitFor(() => {
+      expect(screen.getByText('Bunu ortak havuza ekle')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByLabelText('Bunu ortak havuza ekle'));
+    await waitFor(() => {
+      expect(screen.getByText('Teyit tamamlandı')).toBeTruthy();
+    });
+    expect(screen.getByText('Ortak havuza eklendi · 3 bilgi parçası · durum: onaylı')).toBeTruthy();
   });
 
   it('%200 yazı boyutunda havuz durumu görünür kalır', async () => {
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'user-1',
+            username: 'ayse_med',
+            displayName: 'Ayşe Yılmaz',
+            declaredRole: 'student',
+            role: 'user',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: false,
+            email: 'ayse@example.com',
+            phone: null,
+          }),
+        };
+      }
+      if (url.includes('/sigi/pool/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            pending: 1,
+            approved: 0,
+            rejected: 0,
+            records: [
+              {
+                schema_version: 1,
+                id: 'cand-1',
+                title: 'Karaciğer lobları',
+                excerpt: 'Karaciğer sağ ve sol lobdan oluşur.',
+                status: 'inceleme_bekliyor',
+                scope: 'genel',
+                origin: 'chat',
+                license: 'cc-by',
+                sourceUrl: 'https://example.edu/liver',
+                flagged: false,
+                qualityFlags: [],
+                updatedAt: 1,
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'pool' });
     await render(<IndexScreen />);
     await waitFor(() => {
       expect(screen.getByText('Havuz durumu')).toBeTruthy();
     });
-    expect(screen.getAllByText('Paylaşımdan havuza öner').length).toBeGreaterThan(0);
+    expect(screen.getByText('İnceleme bekliyor')).toBeTruthy();
+    expect(screen.queryByText('Onayla')).toBeNull();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
 

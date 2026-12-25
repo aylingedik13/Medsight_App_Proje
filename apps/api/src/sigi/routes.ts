@@ -149,6 +149,15 @@ export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService
     }
   });
 
+  app.get('/sigi/pool/audit', async (request, reply) => {
+    try {
+      return sigi.listReviewAudit(bearer(request));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
   app.post('/sigi/pool/review', async (request, reply) => {
     try {
       return sigi.reviewCandidate(bearer(request), request.body);

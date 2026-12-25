@@ -1,9 +1,12 @@
 import {
+  poolAuditListSchema,
   poolMineResponseSchema,
   poolReviewQueueSchema,
+  publicProfileSchema,
   radius,
   spacing,
   touchTarget,
+  type PoolAuditList,
   type PoolMineResponse,
   type PoolRecordView,
   type PoolReviewQueue,
@@ -21,22 +24,21 @@ import { useAppStore } from '@/state/app-store';
 
 type MineBody = PoolMineResponse;
 type QueueBody = PoolReviewQueue;
+type AuditBody = PoolAuditList;
 
 export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
   const setRoute = useAppStore((state) => state.setRoute);
   const connection = useAppStore((state) => state.connection);
-  const profile = useAppStore((state) => state.profile);
-  const isAdmin = profile?.role === 'admin';
-  const reviewOnWeb = Platform.OS === 'web' && isAdmin;
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
+  const [reviewOnWeb, setReviewOnWeb] = useState(false);
+  const [needsTwoFactor, setNeedsTwoFactor] = useState(false);
   const [mine, setMine] = useState<MineBody | null>(null);
   const [queue, setQueue] = useState<QueueBody | null>(null);
+  const [audit, setAudit] = useState<AuditBody | null>(null);
+  const [reason, setReason] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ id: string; decision: 'onayli' | 'reddedildi' } | null>(null);
-  const [shareTitle, setShareTitle] = useState('');
-  const [shareText, setShareText] = useState('');
-  const [shareSource, setShareSource] = useState('');
 
   const load = useCallback(async () => {
     if (connection === 'offline') {
@@ -45,6 +47,18 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
     }
     setStatus('loading');
     try {
+      const meResponse = await apiFetch('/me');
+      const meParsed = meResponse.ok ? publicProfileSchema.safeParse(await meResponse.json()) : null;
+      const canReview =
+        Platform.OS === 'web' &&
+        meParsed?.success === true &&
+        meParsed.data.role === 'admin' &&
+        meParsed.data.totpEnabled;
+      setReviewOnWeb(canReview);
+      setNeedsTwoFactor(
+        Platform.OS === 'web' && meParsed?.success === true && meParsed.data.role === 'admin' && !meParsed.data.totpEnabled,
+      );
+
       const mineResponse = await apiFetch('/sigi/pool/mine');
       if (!mineResponse.ok) {
         setStatus('error');
@@ -57,7 +71,8 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
       }
       const mineBody = mineParsed.data;
       setMine(mineBody);
-      if (reviewOnWeb) {
+
+      if (canReview) {
         const queueResponse = await apiFetch('/sigi/pool/review-queue');
         if (!queueResponse.ok) {
           setStatus('error');
@@ -68,69 +83,50 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
           setStatus('error');
           return;
         }
-        const queueBody = queueParsed.data;
-        setQueue(queueBody);
-        setStatus(queueBody.records.length === 0 && mineBody.records.length === 0 ? 'empty' : 'ready');
+        const auditResponse = await apiFetch('/sigi/pool/audit');
+        if (!auditResponse.ok) {
+          setStatus('error');
+          return;
+        }
+        const auditParsed = poolAuditListSchema.safeParse(await auditResponse.json());
+        if (!auditParsed.success) {
+          setStatus('error');
+          return;
+        }
+        setQueue(queueParsed.data);
+        setAudit(auditParsed.data);
+        setStatus(queueParsed.data.records.length === 0 ? 'empty' : 'ready');
         return;
       }
+
+      setQueue(null);
+      setAudit(null);
       setStatus(mineBody.records.length === 0 ? 'empty' : 'ready');
     } catch {
       setStatus('error');
     }
-  }, [connection, reviewOnWeb]);
+  }, [connection]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   async function decide(id: string, decision: 'onayli' | 'reddedildi') {
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      setMessage(t('poolReasonHint'));
+      return;
+    }
     const response = await apiFetch('/sigi/pool/review', {
       method: 'POST',
-      body: JSON.stringify({ schema_version: 1, recordId: id, decision }),
+      body: JSON.stringify({ schema_version: 1, recordId: id, decision, reason: trimmed }),
     });
     setConfirm(null);
     if (!response.ok) {
       setMessage(t('errorBody'));
       return;
     }
-    await load();
-  }
-
-  async function runQuality() {
-    const response = await apiFetch('/sigi/pool/quality-check', { method: 'POST', body: JSON.stringify({}) });
-    setMessage(response.ok ? t('poolQualityDone') : t('errorBody'));
-    if (response.ok) await load();
-  }
-
-  async function refreshRefs() {
-    const response = await apiFetch('/sigi/pool/refresh', { method: 'POST', body: JSON.stringify({}) });
-    setMessage(response.ok ? t('poolRefreshDone') : t('errorBody'));
-    if (response.ok) await load();
-  }
-
-  async function proposeFromShare() {
-    const title = shareTitle.trim();
-    const text = shareText.trim();
-    const sourceUrl = shareSource.trim();
-    if (!title || !text || !sourceUrl) return;
-    const response = await apiFetch('/sigi/pool/from-share', {
-      method: 'POST',
-      body: JSON.stringify({
-        schema_version: 1,
-        title,
-        text,
-        sourceUrl,
-        license: 'cc-by',
-      }),
-    });
-    if (!response.ok) {
-      setMessage(t('uploadBlocked'));
-      return;
-    }
-    setShareTitle('');
-    setShareText('');
-    setShareSource('');
-    setMessage(t('poolProposeSent'));
+    setReason('');
     await load();
   }
 
@@ -182,85 +178,38 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
             {t('poolReviewWebOnly')}
           </AppText>
         ) : null}
+        {needsTwoFactor ? (
+          <AppText tokens={tokens} size="sm">
+            {t('poolTwoFactorRequired')}
+          </AppText>
+        ) : null}
         {mine ? (
           <AppText tokens={tokens}>
             {mine.pending} {t('poolPending')} · {mine.approved} {t('poolApproved')} · {mine.rejected} {t('poolRejected')}
           </AppText>
         ) : null}
-        {!reviewOnWeb ? (
-          <View style={{ gap: spacing.sm }}>
-            <AppText tokens={tokens} weight="semibold">
-              {t('poolFromShare')}
-            </AppText>
-            <TextInput
-              accessibilityLabel={t('poolProposeTitle')}
-              value={shareTitle}
-              onChangeText={setShareTitle}
-              placeholder={t('poolProposeTitle')}
-              placeholderTextColor={tokens.muted}
-              style={{
-                minHeight: touchTarget,
-                borderWidth: 1,
-                borderColor: tokens.border,
-                borderRadius: radius.md,
-                color: tokens.text,
-                paddingHorizontal: spacing.md,
-              }}
-            />
-            <TextInput
-              accessibilityLabel={t('poolProposeText')}
-              value={shareText}
-              onChangeText={setShareText}
-              placeholder={t('poolProposeText')}
-              placeholderTextColor={tokens.muted}
-              multiline
-              style={{
-                minHeight: touchTarget * 2,
-                borderWidth: 1,
-                borderColor: tokens.border,
-                borderRadius: radius.md,
-                color: tokens.text,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
-              }}
-            />
-            <TextInput
-              accessibilityLabel={t('sourceLabel')}
-              value={shareSource}
-              onChangeText={setShareSource}
-              placeholder="https://"
-              placeholderTextColor={tokens.muted}
-              style={{
-                minHeight: touchTarget,
-                borderWidth: 1,
-                borderColor: tokens.border,
-                borderRadius: radius.md,
-                color: tokens.text,
-                paddingHorizontal: spacing.md,
-              }}
-            />
-            <AppButton tokens={tokens} variant="secondary" label={t('poolFromShare')} onPress={() => void proposeFromShare()} />
-          </View>
-        ) : null}
         {reviewOnWeb ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            <AppButton tokens={tokens} variant="secondary" label={t('poolRunQuality')} onPress={() => void runQuality()} />
-            <AppButton tokens={tokens} variant="secondary" label={t('poolRefreshRefs')} onPress={() => void refreshRefs()} />
-          </View>
-        ) : null}
-        {reviewOnWeb && queue && queue.contradictions.length > 0 ? (
-          <AppText tokens={tokens} size="sm">
-            {t('poolContradiction')}: {queue.contradictions.join(', ')}
-          </AppText>
-        ) : null}
-        {reviewOnWeb && queue && queue.duplicates.length > 0 ? (
-          <AppText tokens={tokens} size="sm">
-            {t('poolDuplicate')}: {queue.duplicates.join(', ')}
-          </AppText>
+          <TextInput
+            accessibilityLabel={t('poolReason')}
+            value={reason}
+            onChangeText={setReason}
+            placeholder={t('poolReasonHint')}
+            placeholderTextColor={tokens.muted}
+            multiline
+            style={{
+              minHeight: touchTarget * 2,
+              borderWidth: 1,
+              borderColor: tokens.border,
+              borderRadius: radius.md,
+              color: tokens.text,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+            }}
+          />
         ) : null}
         {status === 'empty' ? (
           <AppText tokens={tokens} tone="muted">
-            {t('poolEmpty')}
+            {reviewOnWeb ? t('poolReviewHint') : t('poolEmpty')}
           </AppText>
         ) : null}
         {records.map((record) => (
@@ -277,11 +226,12 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
               {record.title}
             </AppText>
             <AppText tokens={tokens} size="sm">
-              {statusLabel(record.status, t)} · {originLabel(record.origin, t)}
+              {statusLabel(record.status, t)}
+              {reviewOnWeb ? ` · ${originLabel(record.origin, t)}` : ''}
             </AppText>
-            {record.flagged ? (
-              <AppText tokens={tokens} size="sm">
-                {t('poolFlagged')}: {record.qualityFlags.join(', ')}
+            {record.reviewNote ? (
+              <AppText tokens={tokens} size="sm" tone="muted">
+                {t('poolReason')}: {record.reviewNote}
               </AppText>
             ) : null}
             {reviewOnWeb ? <AppText tokens={tokens}>{record.excerpt}</AppText> : null}
@@ -315,6 +265,24 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
             <AppButton tokens={tokens} variant="secondary" label={t('cancel')} onPress={() => setConfirm(null)} />
           </View>
         ) : null}
+        {reviewOnWeb ? (
+          <View style={{ gap: spacing.sm }}>
+            <AppText tokens={tokens} weight="semibold">
+              {t('poolAuditTitle')}
+            </AppText>
+            {(audit?.events.length ?? 0) === 0 ? (
+              <AppText tokens={tokens} tone="muted">
+                {t('poolAuditEmpty')}
+              </AppText>
+            ) : (
+              audit?.events.map((event) => (
+                <AppText key={event.id} tokens={tokens} size="sm">
+                  {event.action} · {event.detail}
+                </AppText>
+              ))
+            )}
+          </View>
+        ) : null}
         {message ? <AppText tokens={tokens}>{message}</AppText> : null}
         <AppText tokens={tokens} size="sm" tone="muted">
           {t('educationWarning')}
@@ -342,4 +310,3 @@ function originLabel(
   if (origin === 'admin') return t('poolOriginAdmin');
   return t('poolOriginSeed');
 }
-

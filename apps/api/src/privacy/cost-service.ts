@@ -62,6 +62,8 @@ export function createCostService(options: CostServiceOptions) {
   const seenThresholds = new Set<number>();
   const proUsers = new Set<string>();
   let killed = false;
+  let todaySpendKey = dayKey(now());
+  let spentToday = 0;
 
   function spent(): number {
     return options.appEnv === 'development' ? ledgers.development : ledgers.production;
@@ -117,6 +119,14 @@ export function createCostService(options: CostServiceOptions) {
     spentUsd() {
       return spent();
     },
+    spentTodayUsd() {
+      const key = dayKey(now());
+      if (key !== todaySpendKey) {
+        todaySpendKey = key;
+        spentToday = 0;
+      }
+      return spentToday;
+    },
     async runPaidCall<T>(input: {
       userId: string;
       actorPseudonym: string;
@@ -167,6 +177,12 @@ export function createCostService(options: CostServiceOptions) {
             throw new PaidCallError(PAID_CAP_MESSAGE, 402);
           }
           notifyThresholds();
+          const key = dayKey(at);
+          if (key !== todaySpendKey) {
+            todaySpendKey = key;
+            spentToday = 0;
+          }
+          spentToday += input.amountUsd;
         }
 
         daily.set(dailyKey, nextDaily);

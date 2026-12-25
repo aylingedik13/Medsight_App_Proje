@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { poolApproveSchema } from '../src/sigi.ts';
 import {
   findPoolContradictions,
   findPoolDuplicates,
   inspectPoolRecord,
+  poolAuditListSchema,
   runPoolQualityPass,
   type PoolQualityRecord,
 } from '../src/pool-quality.ts';
@@ -64,6 +66,38 @@ describe('havuz kalite denetimi', () => {
       }),
     ]);
     expect(pairs).toEqual([]);
+  });
+
+  it('inceleme kararı gerekçe ister', () => {
+    expect(
+      poolApproveSchema.safeParse({ schema_version: 1, recordId: 'cand-1', decision: 'onayli' }).success,
+    ).toBe(false);
+    expect(
+      poolApproveSchema.safeParse({
+        schema_version: 1,
+        recordId: 'cand-1',
+        decision: 'reddedildi',
+        reason: 'Kaynak yetersiz',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('denetim listesi şeması olayları doğrular', () => {
+    expect(
+      poolAuditListSchema.safeParse({
+        schema_version: 1,
+        events: [
+          {
+            schema_version: 1,
+            id: 'aud-1',
+            at: 1,
+            actorPseudonym: 'abcd',
+            action: 'pool.review',
+            detail: 'cand-1:onayli:Kaynak uygun',
+          },
+        ],
+      }).success,
+    ).toBe(true);
   });
 
   it('kalite geçişi işaretli kimlikleri döner', () => {

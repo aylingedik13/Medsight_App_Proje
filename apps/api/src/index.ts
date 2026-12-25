@@ -34,7 +34,7 @@ async function main(): Promise<void> {
     capUsd: env.APP_ENV === 'development' ? env.DEV_MONTHLY_SPEND_CAP_USD : env.PROD_MONTHLY_SPEND_CAP_USD,
   });
   const notesStore = createNotesMemoryStore();
-  let purgePersonal: ((userId: string) => void) | undefined;
+  const purgePersonal: { run?: (userId: string) => void } = {};
   const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter(), Date.now, {
     beforeSms: async (phone) => {
       await cost.runPaidCall({
@@ -48,7 +48,7 @@ async function main(): Promise<void> {
     },
     onAnonymized: (userId) => {
       notesStore.deleteByOwner(userId);
-      purgePersonal?.(userId);
+      purgePersonal.run?.(userId);
     },
   });
   const notes = createNotesService(notesStore, identity);
@@ -61,7 +61,7 @@ async function main(): Promise<void> {
     adminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
     audit,
   });
-  purgePersonal = (userId) => {
+  purgePersonal.run = (userId) => {
     sigi.deletePersonalByOwner(userId);
   };
   const app = await buildApp({

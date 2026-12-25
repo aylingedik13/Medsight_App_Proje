@@ -8,8 +8,8 @@ Faz 06 bilgi havuzu ve kalite güvencesi kuruldu: sohbet ve paylaşım adayları
 
 Faz 05 Sigi çekirdeği, Faz 04 çevrimdışı dayanıklılık ve not kasası, Faz 03 güvenlik kapısı, Faz 02 kimlik, Faz 01 kabuk ve Faz 00 iskeleti duruyor.
 
-Yerelde doğrulananlar: paylaşılan paket kalite testleri, API havuz inceleme testleri, worker kalite işi, çekirdek ve mobil testler; tip denetimi; lint; gizli anahtar taraması. Docker yokken kimlik, gizlilik, notlar ve Sigi bellek deposundadır.
+Yerelde doğrulananlar: paylaşılan paket RAG testleri, API havuz/RAG testleri (OAI-PMH, dayanak, NC lisans, doz sınırı, maliyet panosu, vaka_raporu), worker toplu alım testi, çekirdek ve mobil testler; tip denetimi; lint; gizli anahtar taraması. Docker yokken kimlik, gizlilik, notlar ve Sigi bellek deposundadır.
 
-Henüz bu makinede doğrulanamayanlar: gerçek iOS/Android cihaz, EAS preview, GitHub CI, canlı LLM, gerçek DOI çözümlemesi ve Expo web paketinin OneDrive `readlink` hatası yüzünden tarayıcıda açılması. OneDrive kilitleri `pnpm install` sırasında bazı paketleri node_modules’a yazamadı; eksik paketler elle yerleştirildi.
+Henüz bu makinede doğrulanamayanlar: gerçek iOS/Android cihaz, EAS preview, GitHub CI, canlı LLM, gerçek DOI/OAI çözümlemesi ve Expo web paketinin OneDrive `readlink` hatası yüzünden tarayıcıda açılması. `http://localhost:8081` boş sayfa döndü; JS paketi 500 verdi. OneDrive kilitleri `pnpm install` sırasında bazı paketleri node_modules’a yazamadı; eksik paketler elle yerleştirildi.
 
 `packages/core` içindeki Faz 00-13 kural taslakları duruyor. Bunlar gerçek kullanıcı verisi için yeterli değildir.

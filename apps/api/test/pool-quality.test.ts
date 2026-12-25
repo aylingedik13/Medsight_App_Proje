@@ -115,7 +115,7 @@ describe('havuz kalite ve inceleme', () => {
       method: 'POST',
       url: '/sigi/pool/review',
       headers: { authorization: `Bearer ${adminToken}` },
-      payload: { schema_version: 1, recordId: created.json().id, decision: 'onayli' },
+      payload: { schema_version: 1, recordId: created.json().id, decision: 'onayli', reason: 'Kaynak uygun' },
     });
     const after = await app.inject({
       method: 'POST',
@@ -239,13 +239,13 @@ describe('havuz kalite ve inceleme', () => {
       method: 'POST',
       url: '/sigi/pool/review',
       headers: { authorization: `Bearer ${adminToken}` },
-      payload: { schema_version: 1, recordId: first.json().id, decision: 'onayli' },
+      payload: { schema_version: 1, recordId: first.json().id, decision: 'onayli', reason: 'Kaynak uygun' },
     });
     await app.inject({
       method: 'POST',
       url: '/sigi/pool/review',
       headers: { authorization: `Bearer ${adminToken}` },
-      payload: { schema_version: 1, recordId: second.json().id, decision: 'onayli' },
+      payload: { schema_version: 1, recordId: second.json().id, decision: 'onayli', reason: 'Kaynak uygun' },
     });
     const quality = await app.inject({
       method: 'POST',
@@ -274,6 +274,128 @@ describe('havuz kalite ve inceleme', () => {
     expect(refreshed.statusCode).toBe(200);
     expect(refreshed.json().checked).toBeGreaterThan(0);
     expect(audit.list().some((event) => event.action === 'pool.refresh')).toBe(true);
+  });
+
+  it('onay gerekçesiz reddedilir ve denetim kaydına yazılır', async () => {
+    const { app, token, identity, userId, audit } = await setup();
+    const created = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/from-chat',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 1,
+        title: 'Akciğer lobları',
+        text: 'Sağ akciğer üç lobludur.',
+        sourceUrl: 'https://example.edu/lung',
+        license: 'cc-by',
+        doi: '10.0000/medsight.catalog.lung',
+        pmid: '30000040',
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const adminToken = await makeAdmin(app, identity, token, userId);
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/review',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { schema_version: 1, recordId: created.json().id, decision: 'onayli' },
+    });
+    expect(missing.statusCode).toBe(400);
+    const reviewed = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/review',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        schema_version: 1,
+        recordId: created.json().id,
+        decision: 'reddedildi',
+        reason: 'Kaynak yetersiz',
+      },
+    });
+    expect(reviewed.statusCode).toBe(200);
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/sigi/pool/audit',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json().events.some((event: { detail: string }) => event.detail.includes('Kaynak yetersiz'))).toBe(
+      true,
+    );
+    expect(audit.list().some((event) => event.action === 'pool.review' && event.detail.includes('Kaynak yetersiz'))).toBe(
+      true,
+    );
+    const mine = await app.inject({
+      method: 'GET',
+      url: '/sigi/pool/mine',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(mine.statusCode).toBe(200);
+    expect(mine.json().records[0].status).toBe('reddedildi');
+    expect(mine.json().records[0].reviewNote).toBe('Kaynak yetersiz');
+  });
+
+  it('2FA olmayan yönetici inceleme kuyruğunu ve denetim kaydını göremez', async () => {
+    const { app, token, identity, userId } = await setup();
+    const user = identity.store.getUserById(userId);
+    expect(user).toBeTruthy();
+    if (!user) return;
+    identity.store.updateUser({ ...user, role: 'admin', totpEnabled: false });
+    const queue = await app.inject({
+      method: 'GET',
+      url: '/sigi/pool/review-queue',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(queue.statusCode).toBe(403);
+    const auditList = await app.inject({
+      method: 'GET',
+      url: '/sigi/pool/audit',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(auditList.statusCode).toBe(403);
+  });
+
+  it('inceleme kuyruğu yalnızca bekleyen kayıtları listeler', async () => {
+    const { app, token, identity, userId } = await setup();
+    const created = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/from-share',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 1,
+        title: 'Mide asidi',
+        text: 'Mide asidi sindirime yardım eder.',
+        sourceUrl: 'https://example.edu/stomach',
+        license: 'cc-by',
+        doi: '10.0000/medsight.catalog.stomach',
+        pmid: '30000041',
+      },
+    });
+    const adminToken = await makeAdmin(app, identity, token, userId);
+    const before = await app.inject({
+      method: 'GET',
+      url: '/sigi/pool/review-queue',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(before.json().records.every((item: { status: string }) => item.status === 'inceleme_bekliyor')).toBe(true);
+    expect(before.json().records.some((item: { id: string }) => item.id === created.json().id)).toBe(true);
+    await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/review',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        schema_version: 1,
+        recordId: created.json().id,
+        decision: 'onayli',
+        reason: 'Kaynak uygun',
+      },
+    });
+    const after = await app.inject({
+      method: 'GET',
+      url: '/sigi/pool/review-queue',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(after.json().records.some((item: { id: string }) => item.id === created.json().id)).toBe(false);
   });
 
   it('oturumsuz havuz listesi reddedilir', async () => {
@@ -314,7 +436,7 @@ describe('havuz kalite ve inceleme', () => {
       method: 'POST',
       url: '/sigi/pool/review',
       headers: { authorization: `Bearer ${adminToken}` },
-      payload: { schema_version: 1, recordId: created.json().id, decision: 'reddedildi' },
+      payload: { schema_version: 1, recordId: created.json().id, decision: 'reddedildi', reason: 'Kaynak yetersiz' },
     });
     const answer = await app.inject({
       method: 'POST',

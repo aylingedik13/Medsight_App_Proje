@@ -245,6 +245,8 @@ export {
   inspectPoolRecord,
   poolFromChatSchema,
   poolFromShareSchema,
+  poolAuditEventSchema,
+  poolAuditListSchema,
   poolMineResponseSchema,
   poolOrigins,
   poolQualityFlags,
@@ -254,6 +256,8 @@ export {
   runPoolQualityPass,
 } from './pool-quality.ts';
 export type {
+  PoolAuditEvent,
+  PoolAuditList,
   PoolFromChatInput,
   PoolFromShareInput,
   PoolMineResponse,
@@ -269,6 +273,7 @@ export {
   bulkIngestSchema,
   bulkJobSchema,
   chunkText,
+  containsUnsourcedClinicalDetail,
   containsUnsourcedDose,
   costDashboardSchema,
   decodeUploadText,

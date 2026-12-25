@@ -69,6 +69,22 @@ export const poolReviewQueueSchema = z.object({
 });
 export type PoolReviewQueue = z.infer<typeof poolReviewQueueSchema>;
 
+export const poolAuditEventSchema = z.object({
+  schema_version: schemaVersionSchema,
+  id: z.string().min(1),
+  at: z.number().int().nonnegative(),
+  actorPseudonym: z.string().min(1),
+  action: z.string().min(1),
+  detail: z.string().min(1),
+});
+export type PoolAuditEvent = z.infer<typeof poolAuditEventSchema>;
+
+export const poolAuditListSchema = z.object({
+  schema_version: schemaVersionSchema,
+  events: z.array(poolAuditEventSchema),
+});
+export type PoolAuditList = z.infer<typeof poolAuditListSchema>;
+
 export const poolFromChatSchema = z.object({
   schema_version: schemaVersionSchema,
   title: z.string().trim().min(1).max(300),

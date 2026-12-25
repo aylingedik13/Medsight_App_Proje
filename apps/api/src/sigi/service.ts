@@ -4,7 +4,7 @@ import {
   chunkText,
   citationSchema,
   clipResponse,
-  containsUnsourcedDose,
+  containsUnsourcedClinicalDetail,
   decodeUploadText,
   detectEmergency,
   faqCacheKey,
@@ -464,13 +464,14 @@ export function createSigiService(deps: {
     if (poolHits.length > 0) {
       const citations = verifyCitations(poolHits.map(toCitation), user.id);
       if (citations.length > 0) {
-        const poolText = poolHits.map((record) => record.excerpt).join(' ');
-        const grounded = groundSourcedText(poolText, chunks);
-        sections.push({
-          badge: parsed.scientificSearch ? 'scientific' : 'sourced',
-          text: clipResponse(grounded.sourced || poolText),
-          citations,
-        });
+        const grounded = groundSourcedText(modelText, chunks);
+        if (grounded.sourced) {
+          sections.push({
+            badge: parsed.scientificSearch ? 'scientific' : 'sourced',
+            text: clipResponse(grounded.sourced),
+            citations,
+          });
+        }
         if (grounded.general) {
           sections.push({
             badge: 'general',
@@ -492,7 +493,7 @@ export function createSigiService(deps: {
       }
     }
     if (sections.length === 0) {
-      const generalText = containsUnsourcedDose(`${parsed.message} ${modelText}`)
+      const generalText = containsUnsourcedClinicalDetail(`${parsed.message} ${modelText}`)
         ? SIGI_CLINICAL_BOUNDARY_MESSAGE
         : `${SIGI_NO_SOURCE_MESSAGE} ${modelText}`;
       sections.push({
@@ -504,14 +505,14 @@ export function createSigiService(deps: {
     } else if (modelText && poolHits.length === 0) {
       sections.push({
         badge: 'general',
-        text: clipResponse(containsUnsourcedDose(modelText) ? SIGI_CLINICAL_BOUNDARY_MESSAGE : modelText),
+        text: clipResponse(containsUnsourcedClinicalDetail(modelText) ? SIGI_CLINICAL_BOUNDARY_MESSAGE : modelText),
         citations: [],
         generalNote: GENERAL_KNOWLEDGE_NOTE,
       });
     }
 
     for (const section of sections) {
-      if (section.badge === 'general' && containsUnsourcedDose(section.text)) {
+      if (section.badge === 'general' && containsUnsourcedClinicalDetail(section.text)) {
         section.text = SIGI_CLINICAL_BOUNDARY_MESSAGE;
         section.citations = [];
       }
@@ -641,7 +642,7 @@ export function createSigiService(deps: {
       const record = records.find((item) => item.id === parsed.recordId);
       if (!record) throw new SigiError('Kayıt bulunamadı', 404);
       record.status = parsed.decision;
-      record.reviewNote = parsed.reason ?? null;
+      record.reviewNote = parsed.reason;
       record.updatedAt = now();
       runHourlySourceCheck(records, now());
       resyncAllChunks();
@@ -649,7 +650,7 @@ export function createSigiService(deps: {
       deps.audit?.append({
         actorPseudonym: pseudonymFor(user.id),
         action: 'pool.review',
-        detail: `${record.id}:${parsed.decision}`,
+        detail: `${record.id}:${parsed.decision}:${parsed.reason}`,
       });
       return { schema_version: SIGI_SCHEMA_VERSION, id: record.id, status: record.status };
     },
@@ -670,12 +671,24 @@ export function createSigiService(deps: {
       resyncAllChunks();
       return {
         schema_version: SIGI_SCHEMA_VERSION,
-        records: records
-          .filter((record) => record.status === 'inceleme_bekliyor' || record.flagged)
-          .map(toView),
+        records: records.filter((record) => record.status === 'inceleme_bekliyor').map(toView),
         contradictions: quality.contradictions,
         duplicates: quality.duplicates,
       };
+    },
+    listReviewAudit(accessToken: string | undefined) {
+      requireAdmin(accessToken);
+      const events = (deps.audit?.list() ?? [])
+        .filter((event) => event.action === 'pool.review')
+        .map((event) => ({
+          schema_version: SIGI_SCHEMA_VERSION,
+          id: event.id,
+          at: event.at,
+          actorPseudonym: event.actorPseudonym,
+          action: event.action,
+          detail: event.detail,
+        }));
+      return { schema_version: SIGI_SCHEMA_VERSION, events };
     },
     runQualityCheck(accessToken: string | undefined) {
       requireAdmin(accessToken);
@@ -748,8 +761,16 @@ export function createSigiService(deps: {
     async startBulkIngest(accessToken: string | undefined, body: unknown) {
       const user = requireAdmin(accessToken);
       const parsed = bulkIngestSchema.parse(body);
-      const harvested: Array<{ title: string; url: string; doi?: string; license: string; journal: string; year: number }> =
-        [];
+      const harvested: Array<{
+        title: string;
+        url: string;
+        doi?: string;
+        license: string;
+        journal: string;
+        year: number;
+        date: string;
+        fullText?: string;
+      }> = [];
       if (parsed.oai) {
         await deps.cost.runPaidCall({
           userId: user.id,
@@ -797,9 +818,13 @@ export function createSigiService(deps: {
             user.id,
             {
               title: meta?.title ?? url,
-              text: meta ? `${meta.title}. ${meta.journal}` : `Kaynak: ${url}`,
+              text: meta
+                ? meta.license.trim()
+                  ? (meta.fullText ?? `${meta.title}. ${meta.journal}`)
+                  : ''
+                : `Kaynak: ${url}`,
               sourceUrl: url,
-              license: meta?.license ?? 'cc-by',
+              license: meta ? meta.license : 'cc-by',
               doi: meta?.doi,
               journal: meta?.journal,
               year: meta?.year,

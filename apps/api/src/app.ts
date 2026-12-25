@@ -14,7 +14,7 @@ import { createMemoryAuditLog, type AuditLog } from './privacy/audit.ts';
 import { createCostService, type CostService } from './privacy/cost-service.ts';
 import { createMockFaceAdapter, type FaceAdapter } from './privacy/faces.ts';
 import { createMockOcrAdapter, type OcrAdapter } from './privacy/ocr.ts';
-import { createPublishGate } from './privacy/publish-gate.ts';
+import { createPublishGate, pseudonymFor } from './privacy/publish-gate.ts';
 import { createRateLimiter } from './privacy/rate-limit.ts';
 import { registerPrivacyRoutes } from './privacy/routes.ts';
 import { createUploadStore } from './privacy/uploads.ts';
@@ -62,7 +62,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const sms = createMockSmsAdapter();
   const notesStore = createNotesMemoryStore();
   let branchCatalog = deps.branches;
-  let purgePersonal: ((userId: string) => void) | undefined;
+  const purgePersonal: { run?: (userId: string) => void } = {};
   const identity =
     deps.identity ??
     createIdentityService(createMemoryStore(), sms, Date.now, {
@@ -78,7 +78,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       },
       onAnonymized: (userId) => {
         notesStore.deleteByOwner(userId);
-        purgePersonal?.(userId);
+        purgePersonal.run?.(userId);
       },
       isActiveBranch: (id) => (branchCatalog ? branchCatalog.isActive(id) : true),
     });
@@ -99,7 +99,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       adminPoolUpload: deps.sigiAdminPoolUpload,
       audit,
     });
-  purgePersonal = (userId) => {
+  purgePersonal.run = (userId) => {
     sigi.deletePersonalByOwner(userId);
   };
   const originalAnonymize = identity.anonymizeDueAccounts.bind(identity);
@@ -111,7 +111,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const current = identity.store.getUserById(item.id);
       if (current?.status === 'anonymized') {
         notesStore.deleteByOwner(item.id);
-        purgePersonal?.(item.id);
+        purgePersonal.run?.(item.id);
       }
     }
   };
@@ -125,19 +125,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       if (user.role !== 'admin' || !user.totpEnabled) {
         throw new AuthError('Bu işlem yönetici hesabına özeldir', 403);
       }
-      const now = Date.now();
-      const today = new Date(now).toISOString().slice(0, 10);
-      const month = today.slice(0, 7);
-      const usage = cost.usage();
+      audit.append({
+        actorPseudonym: pseudonymFor(user.id),
+        action: 'admin.cost_dashboard',
+        detail: 'view',
+      });
       return {
         schema_version: 1,
-        spentTodayUsd: usage.filter((item) => new Date(item.at).toISOString().startsWith(today)).length * 0,
+        spentTodayUsd: cost.spentTodayUsd(),
         spentMonthUsd: cost.spentUsd(),
         capUsd: deps.capUsd ?? 5,
         killSwitch: !cost.paidFeaturesOpen(),
         paidFeaturesOpen: cost.paidFeaturesOpen(),
         alerts: cost.alerts(),
-        month,
       };
     } catch (error) {
       if (error instanceof AuthError) {

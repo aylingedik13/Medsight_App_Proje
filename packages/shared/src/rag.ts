@@ -195,7 +195,7 @@ export function extractPdfText(raw: string): string {
 }
 
 export function decodeUploadText(
-  input: { text?: string; fileBase64?: string; mime?: string },
+  input: { text?: string | undefined; fileBase64?: string | undefined; mime?: string | undefined },
   decodeBase64: (value: string) => string,
 ): string {
   if (input.text && input.text.trim()) {
@@ -350,6 +350,16 @@ export function containsUnsourcedDose(text: string): boolean {
   return /\b\d+([.,]\d+)?\s*(mg|ml|mcg|µg|ünite|iu)\b/i.test(text);
 }
 
+export function containsUnsourcedClinicalDetail(text: string): boolean {
+  return (
+    containsUnsourcedDose(text) ||
+    /tan[ıi]\s*(ölçüt|kriter)/i.test(text) ||
+    /diagnostic\s+criteria/i.test(text) ||
+    /tedavi\s+(olarak|için|edilir|önerilir|başlanır)/i.test(text) ||
+    /\b(prescribe|administer|start\s+treatment)\b/i.test(text)
+  );
+}
+
 export function parseOaiPmhRecords(xml: string): Array<{
   title: string;
   url: string;
@@ -357,6 +367,9 @@ export function parseOaiPmhRecords(xml: string): Array<{
   license: string;
   journal: string;
   year: number;
+  date: string;
+  set?: string;
+  fullText?: string;
 }> {
   const records: Array<{
     title: string;
@@ -365,6 +378,9 @@ export function parseOaiPmhRecords(xml: string): Array<{
     license: string;
     journal: string;
     year: number;
+    date: string;
+    set?: string;
+    fullText?: string;
   }> = [];
   const blocks = xml.split(/<record[\s>]/i).slice(1);
   for (const block of blocks) {
@@ -373,6 +389,8 @@ export function parseOaiPmhRecords(xml: string): Array<{
     const rights = block.match(/<dc:rights[^>]*>([^<]+)<\/dc:rights>/i)?.[1]?.trim() ?? '';
     const source = block.match(/<dc:source[^>]*>([^<]+)<\/dc:source>/i)?.[1]?.trim() ?? 'DergiPark';
     const date = block.match(/<dc:date[^>]*>([^<]+)<\/dc:date>/i)?.[1]?.trim() ?? '';
+    const set = block.match(/<setSpec[^>]*>([^<]+)<\/setSpec>/i)?.[1]?.trim();
+    const fullText = block.match(/<dc:description[^>]*>([^<]+)<\/dc:description>/i)?.[1]?.trim();
     const url = identifier.find((item) => /^https?:\/\//i.test(item)) ?? '';
     const doi = identifier.find((item) => item.toLowerCase().includes('10.'))?.replace(/^doi:\s*/i, '');
     if (!title || !url) continue;
@@ -384,6 +402,9 @@ export function parseOaiPmhRecords(xml: string): Array<{
       license: rights,
       journal: source,
       year: Number.isFinite(year) ? year : new Date().getUTCFullYear(),
+      date,
+      ...(set ? { set } : {}),
+      ...(fullText ? { fullText } : {}),
     });
   }
   return records;

@@ -115,7 +115,7 @@ export const poolApproveSchema = z.object({
   schema_version: schemaVersionSchema,
   recordId: z.string().min(1),
   decision: z.enum(['onayli', 'reddedildi']),
-  reason: z.string().trim().min(1).max(500).optional(),
+  reason: z.string().trim().min(1).max(500),
 });
 
 const emergencyPatterns = [

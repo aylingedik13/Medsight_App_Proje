@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   chunkText,
+  containsUnsourcedClinicalDetail,
   containsUnsourcedDose,
   extractPdfText,
   findDuplicateRecord,
   groundSourcedText,
   parseOaiPmhRecords,
   ragSearchAllowed,
+  sourceKinds,
   verifyPoolCandidate,
 } from '../src/rag.ts';
 
@@ -118,10 +120,21 @@ describe('RAG kuralları', () => {
       </metadata></record>`;
     expect(parseOaiPmhRecords(xml)[0]?.title).toBe('Açık kalp notu');
     expect(parseOaiPmhRecords(xml)[0]?.doi).toBe('10.0000/dergi.1');
+    expect(parseOaiPmhRecords(xml)[0]?.license).toBe('cc-by');
   });
 
   it('kaynaksız doz ifadesini yakalar', () => {
     expect(containsUnsourcedDose('Günde 5 mg kullanın')).toBe(true);
     expect(containsUnsourcedDose('Kalp dört odacıktan oluşur.')).toBe(false);
+  });
+
+  it('kaynaksız tanı ölçütü ve tedaviyi yakalar', () => {
+    expect(containsUnsourcedClinicalDetail('Tanı ölçütü ateş ve öksürüktür')).toBe(true);
+    expect(containsUnsourcedClinicalDetail('Tedavi olarak antibiyotik başlanır')).toBe(true);
+    expect(containsUnsourcedClinicalDetail('Kalp dört odacıktan oluşur.')).toBe(false);
+  });
+
+  it('vaka_raporu kaynak türünü şemada kabul eder', () => {
+    expect(sourceKinds).toContain('vaka_raporu');
   });
 });

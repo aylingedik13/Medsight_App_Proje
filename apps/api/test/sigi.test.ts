@@ -246,7 +246,7 @@ describe('Sigi çekirdeği', () => {
       method: 'POST',
       url: '/sigi/pool/review',
       headers: { authorization: `Bearer ${adminToken}` },
-      payload: { schema_version: 1, recordId: created.json().id, decision: 'onayli' },
+      payload: { schema_version: 1, recordId: created.json().id, decision: 'onayli', reason: 'Kaynak uygun' },
     });
     const after = await app.inject({
       method: 'POST',
