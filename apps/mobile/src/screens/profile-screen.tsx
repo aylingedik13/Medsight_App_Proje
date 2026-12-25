@@ -1,4 +1,11 @@
-import { radius, spacing, touchTarget, type ThemeTokens } from '@medsight/shared';
+import {
+  departmentCatalog,
+  departmentLabel,
+  radius,
+  spacing,
+  touchTarget,
+  type ThemeTokens,
+} from '@medsight/shared';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -7,12 +14,24 @@ import { AppText } from '@/components/ui/app-text';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
 
+function selectedDepartmentLabel(
+  id: string,
+  locale: string,
+  extras: { id: string; labelTr: string; labelEn: string }[],
+): string {
+  const item = [...departmentCatalog.lisans, ...departmentCatalog.onlisans, ...extras].find(
+    (entry) => entry.id === id,
+  );
+  return item ? departmentLabel(locale, item) : id;
+}
+
 export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
-  const { t } = useCopy();
+  const { t, locale } = useCopy();
   const profile = useAppStore((state) => state.profile);
   const setProfile = useAppStore((state) => state.setProfile);
   const setRoute = useAppStore((state) => state.setRoute);
   const departments = useAppStore((state) => state.selectedDepartments);
+  const extras = useAppStore((state) => state.customDepartments);
   const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
   const branchLabel =
     profile?.branch === 'medicine'
@@ -23,6 +42,9 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
           ? t('branchMidwifery')
           : t('branchNursing');
   const yearLabel = profile?.classYear ? `${branchLabel}-${profile.classYear}` : branchLabel;
+  const departmentChip = departments[0]
+    ? selectedDepartmentLabel(departments[0], locale, extras)
+    : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -113,7 +135,9 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>
           <Chip tokens={tokens} label={t('academicPending')} accent />
           <Chip tokens={tokens} label={yearLabel} />
-          {departments[0] ? <Chip tokens={tokens} label={departments[0]} /> : null}
+          {departmentChip && departmentChip !== branchLabel ? (
+            <Chip tokens={tokens} label={departmentChip} />
+          ) : null}
         </View>
         <View style={{ flexDirection: 'row', width: '100%', justifyContent: 'space-around', paddingVertical: spacing.md }}>
           <Stat tokens={tokens} value="0" label={t('followers')} />

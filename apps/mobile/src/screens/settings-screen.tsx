@@ -24,6 +24,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const profile = useAppStore((state) => state.profile);
   const setProfile = useAppStore((state) => state.setProfile);
   const setAuthenticated = useAppStore((state) => state.setAuthenticated);
+  const setRoute = useAppStore((state) => state.setRoute);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -175,6 +176,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
     await clearTokens();
     setAuthenticated(false);
     setProfile(null);
+    setRoute('home');
   }
 
   return (

@@ -1,3 +1,5 @@
+
+
 # Faz 02: Kimlik, branş ve hesap yaşam döngüsü
 
 Önce oku: `docs/teknoloji.md`, `.cursor/rules/`, `docs/kararlar.md`, `docs/acik-konular.md`
@@ -43,6 +45,7 @@ Branş Profilleri ve Kullanıcı Deneyimi: Tıp, Hemşirelik, Eczacılık ve Ebe
 Tüm akışlar uçtan uca testlidir.
 
 ## Kapanış
+
 - [ ] Testler yerelde ve CI’da geçti
 - [x] `docs/kararlar.md` güncellendi
 - [ ] Commit, `faz-02` etiketi, GitHub push

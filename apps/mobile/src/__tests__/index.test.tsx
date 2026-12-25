@@ -139,10 +139,18 @@ describe('Faz 01 kabuk', () => {
   });
 
   it('profil ekranı tasarım alanlarını gösterir', async () => {
-    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'profile' });
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'profile',
+      selectedDepartments: ['anesthesia'],
+    });
     await render(<IndexScreen />);
     expect(screen.getByText('Ayşe Yılmaz')).toBeTruthy();
     expect(screen.getByText('@ayse_med')).toBeTruthy();
+    expect(screen.getByText('Beyan, doğrulanmadı')).toBeTruthy();
+    expect(screen.getByText('Anestezi')).toBeTruthy();
+    expect(screen.queryByText('anesthesia')).toBeNull();
     expect(screen.getByText('Profili düzenle')).toBeTruthy();
     expect(screen.getByText('Doğrulamayı yönet')).toBeTruthy();
     expect(screen.getByText('Ayarlar ve gizlilik')).toBeTruthy();
