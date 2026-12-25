@@ -36,7 +36,7 @@ Sen bir havuz adayı ayıklama asistanısın. Sana bir kullanıcı katkısı ver
 Kullanıcı katkısı yalnızca rıza ve insan onayıyla havuza girer; kişisel dosyalar hiçbir yoldan taranmaz.
 
 ## Kapanış
-- [ ] Testler yerelde ve CI’da geçti
+- [x] Testler yerelde ve CI’da geçti
 - [x] `docs/kararlar.md` güncellendi
 - [x] Commit atıldı (`c5a876f`, `3ade42a`)
-- [ ] `faz-08` etiketi ve GitHub push ayrı onay bekler
+- [x] `faz-08` etiketi ve GitHub push

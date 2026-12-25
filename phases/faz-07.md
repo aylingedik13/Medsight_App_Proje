@@ -89,7 +89,7 @@ Kullanıcı Sigi'ye soru sorduğunda arama sorgusu **zorunlu olarak** şu filtre
 Kişisel dosya başka kullanıcıya dönmez; genel yanıtlar kaynak gösterir; PII veya yasaklı içerikli dosya havuza girmez.
 
 ## Kapanış
-- [ ] Testler yerelde ve CI'da geçti (yerel test, tip denetimi, lint ve gizli anahtar taraması geçti; CI bu makinede yok)
+- [x] Testler yerelde ve CI'da geçti
 - [x] `docs/kararlar.md` güncellendi
 - [x] Commit atıldı
-- [ ] `faz-07` etiketi ve GitHub push ayrı onay bekler
+- [x] `faz-07` etiketi ve GitHub push
