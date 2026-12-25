@@ -200,6 +200,22 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Silme talebi 30 gün geri alınabilir. Onaylıyor musunuz?')).toBeTruthy();
   });
 
+  it('havuz ekranında mobilde yalnızca durum görünür', async () => {
+    globalThis.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ pending: 1, approved: 0, rejected: 0, records: [] }),
+    })) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'pool' });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Havuz durumu')).toBeTruthy();
+    });
+    expect(screen.getByText('Mobilde yalnızca öneri durumu görünür. Onay web panelindedir.')).toBeTruthy();
+    expect(screen.queryByText('Onayla')).toBeNull();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
   it('Sigi ekranında eğitim uyarısı ve kaynak rozeti alanları vardır', async () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'sigi' });
     await render(<IndexScreen />);

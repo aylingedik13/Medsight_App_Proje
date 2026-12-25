@@ -126,6 +126,10 @@ model PoolRecord {
   ownerId       String?  @map("owner_id")
   retracted     Boolean  @default(false)
   flagged       Boolean  @default(false)
+  origin        String   @default("admin")
+  qualityFlags  String   @default("") @map("quality_flags")
+  reviewNote    String?  @map("review_note")
+  lastCheckedAt DateTime? @map("last_checked_at")
   updatedAt     DateTime @map("updated_at")
 
   @@map("pool_records")

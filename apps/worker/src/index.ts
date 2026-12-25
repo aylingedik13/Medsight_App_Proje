@@ -2,7 +2,7 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { EnvValidationError, loadEnv, paidFeaturesAllowed } from '@medsight/shared';
 import { canRunJob, HEALTH_QUEUE } from './queue.ts';
-import { flagHourlySources } from './sigi-hourly.ts';
+import { runPoolQualityJob } from './sigi-hourly.ts';
 
 async function main(): Promise<void> {
   let env;
@@ -23,7 +23,7 @@ async function main(): Promise<void> {
   });
 
   const hourly = setInterval(() => {
-    flagHourlySources([]);
+    runPoolQualityJob([]);
   }, 60 * 60 * 1000);
 
   const worker = new Worker(

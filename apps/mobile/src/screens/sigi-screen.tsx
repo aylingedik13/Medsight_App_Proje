@@ -65,6 +65,8 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
   const [candidate, setCandidate] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [question, setQuestion] = useState<{ id: string; prompt: string; choices: string[] } | null>(null);
+  const [chatTitle, setChatTitle] = useState('');
+  const [chatSource, setChatSource] = useState('');
   const isAdmin = profile?.role === 'admin';
 
   useEffect(() => {
@@ -172,6 +174,26 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
     if (isCandidate(body)) {
       setCandidate(body.status);
     }
+  }
+
+  async function proposeFromChat() {
+    const text = draft.trim();
+    if (!text) return;
+    const response = await apiFetch('/sigi/pool/from-chat', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        title: chatTitle.trim() || text.slice(0, 80),
+        text,
+        sourceUrl: chatSource.trim() || 'https://example.edu/source',
+        license: 'cc-by',
+      }),
+    });
+    if (!response.ok) {
+      setMessage(t('uploadBlocked'));
+      return;
+    }
+    setMessage(t('poolProposeSent'));
   }
 
   return (
@@ -392,6 +414,42 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
             {message}
           </AppText>
         ) : null}
+        <View style={{ gap: spacing.sm }}>
+          <AppText tokens={tokens} weight="semibold">
+            {t('poolFromChat')}
+          </AppText>
+          <TextInput
+            accessibilityLabel={t('poolProposeTitle')}
+            value={chatTitle}
+            onChangeText={setChatTitle}
+            placeholder={t('poolProposeTitle')}
+            placeholderTextColor={tokens.muted}
+            style={{
+              minHeight: touchTarget,
+              borderWidth: 1,
+              borderColor: tokens.border,
+              borderRadius: radius.md,
+              color: tokens.text,
+              paddingHorizontal: spacing.md,
+            }}
+          />
+          <TextInput
+            accessibilityLabel={t('sourceLabel')}
+            value={chatSource}
+            onChangeText={setChatSource}
+            placeholder="https://"
+            placeholderTextColor={tokens.muted}
+            style={{
+              minHeight: touchTarget,
+              borderWidth: 1,
+              borderColor: tokens.border,
+              borderRadius: radius.md,
+              color: tokens.text,
+              paddingHorizontal: spacing.md,
+            }}
+          />
+          <AppButton tokens={tokens} variant="secondary" label={t('poolFromChat')} onPress={() => void proposeFromChat()} />
+        </View>
         <AppText tokens={tokens} size="sm" tone="muted">
           {t('sigiEducationLine')}
         </AppText>

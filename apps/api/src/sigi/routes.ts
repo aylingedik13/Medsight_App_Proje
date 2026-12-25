@@ -94,9 +94,63 @@ export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService
     }
   });
 
+  app.post('/sigi/pool/from-chat', async (request, reply) => {
+    try {
+      return reply.code(201).send(sigi.submitFromChat(bearer(request), request.body));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/sigi/pool/from-share', async (request, reply) => {
+    try {
+      return reply.code(201).send(sigi.submitFromShare(bearer(request), request.body));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.get('/sigi/pool/mine', async (request, reply) => {
+    try {
+      return sigi.listMine(bearer(request));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.get('/sigi/pool/review-queue', async (request, reply) => {
+    try {
+      return sigi.reviewQueue(bearer(request));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
   app.post('/sigi/pool/review', async (request, reply) => {
     try {
       return sigi.reviewCandidate(bearer(request), request.body);
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/sigi/pool/quality-check', async (request, reply) => {
+    try {
+      return sigi.runQualityCheck(bearer(request));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/sigi/pool/refresh', async (request, reply) => {
+    try {
+      return sigi.refreshReferences(bearer(request));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);

@@ -46,4 +46,5 @@ export type AppRoute =
   | 'myNotes'
   | 'profile'
   | 'settings'
+  | 'pool'
   | DrawerItemId;

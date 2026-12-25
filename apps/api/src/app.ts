@@ -78,6 +78,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerAuthRoutes(app, identity);
   const notes = deps.notes ?? createNotesService(notesStore, identity);
   await registerNotesRoutes(app, notes);
+  const audit = deps.audit ?? createMemoryAuditLog();
   const sigi =
     deps.sigi ??
     createSigiService({
@@ -86,11 +87,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       llm: deps.llm ?? createMockLlmAdapter(),
       dailyLimit: deps.sigiDailyLimit,
       adminPoolUpload: deps.sigiAdminPoolUpload,
+      audit,
     });
   await registerSigiRoutes(app, sigi);
 
   const uploads = createUploadStore();
-  const audit = deps.audit ?? createMemoryAuditLog();
   const gate = createPublishGate({
     uploads,
     ocr: deps.ocr ?? createMockOcrAdapter(),

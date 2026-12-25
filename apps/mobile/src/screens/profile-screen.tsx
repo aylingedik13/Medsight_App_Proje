@@ -35,6 +35,7 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
   const departments = useAppStore((state) => state.selectedDepartments);
   const extras = useAppStore((state) => state.customDepartments);
   const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
+  const [poolPending, setPoolPending] = useState(0);
   const branchLabel =
     profile?.branch === 'medicine'
       ? t('branchMedicine')
@@ -73,7 +74,19 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
             branch: 'branch' in body && typeof body.branch === 'string' ? body.branch : undefined,
             classYear: 'classYear' in body && typeof body.classYear === 'number' ? body.classYear : null,
             declaredRole: 'declaredRole' in body && typeof body.declaredRole === 'string' ? body.declaredRole : undefined,
+            role: 'role' in body && typeof body.role === 'string' ? body.role : undefined,
           });
+        }
+        try {
+          const poolResponse = await apiFetch('/sigi/pool/mine');
+          if (poolResponse.ok) {
+            const poolBody: unknown = await poolResponse.json();
+            if (poolBody && typeof poolBody === 'object' && 'pending' in poolBody && typeof poolBody.pending === 'number') {
+              if (!cancelled) setPoolPending(poolBody.pending);
+            }
+          }
+        } catch {
+          if (!cancelled) setPoolPending(0);
         }
         if (!cancelled) setStatus('ready');
       } catch {
@@ -171,7 +184,26 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
       </View>
       <Row tokens={tokens} label={t('myShares')} value="0" />
       <Row tokens={tokens} label={t('savedItems')} value="0" />
-      <Row tokens={tokens} label={t('poolSuggestions')} value={`0 ${t('pendingReview')}`} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('poolSuggestions')}
+        onPress={() => setRoute('pool')}
+        style={{
+          minHeight: touchTarget,
+          paddingHorizontal: spacing.lg,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: tokens.surface,
+          borderBottomWidth: 1,
+          borderBottomColor: tokens.border,
+        }}
+      >
+        <AppText tokens={tokens}>{t('poolSuggestions')}</AppText>
+        <AppText tokens={tokens} tone="muted">
+          {poolPending} {t('pendingReview')}
+        </AppText>
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('settingsPrivacy')}

@@ -1,4 +1,4 @@
-import type { Citation, PoolScope, PoolStatus } from '@medsight/shared';
+import type { Citation, PoolOrigin, PoolQualityFlag, PoolScope, PoolStatus } from '@medsight/shared';
 import { SIGI_SCHEMA_VERSION } from '@medsight/shared';
 
 export type CatalogRecord = {
@@ -15,10 +15,14 @@ export type CatalogRecord = {
   topic: string;
   status: PoolStatus;
   scope: PoolScope;
+  origin: PoolOrigin;
   ownerId: string | null;
   retracted: boolean;
   linkOk: boolean;
   flagged: boolean;
+  qualityFlags: PoolQualityFlag[];
+  reviewNote: string | null;
+  lastCheckedAt: number;
   updatedAt: number;
 };
 
@@ -29,8 +33,8 @@ export function toCitation(record: CatalogRecord): Citation {
     title: record.title,
     journal: record.journal,
     year: record.year,
-    doi: record.doi,
-    pmid: record.pmid,
+    ...(record.doi ? { doi: record.doi } : {}),
+    ...(record.pmid ? { pmid: record.pmid } : {}),
     url: record.url,
     license: record.license,
     poolLabel: 'Ortak havuz',
@@ -54,10 +58,14 @@ export function seedCatalog(now = Date.now()): CatalogRecord[] {
       topic: 'brakiyal pleksus',
       status: 'onayli',
       scope: 'genel',
+      origin: 'seed',
       ownerId: null,
       retracted: false,
       linkOk: true,
       flagged: false,
+      qualityFlags: [],
+      reviewNote: null,
+      lastCheckedAt: now,
       updatedAt: now,
     },
     {
@@ -74,10 +82,14 @@ export function seedCatalog(now = Date.now()): CatalogRecord[] {
       topic: 'kalp',
       status: 'onayli',
       scope: 'genel',
+      origin: 'seed',
       ownerId: null,
       retracted: false,
       linkOk: true,
       flagged: false,
+      qualityFlags: [],
+      reviewNote: null,
+      lastCheckedAt: now,
       updatedAt: now,
     },
     {
@@ -94,10 +106,14 @@ export function seedCatalog(now = Date.now()): CatalogRecord[] {
       topic: 'bekleyen',
       status: 'inceleme_bekliyor',
       scope: 'genel',
+      origin: 'seed',
       ownerId: null,
       retracted: false,
       linkOk: true,
       flagged: false,
+      qualityFlags: [],
+      reviewNote: null,
+      lastCheckedAt: now,
       updatedAt: now,
     },
   ];

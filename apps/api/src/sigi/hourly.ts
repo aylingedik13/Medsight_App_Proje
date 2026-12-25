@@ -1,37 +1,44 @@
+import { runPoolQualityPass, SIGI_SCHEMA_VERSION, type PoolRefreshResult } from '@medsight/shared';
 import type { CatalogRecord } from './catalog.ts';
 
 export type HourlyCheckResult = {
   checked: number;
   flagged: string[];
   contradictions: string[];
+  duplicates: string[];
 };
 
-export function runHourlySourceCheck(records: CatalogRecord[], now = Date.now()): HourlyCheckResult {
-  const flagged: string[] = [];
-  const year = new Date(now).getUTCFullYear();
+export function applyQualityFlags(records: CatalogRecord[], now = Date.now()): HourlyCheckResult {
+  const pass = runPoolQualityPass(records, now);
   for (const record of records) {
-    const stale = record.year > year || record.year < 1900;
-    const broken = !record.url.startsWith('https://') || record.linkOk === false;
-    if (record.retracted || stale || broken) {
-      record.flagged = true;
-      flagged.push(record.id);
-    }
+    const flags = pass.flagsById[record.id] ?? [];
+    record.qualityFlags = flags;
+    record.flagged = flags.length > 0;
+    record.lastCheckedAt = now;
   }
+  return {
+    checked: records.length,
+    flagged: pass.flagged,
+    contradictions: pass.contradictions,
+    duplicates: pass.duplicates,
+  };
+}
 
-  const contradictions: string[] = [];
-  const approved = records.filter((record) => record.status === 'onayli' && record.scope === 'genel');
-  for (let i = 0; i < approved.length; i += 1) {
-    for (let j = i + 1; j < approved.length; j += 1) {
-      const left = approved[i];
-      const right = approved[j];
-      if (!left || !right) continue;
-      if (left.topic === right.topic && left.excerpt !== right.excerpt && left.doi !== right.doi) {
-        left.flagged = true;
-        right.flagged = true;
-        contradictions.push(`${left.id}:${right.id}`);
-      }
-    }
+export function runHourlySourceCheck(records: CatalogRecord[], now = Date.now()): HourlyCheckResult {
+  return applyQualityFlags(records, now);
+}
+
+export function refreshReferenceData(records: CatalogRecord[], now = Date.now()): PoolRefreshResult {
+  const result = applyQualityFlags(records, now);
+  for (const record of records) {
+    record.updatedAt = now;
   }
-
-  return { checked: records.length, flagged, contradictions };
+  return {
+    schema_version: SIGI_SCHEMA_VERSION,
+    checked: result.checked,
+    flagged: result.flagged,
+    contradictions: result.contradictions,
+    duplicates: result.duplicates,
+    refreshedAt: now,
+  };
 }

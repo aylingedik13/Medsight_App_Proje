@@ -214,3 +214,28 @@ export type {
   SigiSection,
   SourceBadge,
 } from './sigi.ts';
+export {
+  findPoolContradictions,
+  findPoolDuplicates,
+  inspectPoolRecord,
+  poolFromChatSchema,
+  poolFromShareSchema,
+  poolMineResponseSchema,
+  poolOrigins,
+  poolQualityFlags,
+  poolRecordViewSchema,
+  poolRefreshResultSchema,
+  poolReviewQueueSchema,
+  runPoolQualityPass,
+} from './pool-quality.ts';
+export type {
+  PoolFromChatInput,
+  PoolFromShareInput,
+  PoolMineResponse,
+  PoolOrigin,
+  PoolQualityFlag,
+  PoolQualityRecord,
+  PoolRecordView,
+  PoolRefreshResult,
+  PoolReviewQueue,
+} from './pool-quality.ts';

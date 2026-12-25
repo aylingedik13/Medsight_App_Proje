@@ -1,3 +1,5 @@
+import { runPoolQualityPass, type PoolQualityRecord } from '@medsight/shared';
+
 export type HourlySource = {
   id: string;
   url: string;
@@ -11,4 +13,8 @@ export function flagHourlySources(records: HourlySource[], now = Date.now()): st
   return records
     .filter((record) => record.retracted || !record.linkOk || !record.url.startsWith('https://') || record.year > year)
     .map((record) => record.id);
+}
+
+export function runPoolQualityJob(records: PoolQualityRecord[], now = Date.now()) {
+  return runPoolQualityPass(records, now);
 }

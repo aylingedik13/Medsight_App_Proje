@@ -12,6 +12,7 @@ import { TopBar } from '@/components/shell/top-bar';
 import { HomeScreen } from '@/screens/home-screen';
 import { NotesScreen } from '@/screens/notes-screen';
 import { PlaceholderScreen } from '@/screens/placeholder-screen';
+import { PoolScreen } from '@/screens/pool-screen';
 import { ProfileScreen } from '@/screens/profile-screen';
 import { SettingsScreen } from '@/screens/settings-screen';
 import { SigiScreen } from '@/screens/sigi-screen';
@@ -80,6 +81,7 @@ export function AppShell() {
   else if (route === 'settings') body = <SettingsScreen tokens={tokens} />;
   else if (route === 'sigi') body = <SigiScreen tokens={tokens} />;
   else if (route === 'myNotes') body = <NotesScreen tokens={tokens} />;
+  else if (route === 'pool') body = <PoolScreen tokens={tokens} />;
   else if (route !== 'home') {
     body = <PlaceholderScreen tokens={tokens} titleKey={placeholderTitle[route] ?? 'home'} />;
   }
