@@ -38,4 +38,5 @@ Kullanıcı katkısı yalnızca rıza ve insan onayıyla havuza girer; kişisel 
 ## Kapanış
 - [ ] Testler yerelde ve CI’da geçti
 - [x] `docs/kararlar.md` güncellendi
-- [ ] Commit, `faz-08` etiketi, GitHub push
+- [x] Commit atıldı (`c5a876f`, `3ade42a`)
+- [ ] `faz-08` etiketi ve GitHub push ayrı onay bekler

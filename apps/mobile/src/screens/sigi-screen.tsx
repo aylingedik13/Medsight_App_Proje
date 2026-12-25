@@ -51,7 +51,7 @@ const badgeKey: Record<SourceBadge, 'sigiBadgeSourced' | 'sigiBadgeScientific' |
 };
 
 export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
-  const { t } = useCopy();
+  const { t, locale } = useCopy();
   const setRoute = useAppStore((state) => state.setRoute);
   const connection = useAppStore((state) => state.connection);
   const profile = useAppStore((state) => state.profile);
@@ -94,21 +94,31 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
   const isAdmin = profile?.role === 'admin';
 
   useEffect(() => {
+    let cancelled = false;
     void apiFetch('/sigi/quota')
       .then(async (response) => {
-        if (!response.ok) return;
+        if (!response.ok || cancelled) return;
         const body: unknown = await response.json();
-        if (isQuota(body)) setQuota(body);
+        if (!isQuota(body) || cancelled) return;
+        setQuota((current) =>
+          current.used === body.used && current.limit === body.limit ? current : { used: body.used, limit: body.limit },
+        );
       })
-      .catch(() => setMessage(t('sigiWeakNetwork')));
+      .catch(() => {
+        if (!cancelled) setMessage(t('sigiWeakNetwork'));
+      });
     void apiFetch('/sigi/contributions/mine')
       .then(async (response) => {
-        if (!response.ok) return;
+        if (!response.ok || cancelled) return;
         const body: unknown = await response.json();
-        if (isContributionList(body)) setContributions(body.contributions);
+        if (!isContributionList(body) || cancelled) return;
+        setContributions((current) => (sameContributions(current, body.contributions) ? current : body.contributions));
       })
       .catch(() => undefined);
-  }, [t]);
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
 
   async function ask(scientificSearch = false) {
     const messageText = draft.trim();
@@ -674,6 +684,21 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
                 paddingHorizontal: spacing.md,
               }}
             />
+            <TextInput
+              accessibilityLabel={t('doiLabel')}
+              value={contribDoi}
+              onChangeText={setContribDoi}
+              placeholder="10.0000/..."
+              placeholderTextColor={tokens.muted}
+              style={{
+                minHeight: touchTarget,
+                borderWidth: 1,
+                borderColor: tokens.border,
+                borderRadius: radius.md,
+                color: tokens.text,
+                paddingHorizontal: spacing.md,
+              }}
+            />
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: consentChecked }}
@@ -925,6 +950,22 @@ function isContribution(value: unknown): value is ContributionView {
 
 function isContributionList(value: unknown): value is { contributions: ContributionView[] } {
   return Boolean(value && typeof value === 'object' && 'contributions' in value && Array.isArray(value.contributions));
+}
+
+function sameContributions(current: ContributionView[], next: ContributionView[]): boolean {
+  return (
+    current.length === next.length &&
+    current.every((item, index) => {
+      const other = next[index];
+      return (
+        other !== undefined &&
+        item.id === other.id &&
+        item.status === other.status &&
+        item.gerekce === other.gerekce &&
+        item.bilgi_karti_sayisi === other.bilgi_karti_sayisi
+      );
+    })
+  );
 }
 
 function isCandidate(value: unknown): value is {

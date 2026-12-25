@@ -309,6 +309,7 @@ const dictionaries = {
     contribWithdrawConfirm: 'Geri çekilince havuz parçaları silinir. Kişisel kopya kalır. Onaylıyor musunuz?',
     contribLimit: 'Aynı dosyayı tekrar tekrar öneremezsiniz.',
     contribEmpty: 'Henüz havuz katkınız yok.',
+    doiLabel: 'DOI',
   },
   en: {
     appName: 'MEDSIGHT',
@@ -620,6 +621,7 @@ const dictionaries = {
     contribWithdrawConfirm: 'Withdrawing deletes pool chunks. The personal copy stays. Do you confirm?',
     contribLimit: 'You cannot suggest the same file again and again.',
     contribEmpty: 'You have no pool contributions yet.',
+    doiLabel: 'DOI',
   },
 } as const;
 
