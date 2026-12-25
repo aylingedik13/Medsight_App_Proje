@@ -56,6 +56,8 @@ async function main(): Promise<void> {
     cost,
     paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,
     capUsd: env.APP_ENV === 'development' ? env.DEV_MONTHLY_SPEND_CAP_USD : env.PROD_MONTHLY_SPEND_CAP_USD,
+    sigiDailyLimit: env.SIGI_DAILY_LIMIT,
+    sigiAdminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
   });
   const anonymizeTimer = setInterval(() => {
     void identity.anonymizeDueAccounts();

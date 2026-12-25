@@ -112,6 +112,25 @@ model UploadQuarantine {
   @@map("upload_quarantine")
 }
 
+model PoolRecord {
+  id            String   @id
+  schemaVersion Int      @map("schema_version")
+  title         String
+  excerpt       String
+  doi           String?
+  pmid          String?
+  url           String
+  license       String
+  status        String
+  scope         String
+  ownerId       String?  @map("owner_id")
+  retracted     Boolean  @default(false)
+  flagged       Boolean  @default(false)
+  updatedAt     DateTime @map("updated_at")
+
+  @@map("pool_records")
+}
+
 model UserNote {
   id            String   @id
   ownerId       String   @map("owner_id")

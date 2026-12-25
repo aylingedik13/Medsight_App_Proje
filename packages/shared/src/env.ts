@@ -38,6 +38,9 @@ export const envSchema = z
     FACE_PROVIDER: z.enum(['mock']).optional().default('mock'),
     USER_DAILY_PAID_QUOTA: positiveNumberFromEnv.optional(),
     USER_MONTHLY_PAID_QUOTA: positiveNumberFromEnv.optional(),
+    LLM_PROVIDER: z.enum(['mock']).optional().default('mock'),
+    SIGI_DAILY_LIMIT: positiveNumberFromEnv.optional(),
+    SIGI_ADMIN_POOL_UPLOAD: booleanFromEnv.optional().default(true),
   })
   .superRefine((value, ctx) => {
     if (value.LLM_API_KEY_DEV === value.LLM_API_KEY_PROD) {

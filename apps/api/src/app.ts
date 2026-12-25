@@ -21,6 +21,9 @@ import { createUploadStore } from './privacy/uploads.ts';
 import { createNotesMemoryStore } from './notes/memory-store.ts';
 import { registerNotesRoutes } from './notes/routes.ts';
 import { createNotesService, type NotesService } from './notes/service.ts';
+import { createMockLlmAdapter, type LlmAdapter } from './sigi/llm.ts';
+import { registerSigiRoutes } from './sigi/routes.ts';
+import { createSigiService, type SigiService } from './sigi/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -30,8 +33,12 @@ export type AppDeps = HealthDeps & {
   cost?: CostService;
   audit?: AuditLog;
   notes?: NotesService;
+  sigi?: SigiService;
+  llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
+  sigiDailyLimit?: number;
+  sigiAdminPoolUpload?: boolean;
 };
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -71,6 +78,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerAuthRoutes(app, identity);
   const notes = deps.notes ?? createNotesService(notesStore, identity);
   await registerNotesRoutes(app, notes);
+  const sigi =
+    deps.sigi ??
+    createSigiService({
+      identity,
+      cost,
+      llm: deps.llm ?? createMockLlmAdapter(),
+      dailyLimit: deps.sigiDailyLimit,
+      adminPoolUpload: deps.sigiAdminPoolUpload,
+    });
+  await registerSigiRoutes(app, sigi);
 
   const uploads = createUploadStore();
   const audit = deps.audit ?? createMemoryAuditLog();
