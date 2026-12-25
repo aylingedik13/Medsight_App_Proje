@@ -47,6 +47,13 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
+  const [cost, setCost] = useState<{
+    spentTodayUsd: number;
+    spentMonthUsd: number;
+    capUsd: number;
+    killSwitch: boolean;
+    alerts: Array<{ threshold: number }>;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +69,11 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
           setSessions(body.sessions.filter(isSessionItem));
         }
         if (profile?.role === 'admin' && Platform.OS === 'web') {
+          const costResponse = await apiFetch('/admin/cost');
+          if (costResponse.ok) {
+            const costBody: unknown = await costResponse.json();
+            if (isCost(costBody) && !cancelled) setCost(costBody);
+          }
           const catalogResponse = await apiFetch('/branches?all=1');
           const suggestionResponse = await apiFetch('/branches/suggestions');
           if (catalogResponse.ok) {
@@ -219,6 +231,28 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
         label={`${t('sigiAdminUploadToggle')}: ${sigiAdminUpload ? t('selected') : t('notSelected')}`}
         onPress={() => setSigiAdminUpload(!sigiAdminUpload)}
       />
+      {profile?.role === 'admin' && Platform.OS === 'web' && cost ? (
+        <View style={{ gap: spacing.xs, backgroundColor: tokens.surface, borderRadius: radius.lg, padding: spacing.md }}>
+          <AppText tokens={tokens} weight="bold">
+            {t('costDashboardTitle')}
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costSpentToday')}: {cost.spentTodayUsd} USD
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costSpentMonth')}: {cost.spentMonthUsd} USD
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costCap')}: {cost.capUsd} USD
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costKillSwitch')}: {cost.killSwitch ? t('costKillOn') : t('costKillOff')}
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costAlerts')}: {cost.alerts.map((item) => `%${item.threshold}`).join(', ') || '—'}
+          </AppText>
+        </View>
+      ) : null}
       {status === 'loading' ? <AppText tokens={tokens}>{t('loading')}</AppText> : null}
       {status === 'offline' ? (
         <>
@@ -487,6 +521,25 @@ function isSessionItem(value: unknown): value is SessionItem {
       typeof value.deviceId === 'string' &&
       typeof value.current === 'boolean' &&
       typeof value.revoked === 'boolean',
+  );
+}
+
+function isCost(value: unknown): value is {
+  spentTodayUsd: number;
+  spentMonthUsd: number;
+  capUsd: number;
+  killSwitch: boolean;
+  alerts: Array<{ threshold: number }>;
+} {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      'spentTodayUsd' in value &&
+      'spentMonthUsd' in value &&
+      'capUsd' in value &&
+      'killSwitch' in value &&
+      'alerts' in value &&
+      Array.isArray(value.alerts),
   );
 }
 

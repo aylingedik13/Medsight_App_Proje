@@ -47,3 +47,9 @@
 | 2026-12-25 | 06 | DOI/PMID uydurulmaz. Kimlik yoksa kayıt `missing_citation_id` ile işaretlenir ve yanıtta kullanılmaz | Faz 05 uydurma DOI yasağı |
 | 2026-12-25 | 06 | Kullanıcı katkısı, rıza ve ayıklama Faz 08’dedir. Faz 06 yalnızca sohbet/paylaşım adayı, durum ve kalite incelemesini ekler | Yalnızca açık fazın kapsamı |
 | 2026-12-25 | 06 | Docker yokken havuz bellek deposundadır; `0005_pool_quality` göçü origin, kalite işareti, inceleme notu ve son kontrol zamanını ekler | Yerel ortamda Postgres zorunlu değil |
+| 2026-12-25 | 07 | Yönetici yüklemesi teyitten geçerse `genel` ve `onayli` olur; teyit kalırsa `inceleme_bekliyor`. Standart kullanıcı adayı otomatik onaylanmaz | Faz 07 görseli ve otomatik teyit kuralı, Faz 05’teki her aday bekler kararını yönetici yolu için günceller |
+| 2026-12-25 | 07 | Vektör arama bellekte, şema `0007_rag` ile durur. Filtre sunucudadır: onaylı genel veya yükleyenin kişisel parçası | Docker yokken pgvector ayağa kalkmaz; istemci rolü aramayı değiştiremez |
+| 2026-12-25 | 07 | DOI ve DergiPark OAI-PMH yerelde mock’tur. Toplu iş kuru çalıştırma maliyeti gösterir; bir kaynağın hatası diğerlerini durdurmaz | Canlı ağ ve ücretli çağrı sağlayıcı seçilene kadar kapalı |
+| 2026-12-25 | 07 | Lisans boşsa tam metin saklanmaz, yalnızca üst veri ve bağlantı kalır. NC lisans genel havuza girmez | Ücretli uygulama kararı açık; fail-closed |
+| 2026-12-25 | 07 | Kişisel parçalar hesap anonimleşince bellek indeksinden silinir. Yönetici yükleme ve onayı append-only denetim kaydına yazılır; 2FA yoksa yönetici işlemi yoktur | Silme hakkı ve değişmez kayıt takma kimlikle sınırlı kalır |
+| 2026-12-25 | 07 | Yükleme paneli web’de Sigi ekranındadır. Mobilde kaynak ve “inceleme bekliyor” etiketi görünür; gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 07 mobil adımı |

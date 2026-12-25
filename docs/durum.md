@@ -1,5 +1,7 @@
 # Durum
 
+Faz 07 ortak bilgi havuzu kuruldu: yönetici PDF/bağlantı yüklemesi teyitten geçerse onaylı genel parçalara ayrılır, standart kullanıcı adayı incelemede kalır, kişisel dosya yalnızca sahibine döner, PII ve NC lisans reddedilir, toplu OAI-PMH/bağlantı işi hata yalıtımlıdır, maliyet panosu web yöneticisindedir.
+
 Faz 02 branş seçimi düzeltildi: kategori sonra branş, katalog `packages/shared/data/branches.json` dosyasından gelir, arama ve “Listede yok, ekle” vardır, öneri yönetici onayından sonra listeye girer, kayıtlar branş kimliğiyle bağlanır.
 
 Faz 06 bilgi havuzu ve kalite güvencesi kuruldu: sohbet ve paylaşım adayları `inceleme_bekliyor` girer, yönetici web panelinde onaylar, çelişki/çift kayıt/kırık bağlantı işaretlenir, referans yenileme denetim kaydına yazılır. Mobilde kullanıcı yalnızca kendi öneri durumunu görür.

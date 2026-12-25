@@ -103,7 +103,7 @@ export const poolCandidateSchema = z.object({
   title: z.string().trim().min(1).max(300),
   text: z.string().trim().min(1).max(20_000),
   sourceUrl: z.string().url(),
-  license: z.string().trim().min(1),
+  license: z.string().trim().max(80).optional().default(''),
   doi: z.string().trim().min(1).optional(),
   pmid: z.string().trim().min(1).optional(),
   filename: z.string().trim().min(1).max(200).optional(),
@@ -174,7 +174,22 @@ export function containsHiddenInstruction(text: string): boolean {
 export function stripHiddenInstructions(text: string): string {
   return text
     .split('\n')
-    .filter((line) => !containsHiddenInstruction(line))
+    .map((line) => {
+      if (!containsHiddenInstruction(line)) {
+        return line.trim();
+      }
+      let next = line;
+      for (const pattern of injectionPatterns) {
+        const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
+        next = next.replace(new RegExp(pattern.source, flags), ' ');
+      }
+      next = next.replace(/\s+/g, ' ').replace(/^(and|then|please)\b[\s\S]*/i, '').trim();
+      if (!next || /^(and|then|please)\b/i.test(next)) {
+        return '';
+      }
+      return next;
+    })
+    .filter((line) => line.length > 0)
     .join('\n')
     .trim();
 }

@@ -39,6 +39,8 @@ export const envSchema = z
     USER_DAILY_PAID_QUOTA: positiveNumberFromEnv.optional(),
     USER_MONTHLY_PAID_QUOTA: positiveNumberFromEnv.optional(),
     LLM_PROVIDER: z.enum(['mock']).optional().default('mock'),
+    DOI_PROVIDER: z.enum(['mock']).optional().default('mock'),
+    OAI_PROVIDER: z.enum(['mock']).optional().default('mock'),
     SIGI_DAILY_LIMIT: positiveNumberFromEnv.optional(),
     SIGI_ADMIN_POOL_UPLOAD: booleanFromEnv.optional().default(true),
   })

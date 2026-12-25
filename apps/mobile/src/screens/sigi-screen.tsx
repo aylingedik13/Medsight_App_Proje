@@ -62,7 +62,17 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
   const [citation, setCitation] = useState<Citation | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
   const [link, setLink] = useState('');
-  const [candidate, setCandidate] = useState<string | null>(null);
+  const [candidate, setCandidate] = useState<{
+    status: string;
+    chunks: number;
+    piiClear: boolean;
+    licenseOk: boolean;
+    sourceChecked: boolean;
+    filename?: string;
+    sizeBytes?: number;
+    pageCount?: number;
+    reasons: string[];
+  } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [question, setQuestion] = useState<{ id: string; prompt: string; choices: string[] } | null>(null);
   const [chatTitle, setChatTitle] = useState('');
@@ -167,13 +177,28 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
       }),
     });
     const body: unknown = await response.json();
-    if (!response.ok) {
-      setMessage(t('uploadBlocked'));
+    if (!response.ok || !isCandidate(body)) {
+      setMessage(typeof body === 'object' && body && 'error' in body ? String(body.error) : t('sigiIngestRejected'));
       return;
     }
-    if (isCandidate(body)) {
-      setCandidate(body.status);
+    setCandidate(body);
+  }
+
+  async function uploadPersonal() {
+    const response = await apiFetch('/sigi/personal-files', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        title: 'Kişisel dosya',
+        text: draft.trim() || 'Kişisel eğitim notu',
+        sourceKind: 'pdf',
+      }),
+    });
+    if (!response.ok) {
+      setMessage(t('sigiIngestRejected'));
+      return;
     }
+    setMessage(t('sigiPersonalUpload'));
   }
 
   async function proposeFromChat() {
@@ -288,16 +313,56 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
             />
             <AppButton tokens={tokens} label={t('sigiAddToPool')} onPress={() => void submitCandidate()} />
             {candidate ? (
-              <View style={{ backgroundColor: tokens.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs }}>
-                <AppText tokens={tokens} weight="semibold">
-                  {t('sigiVerifyDone')}
-                </AppText>
-                <AppText tokens={tokens}>{t('sigiNoPii')}</AppText>
-                <AppText tokens={tokens}>{t('sigiLicenseOk')}</AppText>
-                <AppText tokens={tokens}>{t('sigiSourceOk')}</AppText>
-                <AppText tokens={tokens} weight="bold">
-                  {t('sigiPoolPending')}
-                </AppText>
+              <View style={{ gap: spacing.sm }}>
+                {candidate.filename ? (
+                  <View
+                    style={{
+                      alignSelf: 'flex-end',
+                      maxWidth: '80%',
+                      backgroundColor: tokens.overlay,
+                      borderRadius: radius.lg,
+                      padding: spacing.md,
+                      gap: spacing.xs,
+                    }}
+                  >
+                    <AppText tokens={tokens} tone="inverse" weight="semibold">
+                      {candidate.filename}
+                    </AppText>
+                    <AppText tokens={tokens} tone="inverse" size="sm">
+                      {candidate.sizeBytes ? `${(candidate.sizeBytes / 1_000_000).toFixed(1)} MB` : 'PDF'}
+                      {candidate.pageCount ? ` · ${candidate.pageCount} sayfa` : ''}
+                    </AppText>
+                  </View>
+                ) : null}
+                <View style={{ backgroundColor: tokens.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs }}>
+                  <View
+                    style={{
+                      alignSelf: 'flex-start',
+                      backgroundColor: tokens.accentSoft,
+                      borderRadius: radius.pill,
+                      paddingHorizontal: spacing.sm,
+                      minHeight: touchTarget,
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <AppText tokens={tokens} weight="semibold">
+                      {t('sigiVerifyDone')}
+                    </AppText>
+                  </View>
+                  <AppText tokens={tokens}>{candidate.piiClear ? t('sigiNoPii') : t('sigiIngestRejected')}</AppText>
+                  <AppText tokens={tokens}>{candidate.licenseOk ? t('sigiLicenseOk') : t('uploadBlocked')}</AppText>
+                  <AppText tokens={tokens}>{candidate.sourceChecked ? t('sigiSourceOk') : t('sigiPendingBadge')}</AppText>
+                  <AppText tokens={tokens} weight="bold">
+                    {candidate.status === 'onayli'
+                      ? t('sigiPoolApproved').replace('{count}', String(candidate.chunks))
+                      : t('sigiPoolPending')}
+                  </AppText>
+                  {candidate.reasons.length > 0 ? (
+                    <AppText tokens={tokens} size="sm">
+                      {candidate.reasons.join(' · ')}
+                    </AppText>
+                  ) : null}
+                </View>
               </View>
             ) : null}
             <AppText tokens={tokens} size="xs" tone="muted">
@@ -491,6 +556,16 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t('sigiPersonalUpload')}
+            onPress={() => void uploadPersonal()}
+            style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center', alignItems: 'center' }}
+          >
+            <AppText tokens={tokens} size="sm">
+              +
+            </AppText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t('sigiAttach')}
             onPress={() => setAdminOpen(true)}
             style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center', alignItems: 'center' }}
@@ -567,6 +642,23 @@ function isGrade(value: unknown): value is {
   return Boolean(value && typeof value === 'object' && 'correct' in value && 'citation' in value);
 }
 
-function isCandidate(value: unknown): value is { status: string } {
-  return Boolean(value && typeof value === 'object' && 'status' in value && typeof value.status === 'string');
+function isCandidate(value: unknown): value is {
+  status: string;
+  chunks: number;
+  piiClear: boolean;
+  licenseOk: boolean;
+  sourceChecked: boolean;
+  filename?: string;
+  sizeBytes?: number;
+  pageCount?: number;
+  reasons: string[];
+} {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      'status' in value &&
+      'chunks' in value &&
+      'reasons' in value &&
+      Array.isArray(value.reasons),
+  );
 }

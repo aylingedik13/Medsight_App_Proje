@@ -1,17 +1,21 @@
 import {
   asksClinicalAdvice,
-  checkLicenseAndSource,
+  bulkIngestSchema,
+  chunkText,
   citationSchema,
   clipResponse,
+  containsUnsourcedDose,
+  decodeUploadText,
   detectEmergency,
   faqCacheKey,
   GENERAL_KNOWLEDGE_NOTE,
-  piiScanFailedClosed,
+  groundSourcedText,
+  personalFileSchema,
   poolApproveSchema,
-  poolCandidateSchema,
   poolFromChatSchema,
   poolFromShareSchema,
-  scanModeration,
+  poolIngestSchema,
+  seedRagChunks,
   SIGI_CLINICAL_BOUNDARY_MESSAGE,
   SIGI_DAILY_LIMIT_FREE,
   SIGI_DAILY_LIMIT_MESSAGE,
@@ -24,12 +28,20 @@ import {
   sigiChatRequestSchema,
   sigiQuestionRequestSchema,
   stripHiddenInstructions,
+  verifyPoolCandidate,
+  type BulkJob,
   type Citation,
+  type IngestResult,
   type PoolOrigin,
   type PoolRecordView,
+  type PoolScope,
+  type PoolStatus,
+  type RagBranch,
+  type RagChunk,
   type SigiChatResponse,
   type SigiQuestion,
   type SigiSection,
+  type SourceKind,
 } from '@medsight/shared';
 import { randomUUID } from 'node:crypto';
 import type { IdentityService } from '../identity/service.ts';
@@ -41,12 +53,16 @@ import { pseudonymFor } from '../privacy/publish-gate.ts';
 import {
   findByCitation,
   searchCatalog,
+  searchableRecords,
   seedCatalog,
   toCitation,
   type CatalogRecord,
 } from './catalog.ts';
+import { createChunkIndex } from './chunks.ts';
+import { createMockDoiAdapter, type DoiAdapter } from './doi.ts';
 import { refreshReferenceData, runHourlySourceCheck } from './hourly.ts';
 import type { LlmAdapter } from './llm.ts';
+import { createMockOaiAdapter, harvestOaiRecords, type OaiAdapter } from './oai.ts';
 
 export class SigiError extends Error {
   readonly status: number;
@@ -100,16 +116,77 @@ export function createSigiService(deps: {
   dailyLimit?: number | undefined;
   adminPoolUpload?: boolean | undefined;
   audit?: AuditLog | undefined;
+  doi?: DoiAdapter;
+  oai?: OaiAdapter;
   now?: () => number;
 }) {
   const now = deps.now ?? Date.now;
   const dailyLimit = deps.dailyLimit ?? SIGI_DAILY_LIMIT_FREE;
   const adminPoolUpload = deps.adminPoolUpload ?? true;
+  const doi = deps.doi ?? createMockDoiAdapter();
+  const oai = deps.oai ?? createMockOaiAdapter();
   const records = seedCatalog(now());
+  const index = createChunkIndex(
+    seedRagChunks(
+      records.map((record) => ({
+        id: record.id,
+        excerpt: record.excerpt,
+        url: record.url,
+        license: record.license,
+        status: record.status,
+        scope: record.scope,
+        ownerId: record.ownerId,
+      })),
+    ),
+  );
   const cache = new Map<string, CacheEntry>();
   const daily = new Map<string, number>();
   const questions = new Map<string, StoredQuestion>();
   const personalFiles = new Map<string, { ownerId: string; text: string }>();
+  const jobs = new Map<string, BulkJob>();
+
+  function decodeBase64(value: string): string {
+    return Buffer.from(value, 'base64').toString('utf8');
+  }
+
+  function requireAdmin(accessToken: string | undefined) {
+    const { user } = deps.identity.requireUser(accessToken);
+    if (user.role !== 'admin') {
+      throw new AuthError('Bu işlem yönetici hesabına özeldir', 403);
+    }
+    if (!user.totpEnabled) {
+      throw new AuthError('Admin için 2FA zorunlu', 403);
+    }
+    return user;
+  }
+
+  function syncChunks(record: CatalogRecord) {
+    if (record.metadataOnly || record.flagged || record.retracted || !record.excerpt.trim()) {
+      index.replaceDocument(record.id, []);
+      return;
+    }
+    const parts = chunkText(record.excerpt);
+    const next: RagChunk[] = parts.map((icerik, chunk_id) => ({
+      schema_version: SIGI_SCHEMA_VERSION,
+      document_id: record.id,
+      chunk_id,
+      kapsam: record.scope,
+      kullanici_id: record.ownerId,
+      dogrulama_durumu: record.status,
+      brans: [record.branch],
+      kaynak_turu: record.sourceKind,
+      kaynak_url: record.url,
+      lisans_notu: record.license,
+      icerik,
+    }));
+    index.replaceDocument(record.id, next);
+  }
+
+  function resyncAllChunks() {
+    for (const record of records) {
+      syncChunks(record);
+    }
+  }
 
   function usedToday(userId: string): number {
     return daily.get(`${userId}:${dayKey(now())}`) ?? 0;
@@ -142,7 +219,7 @@ export function createSigiService(deps: {
     };
   }
 
-  function intakeCandidate(
+  async function intakeCandidate(
     ownerId: string,
     parsed: {
       title: string;
@@ -151,63 +228,131 @@ export function createSigiService(deps: {
       license: string;
       doi?: string | undefined;
       pmid?: string | undefined;
+      filename?: string | undefined;
+      sizeBytes?: number | undefined;
+      pageCount?: number | undefined;
+      sourceKind?: SourceKind | undefined;
+      branch?: RagBranch | undefined;
+      journal?: string | undefined;
+      year?: number | undefined;
+      fileBase64?: string | undefined;
+      mime?: string | undefined;
     },
     origin: PoolOrigin,
-  ) {
-    const text = stripHiddenInstructions(parsed.text);
-    const pii = piiScanFailedClosed({ text: `${parsed.title}\n${text}` });
-    if (pii.blocked || scanModeration(text).blocked) {
-      throw new SigiError('Kayıt havuza alınamadı', 422);
+    options: { autoApprove: boolean; scope: PoolScope },
+  ): Promise<IngestResult> {
+    const text = decodeUploadText(
+      { text: parsed.text, fileBase64: parsed.fileBase64, mime: parsed.mime },
+      decodeBase64,
+    );
+    const resolved = parsed.doi ? await doi.resolve(parsed.doi) : null;
+    const verified = verifyPoolCandidate({
+      title: parsed.title,
+      text,
+      sourceUrl: parsed.sourceUrl,
+      license: parsed.license,
+      doi: parsed.doi,
+      pmid: parsed.pmid,
+      journal: parsed.journal ?? resolved?.journal,
+      year: parsed.year ?? resolved?.year,
+      existing: records.map((record) => ({
+        id: record.id,
+        doi: record.doi,
+        pmid: record.pmid,
+        url: record.url,
+        title: record.title,
+      })),
+      doiExists: resolved ? resolved.exists : parsed.doi ? false : undefined,
+      retracted: resolved?.retracted,
+    });
+    if (!verified.piiClear) {
+      throw new SigiError(verified.reasons.join(' '), 422);
     }
-    const license = checkLicenseAndSource({ license: parsed.license, sourceUrl: parsed.sourceUrl });
-    if (!license.allowed) {
-      throw new SigiError('Lisans veya kaynak doğrulanamadı', 422);
+    if (!verified.licenseOk && !verified.metadataOnly) {
+      throw new SigiError(verified.reasons.join(' ') || 'Lisans veya kaynak doğrulanamadı', 422);
     }
+    if (verified.duplicateOf) {
+      const existing = records.find((record) => record.id === verified.duplicateOf);
+      return {
+        schema_version: SIGI_SCHEMA_VERSION,
+        id: verified.duplicateOf,
+        status: existing?.status ?? 'inceleme_bekliyor',
+        scope: existing?.scope ?? options.scope,
+        origin: existing?.origin ?? origin,
+        chunks: existing ? chunkText(existing.excerpt).length : 0,
+        piiClear: true,
+        licenseOk: verified.licenseOk,
+        sourceChecked: verified.sourceChecked,
+        duplicate: true,
+        metadataOnly: existing?.metadataOnly ?? false,
+        reasons: verified.reasons,
+        ...(parsed.filename ? { filename: parsed.filename } : {}),
+        ...(parsed.sizeBytes !== undefined ? { sizeBytes: parsed.sizeBytes } : {}),
+        ...(parsed.pageCount ? { pageCount: parsed.pageCount } : {}),
+      };
+    }
+    const status: PoolStatus =
+      options.autoApprove && verified.approved ? 'onayli' : 'inceleme_bekliyor';
     const record: CatalogRecord = {
       id: randomUUID(),
       schemaVersion: SIGI_SCHEMA_VERSION,
       title: parsed.title,
-      journal: 'Aday kayıt',
-      year: new Date(now()).getUTCFullYear(),
+      journal: parsed.journal ?? resolved?.journal ?? 'Aday kayıt',
+      year: parsed.year ?? resolved?.year ?? new Date(now()).getUTCFullYear(),
       doi: parsed.doi ?? '',
       pmid: parsed.pmid ?? '',
       url: parsed.sourceUrl,
       license: parsed.license,
-      excerpt: text,
+      excerpt: verified.metadataOnly ? parsed.title : verified.cleanedText,
       topic: parsed.title.toLocaleLowerCase('tr'),
-      status: 'inceleme_bekliyor',
-      scope: 'genel',
+      status,
+      scope: options.scope,
       origin,
       ownerId,
-      retracted: false,
+      retracted: Boolean(resolved?.retracted),
       linkOk: parsed.sourceUrl.startsWith('https://'),
       flagged: false,
       qualityFlags: [],
-      reviewNote: null,
+      reviewNote: verified.reasons.length > 0 ? verified.reasons.join('; ') : null,
       lastCheckedAt: now(),
+      sourceKind: parsed.sourceKind ?? (parsed.filename?.toLowerCase().endsWith('.pdf') ? 'pdf' : 'makale_url'),
+      branch: parsed.branch ?? 'nursing',
+      metadataOnly: verified.metadataOnly,
       updatedAt: now(),
     };
     records.push(record);
+    syncChunks(record);
     runHourlySourceCheck(records, now());
+    resyncAllChunks();
+    cache.clear();
     return {
       schema_version: SIGI_SCHEMA_VERSION,
       id: record.id,
       status: record.status,
-      origin: record.origin,
-      chunks: 1,
-      piiClear: true,
-      licenseOk: true,
-      sourceChecked: true,
+      scope: record.scope,
+      origin,
+      chunks: verified.metadataOnly ? 0 : chunkText(record.excerpt).length,
+      piiClear: verified.piiClear,
+      licenseOk: verified.licenseOk,
+      sourceChecked: verified.sourceChecked,
+      duplicate: false,
+      metadataOnly: verified.metadataOnly,
+      reasons: verified.reasons,
+      ...(parsed.filename ? { filename: parsed.filename } : {}),
+      ...(parsed.sizeBytes !== undefined ? { sizeBytes: parsed.sizeBytes } : {}),
+      ...(parsed.pageCount ? { pageCount: parsed.pageCount } : {}),
     };
   }
 
-  function verifyCitations(citations: Citation[]): Citation[] {
+  function verifyCitations(citations: Citation[], userId: string): Citation[] {
     const verified: Citation[] = [];
     for (const citation of citations) {
       const parsed = citationSchema.safeParse(citation);
       if (!parsed.success) continue;
       const record = findByCitation(records, parsed.data);
-      if (!record || record.status !== 'onayli' || record.retracted || record.flagged) continue;
+      if (!record || record.retracted || record.flagged) continue;
+      if (record.scope === 'genel' && record.status !== 'onayli') continue;
+      if (record.scope === 'kisisel' && record.ownerId !== userId) continue;
       verified.push(toCitation(record));
     }
     return verified;
@@ -270,11 +415,16 @@ export function createSigiService(deps: {
       }
     }
 
-    const poolHits = searchCatalog(records, parsed.message, SIGI_MAX_POOL_CHUNKS);
+    const poolHits = searchCatalog(records, parsed.message, SIGI_MAX_POOL_CHUNKS, user.id);
+    const allowedIds = new Set(searchableRecords(records, user.id).map((record) => record.id));
+    const chunkHits = index
+      .search(parsed.message, user.id, SIGI_MAX_POOL_CHUNKS)
+      .filter((chunk) => allowedIds.has(chunk.document_id));
     const scientificHits = parsed.scientificSearch
-      ? searchCatalog(records, parsed.message, SIGI_MAX_POOL_CHUNKS)
+      ? searchCatalog(records, parsed.message, SIGI_MAX_POOL_CHUNKS, user.id)
       : [];
     const chunks = [
+      ...chunkHits.map((chunk) => stripHiddenInstructions(chunk.icerik)),
       ...poolHits.map((record) => stripHiddenInstructions(record.excerpt)),
       ...(personal ? [stripHiddenInstructions(personal.text)] : []),
     ].slice(0, SIGI_MAX_POOL_CHUNKS);
@@ -312,17 +462,27 @@ export function createSigiService(deps: {
 
     const sections: SigiSection[] = [];
     if (poolHits.length > 0) {
-      const citations = verifyCitations(poolHits.map(toCitation));
+      const citations = verifyCitations(poolHits.map(toCitation), user.id);
       if (citations.length > 0) {
+        const poolText = poolHits.map((record) => record.excerpt).join(' ');
+        const grounded = groundSourcedText(poolText, chunks);
         sections.push({
           badge: parsed.scientificSearch ? 'scientific' : 'sourced',
-          text: clipResponse(poolHits.map((record) => record.excerpt).join(' ')),
+          text: clipResponse(grounded.sourced || poolText),
           citations,
         });
+        if (grounded.general) {
+          sections.push({
+            badge: 'general',
+            text: clipResponse(grounded.general),
+            citations: [],
+            generalNote: GENERAL_KNOWLEDGE_NOTE,
+          });
+        }
       }
     }
     if (scientificHits.length > 0 && parsed.scientificSearch) {
-      const citations = verifyCitations(scientificHits.map(toCitation));
+      const citations = verifyCitations(scientificHits.map(toCitation), user.id);
       if (citations.length > 0 && !sections.some((section) => section.badge === 'scientific')) {
         sections.push({
           badge: 'scientific',
@@ -332,19 +492,29 @@ export function createSigiService(deps: {
       }
     }
     if (sections.length === 0) {
+      const generalText = containsUnsourcedDose(`${parsed.message} ${modelText}`)
+        ? SIGI_CLINICAL_BOUNDARY_MESSAGE
+        : `${SIGI_NO_SOURCE_MESSAGE} ${modelText}`;
       sections.push({
         badge: 'general',
-        text: clipResponse(`${SIGI_NO_SOURCE_MESSAGE} ${modelText}`),
+        text: clipResponse(generalText),
         citations: [],
         generalNote: GENERAL_KNOWLEDGE_NOTE,
       });
     } else if (modelText && poolHits.length === 0) {
       sections.push({
         badge: 'general',
-        text: clipResponse(modelText),
+        text: clipResponse(containsUnsourcedDose(modelText) ? SIGI_CLINICAL_BOUNDARY_MESSAGE : modelText),
         citations: [],
         generalNote: GENERAL_KNOWLEDGE_NOTE,
       });
+    }
+
+    for (const section of sections) {
+      if (section.badge === 'general' && containsUnsourcedDose(section.text)) {
+        section.text = SIGI_CLINICAL_BOUNDARY_MESSAGE;
+        section.citations = [];
+      }
     }
 
     const invented = sections.flatMap((section) => section.citations).filter((citation) => {
@@ -393,7 +563,7 @@ export function createSigiService(deps: {
     createQuestion(accessToken: string | undefined, body: unknown): SigiQuestion {
       deps.identity.requireUser(accessToken);
       const parsed = sigiQuestionRequestSchema.parse(body);
-      const hits = searchCatalog(records, parsed.topic, 1);
+      const hits = searchCatalog(records, parsed.topic, 1, deps.identity.requireUser(accessToken).user.id);
       const source = hits[0];
       if (!source) {
         throw new SigiError(SIGI_NO_SOURCE_MESSAGE, 404);
@@ -437,35 +607,44 @@ export function createSigiService(deps: {
         educationWarning: SIGI_EDUCATION_WARNING,
       };
     },
-    submitCandidate(accessToken: string | undefined, body: unknown) {
-      const { user } = deps.identity.requireUser(accessToken);
+    async submitCandidate(accessToken: string | undefined, body: unknown) {
+      const user = requireAdmin(accessToken);
       if (!adminPoolUpload) {
         throw new SigiError('Havuza aday gönderme kapalı', 403);
       }
-      if (user.role !== 'admin') {
-        throw new AuthError('Bu işlem yönetici hesabına özeldir', 403);
-      }
-      return intakeCandidate(user.id, poolCandidateSchema.parse(body), 'admin');
+      const parsed = poolIngestSchema.parse(body);
+      const result = await intakeCandidate(user.id, parsed, 'admin', { autoApprove: true, scope: 'genel' });
+      deps.audit?.append({
+        actorPseudonym: pseudonymFor(user.id),
+        action: 'pool.admin_upload',
+        detail: `${result.id}:${result.status}`,
+      });
+      return result;
     },
-    submitFromChat(accessToken: string | undefined, body: unknown) {
+    async submitFromChat(accessToken: string | undefined, body: unknown) {
       const { user } = deps.identity.requireUser(accessToken);
-      return intakeCandidate(user.id, poolFromChatSchema.parse(body), 'chat');
+      return intakeCandidate(user.id, poolFromChatSchema.parse(body), 'chat', {
+        autoApprove: false,
+        scope: 'genel',
+      });
     },
-    submitFromShare(accessToken: string | undefined, body: unknown) {
+    async submitFromShare(accessToken: string | undefined, body: unknown) {
       const { user } = deps.identity.requireUser(accessToken);
-      return intakeCandidate(user.id, poolFromShareSchema.parse(body), 'share');
+      return intakeCandidate(user.id, poolFromShareSchema.parse(body), 'share', {
+        autoApprove: false,
+        scope: 'genel',
+      });
     },
     reviewCandidate(accessToken: string | undefined, body: unknown) {
-      const { user } = deps.identity.requireUser(accessToken);
-      if (user.role !== 'admin') {
-        throw new AuthError('Bu işlem yönetici hesabına özeldir', 403);
-      }
+      const user = requireAdmin(accessToken);
       const parsed = poolApproveSchema.parse(body);
       const record = records.find((item) => item.id === parsed.recordId);
       if (!record) throw new SigiError('Kayıt bulunamadı', 404);
       record.status = parsed.decision;
       record.reviewNote = parsed.reason ?? null;
       record.updatedAt = now();
+      runHourlySourceCheck(records, now());
+      resyncAllChunks();
       cache.clear();
       deps.audit?.append({
         actorPseudonym: pseudonymFor(user.id),
@@ -486,11 +665,9 @@ export function createSigiService(deps: {
       };
     },
     reviewQueue(accessToken: string | undefined) {
-      const { user } = deps.identity.requireUser(accessToken);
-      if (user.role !== 'admin') {
-        throw new AuthError('Bu işlem yönetici hesabına özeldir', 403);
-      }
+      requireAdmin(accessToken);
       const quality = runHourlySourceCheck(records, now());
+      resyncAllChunks();
       return {
         schema_version: SIGI_SCHEMA_VERSION,
         records: records
@@ -501,11 +678,9 @@ export function createSigiService(deps: {
       };
     },
     runQualityCheck(accessToken: string | undefined) {
-      const { user } = deps.identity.requireUser(accessToken);
-      if (user.role !== 'admin') {
-        throw new AuthError('Bu işlem yönetici hesabına özeldir', 403);
-      }
+      requireAdmin(accessToken);
       const quality = runHourlySourceCheck(records, now());
+      resyncAllChunks();
       cache.clear();
       return {
         schema_version: SIGI_SCHEMA_VERSION,
@@ -513,11 +688,9 @@ export function createSigiService(deps: {
       };
     },
     refreshReferences(accessToken: string | undefined) {
-      const { user } = deps.identity.requireUser(accessToken);
-      if (user.role !== 'admin') {
-        throw new AuthError('Bu işlem yönetici hesabına özeldir', 403);
-      }
+      const user = requireAdmin(accessToken);
       const result = refreshReferenceData(records, now());
+      resyncAllChunks();
       cache.clear();
       deps.audit?.append({
         actorPseudonym: pseudonymFor(user.id),
@@ -526,17 +699,156 @@ export function createSigiService(deps: {
       });
       return result;
     },
-    savePersonalFile(accessToken: string | undefined, text: string) {
+    async savePersonalFile(accessToken: string | undefined, body: unknown) {
       const { user } = deps.identity.requireUser(accessToken);
+      const parsed =
+        typeof body === 'string'
+          ? { schema_version: 1 as const, title: 'Kişisel dosya', text: body, sourceKind: 'pdf' as const }
+          : personalFileSchema.parse(body);
+      const text = decodeUploadText(
+        { text: parsed.text, fileBase64: parsed.fileBase64, mime: parsed.mime },
+        decodeBase64,
+      );
+      if (!text.trim()) {
+        throw new SigiError('Dosya metni okunamadı', 400);
+      }
       const id = randomUUID();
       personalFiles.set(id, { ownerId: user.id, text });
+      const record: CatalogRecord = {
+        id,
+        schemaVersion: SIGI_SCHEMA_VERSION,
+        title: parsed.title,
+        journal: 'Kişisel dosya',
+        year: new Date(now()).getUTCFullYear(),
+        doi: '',
+        pmid: '',
+        url: 'https://local.medsight/personal',
+        license: 'private',
+        excerpt: stripHiddenInstructions(text),
+        topic: parsed.title.toLocaleLowerCase('tr'),
+        status: 'onayli',
+        scope: 'kisisel',
+        origin: 'share',
+        ownerId: user.id,
+        retracted: false,
+        linkOk: true,
+        flagged: false,
+        qualityFlags: [],
+        reviewNote: null,
+        lastCheckedAt: now(),
+        sourceKind: parsed.sourceKind,
+        branch: 'nursing',
+        metadataOnly: false,
+        updatedAt: now(),
+      };
+      records.push(record);
+      syncChunks(record);
       return { id };
     },
+    async startBulkIngest(accessToken: string | undefined, body: unknown) {
+      const user = requireAdmin(accessToken);
+      const parsed = bulkIngestSchema.parse(body);
+      const harvested: Array<{ title: string; url: string; doi?: string; license: string; journal: string; year: number }> =
+        [];
+      if (parsed.oai) {
+        await deps.cost.runPaidCall({
+          userId: user.id,
+          actorPseudonym: pseudonymFor(user.id),
+          kind: 'web_search',
+          amountUsd: 0,
+          allowWhenPaidDisabled: true,
+          execute: async () => {
+            harvested.push(...harvestOaiRecords(await oai.listRecords(parsed.oai ?? {})));
+          },
+        });
+      }
+      const urls = [
+        ...parsed.urls,
+        ...harvested.map((item) => item.url),
+      ];
+      const job: BulkJob = {
+        schema_version: SIGI_SCHEMA_VERSION,
+        id: randomUUID(),
+        status: parsed.dryRun ? 'done' : 'queued',
+        total: urls.length,
+        done: 0,
+        failed: 0,
+        estimatedUsd: Number((urls.length * 0.002).toFixed(4)),
+        dryRun: parsed.dryRun,
+        errors: [],
+      };
+      jobs.set(job.id, job);
+      deps.audit?.append({
+        actorPseudonym: pseudonymFor(user.id),
+        action: 'pool.bulk',
+        detail: `${job.id}:${urls.length}:${parsed.dryRun ? 'dry' : 'run'}`,
+      });
+      if (parsed.dryRun) {
+        return job;
+      }
+      job.status = 'running';
+      for (const url of urls) {
+        try {
+          if (!url.startsWith('https://')) {
+            throw new SigiError('Kaynak bağlantısı https olmalıdır', 422);
+          }
+          const meta = harvested.find((item) => item.url === url);
+          await intakeCandidate(
+            user.id,
+            {
+              title: meta?.title ?? url,
+              text: meta ? `${meta.title}. ${meta.journal}` : `Kaynak: ${url}`,
+              sourceUrl: url,
+              license: meta?.license ?? 'cc-by',
+              doi: meta?.doi,
+              journal: meta?.journal,
+              year: meta?.year,
+              sourceKind: 'makale_url',
+            },
+            'admin',
+            { autoApprove: true, scope: 'genel' },
+          );
+          job.done += 1;
+        } catch (error) {
+          job.failed += 1;
+          job.done += 1;
+          job.errors.push({
+            url,
+            reason: error instanceof Error ? error.message : 'Kaynak alınamadı',
+          });
+        }
+      }
+      job.status = 'done';
+      return job;
+    },
+    getBulkJob(accessToken: string | undefined, jobId: string) {
+      requireAdmin(accessToken);
+      const job = jobs.get(jobId);
+      if (!job) throw new SigiError('Toplu iş bulunamadı', 404);
+      return job;
+    },
+    deletePersonalByOwner(userId: string) {
+      index.deleteByOwner(userId);
+      for (let i = records.length - 1; i >= 0; i -= 1) {
+        const record = records[i];
+        if (record?.scope === 'kisisel' && record.ownerId === userId) {
+          records.splice(i, 1);
+        }
+      }
+      for (const [id, file] of personalFiles) {
+        if (file.ownerId === userId) personalFiles.delete(id);
+      }
+    },
     hourlyCheck() {
-      return runHourlySourceCheck(records, now());
+      const result = runHourlySourceCheck(records, now());
+      resyncAllChunks();
+      return result;
     },
     adminUploadEnabled() {
       return adminPoolUpload;
+    },
+    chunks() {
+      return index.list();
     },
   };
 }

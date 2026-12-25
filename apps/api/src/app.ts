@@ -8,7 +8,7 @@ import {
 } from '@medsight/shared';
 import { createMemoryStore } from './identity/memory-store.ts';
 import { registerAuthRoutes } from './identity/routes.ts';
-import { createIdentityService, type IdentityService } from './identity/service.ts';
+import { AuthError, createIdentityService, type IdentityService } from './identity/service.ts';
 import { createMockSmsAdapter } from './identity/sms.ts';
 import { createMemoryAuditLog, type AuditLog } from './privacy/audit.ts';
 import { createCostService, type CostService } from './privacy/cost-service.ts';
@@ -62,6 +62,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const sms = createMockSmsAdapter();
   const notesStore = createNotesMemoryStore();
   let branchCatalog = deps.branches;
+  let purgePersonal: ((userId: string) => void) | undefined;
   const identity =
     deps.identity ??
     createIdentityService(createMemoryStore(), sms, Date.now, {
@@ -77,6 +78,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       },
       onAnonymized: (userId) => {
         notesStore.deleteByOwner(userId);
+        purgePersonal?.(userId);
       },
       isActiveBranch: (id) => (branchCatalog ? branchCatalog.isActive(id) : true),
     });
@@ -97,7 +99,53 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       adminPoolUpload: deps.sigiAdminPoolUpload,
       audit,
     });
+  purgePersonal = (userId) => {
+    sigi.deletePersonalByOwner(userId);
+  };
+  const originalAnonymize = identity.anonymizeDueAccounts.bind(identity);
+  identity.anonymizeDueAccounts = async () => {
+    const before = identity.store.listUsers().map((user) => ({ id: user.id, status: user.status }));
+    await originalAnonymize();
+    for (const item of before) {
+      if (item.status === 'anonymized') continue;
+      const current = identity.store.getUserById(item.id);
+      if (current?.status === 'anonymized') {
+        notesStore.deleteByOwner(item.id);
+        purgePersonal?.(item.id);
+      }
+    }
+  };
   await registerSigiRoutes(app, sigi);
+
+  app.get('/admin/cost', async (request, reply) => {
+    try {
+      const header = request.headers.authorization;
+      const token = header?.startsWith('Bearer ') ? header.slice(7) : request.cookies?.medsight_access;
+      const { user } = identity.requireUser(token);
+      if (user.role !== 'admin' || !user.totpEnabled) {
+        throw new AuthError('Bu işlem yönetici hesabına özeldir', 403);
+      }
+      const now = Date.now();
+      const today = new Date(now).toISOString().slice(0, 10);
+      const month = today.slice(0, 7);
+      const usage = cost.usage();
+      return {
+        schema_version: 1,
+        spentTodayUsd: usage.filter((item) => new Date(item.at).toISOString().startsWith(today)).length * 0,
+        spentMonthUsd: cost.spentUsd(),
+        capUsd: deps.capUsd ?? 5,
+        killSwitch: !cost.paidFeaturesOpen(),
+        paidFeaturesOpen: cost.paidFeaturesOpen(),
+        alerts: cost.alerts(),
+        month,
+      };
+    } catch (error) {
+      if (error instanceof AuthError) {
+        return reply.code(error.status).send({ error: error.message });
+      }
+      throw error;
+    }
+  });
 
   const uploads = createUploadStore();
   const gate = createPublishGate({

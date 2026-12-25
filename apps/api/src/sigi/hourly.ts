@@ -11,7 +11,7 @@ export type HourlyCheckResult = {
 export function applyQualityFlags(records: CatalogRecord[], now = Date.now()): HourlyCheckResult {
   const pass = runPoolQualityPass(records, now);
   for (const record of records) {
-    const flags = pass.flagsById[record.id] ?? [];
+    const flags = record.scope === 'kisisel' ? [] : (pass.flagsById[record.id] ?? []);
     record.qualityFlags = flags;
     record.flagged = flags.length > 0;
     record.lastCheckedAt = now;

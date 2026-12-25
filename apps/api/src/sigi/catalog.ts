@@ -1,4 +1,12 @@
-import type { Citation, PoolOrigin, PoolQualityFlag, PoolScope, PoolStatus } from '@medsight/shared';
+import type {
+  Citation,
+  PoolOrigin,
+  PoolQualityFlag,
+  PoolScope,
+  PoolStatus,
+  RagBranch,
+  SourceKind,
+} from '@medsight/shared';
 import { SIGI_SCHEMA_VERSION } from '@medsight/shared';
 
 export type CatalogRecord = {
@@ -23,6 +31,9 @@ export type CatalogRecord = {
   qualityFlags: PoolQualityFlag[];
   reviewNote: string | null;
   lastCheckedAt: number;
+  sourceKind: SourceKind;
+  branch: RagBranch;
+  metadataOnly: boolean;
   updatedAt: number;
 };
 
@@ -66,6 +77,9 @@ export function seedCatalog(now = Date.now()): CatalogRecord[] {
       qualityFlags: [],
       reviewNote: null,
       lastCheckedAt: now,
+      sourceKind: 'bilgi_karti',
+      branch: 'nursing',
+      metadataOnly: false,
       updatedAt: now,
     },
     {
@@ -90,6 +104,9 @@ export function seedCatalog(now = Date.now()): CatalogRecord[] {
       qualityFlags: [],
       reviewNote: null,
       lastCheckedAt: now,
+      sourceKind: 'bilgi_karti',
+      branch: 'nursing',
+      metadataOnly: false,
       updatedAt: now,
     },
     {
@@ -114,25 +131,29 @@ export function seedCatalog(now = Date.now()): CatalogRecord[] {
       qualityFlags: [],
       reviewNote: null,
       lastCheckedAt: now,
+      sourceKind: 'bilgi_karti',
+      branch: 'nursing',
+      metadataOnly: false,
       updatedAt: now,
     },
   ];
 }
 
-export function searchableRecords(records: CatalogRecord[]): CatalogRecord[] {
-  return records.filter(
-    (record) =>
-      record.status === 'onayli' &&
-      record.scope === 'genel' &&
-      !record.retracted &&
-      record.linkOk &&
-      !record.flagged,
-  );
+export function searchableRecords(records: CatalogRecord[], userId?: string): CatalogRecord[] {
+  return records.filter((record) => {
+    if (record.retracted || !record.linkOk || record.flagged || record.metadataOnly) {
+      return false;
+    }
+    if (record.status === 'onayli' && record.scope === 'genel') {
+      return true;
+    }
+    return Boolean(userId) && record.scope === 'kisisel' && record.ownerId === userId;
+  });
 }
 
-export function searchCatalog(records: CatalogRecord[], query: string, limit: number): CatalogRecord[] {
+export function searchCatalog(records: CatalogRecord[], query: string, limit: number, userId?: string): CatalogRecord[] {
   const needle = query.toLocaleLowerCase('tr');
-  return searchableRecords(records)
+  return searchableRecords(records, userId)
     .filter((record) => {
       const hay = `${record.title} ${record.excerpt} ${record.topic}`.toLocaleLowerCase('tr');
       return needle.split(' ').some((part) => part.length > 2 && hay.includes(part));
@@ -142,9 +163,10 @@ export function searchCatalog(records: CatalogRecord[], query: string, limit: nu
 
 export function findByCitation(
   records: CatalogRecord[],
-  citation: { doi?: string | undefined; pmid?: string | undefined; title: string; year: number },
+  citation: { id?: string | undefined; doi?: string | undefined; pmid?: string | undefined; title: string; year: number },
 ): CatalogRecord | undefined {
   return records.find((record) => {
+    if (citation.id && record.id === citation.id) return true;
     const doiOk = citation.doi ? record.doi.toLowerCase() === citation.doi.toLowerCase() : true;
     const pmidOk = citation.pmid ? record.pmid === citation.pmid : true;
     const hasId = Boolean(citation.doi || citation.pmid);

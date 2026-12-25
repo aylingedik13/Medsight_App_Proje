@@ -4,40 +4,40 @@
 Bağımlılık: Faz 06
 
 ## Yapılacaklar
-- [ ] Admin sohbetten veya panelden PDF/bağlantı eklediğinde `kapsam: genel` ve `dogrulama_durumu: onayli` olarak parçalanıp vektör veritabanına yazılıyor.
-- [ ] Standart bir kullanıcı aynı konuda Sigi'ye soru sorduğunda, adminin eklediği `genel` kayıttan kaynak göstererek yanıt alabiliyor.
-- [ ] Standart bir kullanıcının kendi yüklediği `kisisel` dosya, başka bir kullanıcının Sigi sorgusunda kesinlikle dönmüyor.
-- [ ] `inceleme_bekliyor` durumundaki kayıtlar onaylanmadan `genel` yanıtlarda kesin bilgi gibi sunulmuyor.
-- [ ] `PII` veya yasaklı kelime içeren dosyalar havuza eklenmeden reddediliyor ve kullanıcıya gerekçe bildiriliyor.
-- [ ] Ek: Admin hesaplarında 2FA zorunlu; her admin yüklemesi ve onayı denetim kaydına (append-only) yazılır
-- [ ] Ek: Hesap silinince o kullanıcının `kisisel` parçaları vektör indeksinden de silinir
-- [ ] Karar: Sigi havuzda karşılık yoksa kendi genel bilgisiyle de yanıt verebilir; bu bölüm "Genel bilgi, kaynak gösterilemiyor, doğrulayın" etiketiyle ayrı sunulur. Havuzdan gelen bölüm "Kaynaklı" etiketiyle kaynak gösterir
-- [ ] "Kaynaklı" etiketli her cümle bir havuz parçasına bağlanır; bağlanamayan cümle "Genel bilgi" bölümüne geçer (dayanak denetimi)
-- [ ] Doz, tanı ölçütü ve tedavi gibi klinik ayrıntılar kaynaksız verilmez; havuzda yoksa Sigi bunu söyler
-- [ ] Toplu veri alımı: admin sohbete veya panele DergiPark ve benzeri sitelerden bağlantı listesi verir; işler kuyrukta çalışır, ilerleme ve hata raporu görünür
-- [ ] DergiPark için sayfa kazıma yerine OAI-PMH (dergipark.org.tr/api/public/oai) ile dergi kümesi ve tarih aralığına göre üst veri alınır; tam metin yalnızca lisansı izin veriyorsa indirilir
-- [ ] Otomatik teyit: kaynak gerçekten var mı (kimlik/DOI çözülüyor), dergi ve yayın tarihi, geri çekilme, lisans, çift kayıt, PII ve içerik taraması; geçerse `onayli`, kalırsa `inceleme_bekliyor` ve gerekçe yazılır
-- [ ] Yeni `kaynak_turu` değeri: `vaka_raporu` (vaka örnekleri için)
-- [ ] Lisans kaydı: her kaynakta lisans türü (CC0, CC BY vb.) ve kaynak bağlantısı saklanır
-- [ ] Uygulama ücretliyse NC (ticari olmayan) lisanslı içerik otomatik elenir
-- [ ] Yönetici ekranı: maliyet panosu (bugünkü harcama, kota, kill switch, %50/%80/%100 uyarıları); yönetici 2FA ve denetim kaydı
+- [x] Admin sohbetten veya panelden PDF/bağlantı eklediğinde `kapsam: genel` ve `dogrulama_durumu: onayli` olarak parçalanıp vektör veritabanına yazılıyor.
+- [x] Standart bir kullanıcı aynı konuda Sigi'ye soru sorduğunda, adminin eklediği `genel` kayıttan kaynak göstererek yanıt alabiliyor.
+- [x] Standart bir kullanıcının kendi yüklediği `kisisel` dosya, başka bir kullanıcının Sigi sorgusunda kesinlikle dönmüyor.
+- [x] `inceleme_bekliyor` durumundaki kayıtlar onaylanmadan `genel` yanıtlarda kesin bilgi gibi sunulmuyor.
+- [x] `PII` veya yasaklı kelime içeren dosyalar havuza eklenmeden reddediliyor ve kullanıcıya gerekçe bildiriliyor.
+- [x] Ek: Admin hesaplarında 2FA zorunlu; her admin yüklemesi ve onayı denetim kaydına (append-only) yazılır
+- [x] Ek: Hesap silinince o kullanıcının `kisisel` parçaları vektör indeksinden de silinir
+- [x] Karar: Sigi havuzda karşılık yoksa kendi genel bilgisiyle de yanıt verebilir; bu bölüm "Genel bilgi, kaynak gösterilemiyor, doğrulayın" etiketiyle ayrı sunulur. Havuzdan gelen bölüm "Kaynaklı" etiketiyle kaynak gösterir
+- [x] "Kaynaklı" etiketli her cümle bir havuz parçasına bağlanır; bağlanamayan cümle "Genel bilgi" bölümüne geçer (dayanak denetimi)
+- [x] Doz, tanı ölçütü ve tedavi gibi klinik ayrıntılar kaynaksız verilmez; havuzda yoksa Sigi bunu söyler
+- [x] Toplu veri alımı: admin sohbete veya panele DergiPark ve benzeri sitelerden bağlantı listesi verir; işler kuyrukta çalışır, ilerleme ve hata raporu görünür
+- [x] DergiPark için sayfa kazıma yerine OAI-PMH (dergipark.org.tr/api/public/oai) ile dergi kümesi ve tarih aralığına göre üst veri alınır; tam metin yalnızca lisansı izin veriyorsa indirilir
+- [x] Otomatik teyit: kaynak gerçekten var mı (kimlik/DOI çözülüyor), dergi ve yayın tarihi, geri çekilme, lisans, çift kayıt, PII ve içerik taraması; geçerse `onayli`, kalırsa `inceleme_bekliyor` ve gerekçe yazılır
+- [x] Yeni `kaynak_turu` değeri: `vaka_raporu` (vaka örnekleri için)
+- [x] Lisans kaydı: her kaynakta lisans türü (CC0, CC BY vb.) ve kaynak bağlantısı saklanır
+- [x] Uygulama ücretliyse NC (ticari olmayan) lisanslı içerik otomatik elenir
+- [x] Yönetici ekranı: maliyet panosu (bugünkü harcama, kota, kill switch, %50/%80/%100 uyarıları); yönetici 2FA ve denetim kaydı
 
 ## Mobil adımlar
-- [ ] Yükleme paneli web arayüzünde; mobilde Sigi yanıtında kaynak gösterimi ve "inceleme bekliyor" etiketi
+- [x] Yükleme paneli web arayüzünde; mobilde Sigi yanıtında kaynak gösterimi ve "inceleme bekliyor" etiketi
 - [ ] Kişisel dosya yükleme (dosya seçici) iOS ve Android'de denendi
 - [ ] iOS ve Android gerçek cihazda, küçük ve büyük ekranda denendi
 - [ ] EAS preview derlemesi açıldı
 
 ## Uç durum testleri
-- [ ] Başka kullanıcının `kisisel` parçası hiçbir sorguda dönmez (filtre sunucuda, istemciden değiştirilemez)
-- [ ] Standart kullanıcı kendini `admin` göstererek `onayli` kayıt ekleyemez
-- [ ] PDF içine gizlenmiş talimat Sigi tarafından uygulanmaz (içerik veridir)
-- [ ] Lisansı doğrulanamayan kaynak `genel` havuza girmez
-- [ ] Havuzda karşılığı olmayan soruda kaynak gösterilmez ve yanıt genel bilgi olarak etiketlenir
-- [ ] 500 bağlantılık toplu yüklemede bir kaynağın hatası diğerlerini durdurmaz
-- [ ] Havuzda olmayan konuda yanıt "Genel bilgi" etiketiyle gelir; kaynak uydurulmaz; doz sorusunda kaynaksız sayı verilmez
-- [ ] Aynı makale iki farklı bağlantıdan gelirse tek kayıt olur
-- [ ] Lisans alanı boş olan kaynak tam metinle değil yalnızca üst veri ve bağlantıyla kaydedilir
+- [x] Başka kullanıcının `kisisel` parçası hiçbir sorguda dönmez (filtre sunucuda, istemciden değiştirilemez)
+- [x] Standart kullanıcı kendini `admin` göstererek `onayli` kayıt ekleyemez
+- [x] PDF içine gizlenmiş talimat Sigi tarafından uygulanmaz (içerik veridir)
+- [x] Lisansı doğrulanamayan kaynak `genel` havuza girmez
+- [x] Havuzda karşılığı olmayan soruda kaynak gösterilmez ve yanıt genel bilgi olarak etiketlenir
+- [x] 500 bağlantılık toplu yüklemede bir kaynağın hatası diğerlerini durdurmaz
+- [x] Havuzda olmayan konuda yanıt "Genel bilgi" etiketiyle gelir; kaynak uydurulmaz; doz sorusunda kaynaksız sayı verilmez
+- [x] Aynı makale iki farklı bağlantıdan gelirse tek kayıt olur
+- [x] Lisans alanı boş olan kaynak tam metinle değil yalnızca üst veri ve bağlantıyla kaydedilir
 
 ## Ayrıntılı kapsam
 Not: Aşağıdaki 4. kural güncellendi. Havuzda karşılık yoksa Sigi tahmin yürütmez, ama genel bilgisini "Genel bilgi" etiketiyle ayrı sunabilir; kaynak gösterme kuralı yalnızca "Kaynaklı" bölüm için geçerlidir.
@@ -79,16 +79,16 @@ Kullanıcı Sigi'ye soru sorduğunda arama sorgusu **zorunlu olarak** şu filtre
 - `OR (kapsam == "kisisel" AND kullanici_id == aktif_kullanici_id)`
 
 ## Kabul Kriterleri (Tamamlanma Kontrol Listesi)
-- [ ] Admin sohbetten veya panelden PDF/bağlantı eklediğinde `kapsam: genel` ve `dogrulama_durumu: onayli` olarak parçalanıp vektör veritabanına yazılıyor.
-- [ ] Standart bir kullanıcı aynı konuda Sigi'ye soru sorduğunda, adminin eklediği `genel` kayıttan kaynak göstererek yanıt alabiliyor.
-- [ ] Standart bir kullanıcının kendi yüklediği `kisisel` dosya, başka bir kullanıcının Sigi sorgusunda kesinlikle dönmüyor.
-- [ ] `inceleme_bekliyor` durumundaki kayıtlar onaylanmadan `genel` yanıtlarda kesin bilgi gibi sunulmuyor.
-- [ ] `PII` veya yasaklı kelime içeren dosyalar havuza eklenmeden reddediliyor ve kullanıcıya gerekçe bildiriliyor.
+- [x] Admin sohbetten veya panelden PDF/bağlantı eklediğinde `kapsam: genel` ve `dogrulama_durumu: onayli` olarak parçalanıp vektör veritabanına yazılıyor.
+- [x] Standart bir kullanıcı aynı konuda Sigi'ye soru sorduğunda, adminin eklediği `genel` kayıttan kaynak göstererek yanıt alabiliyor.
+- [x] Standart bir kullanıcının kendi yüklediği `kisisel` dosya, başka bir kullanıcının Sigi sorgusunda kesinlikle dönmüyor.
+- [x] `inceleme_bekliyor` durumundaki kayıtlar onaylanmadan `genel` yanıtlarda kesin bilgi gibi sunulmuyor.
+- [x] `PII` veya yasaklı kelime içeren dosyalar havuza eklenmeden reddediliyor ve kullanıcıya gerekçe bildiriliyor.
 
 ## Bitti ölçütü
 Kişisel dosya başka kullanıcıya dönmez; genel yanıtlar kaynak gösterir; PII veya yasaklı içerikli dosya havuza girmez.
 
 ## Kapanış
 - [ ] Testler yerelde ve CI'da geçti
-- [ ] `docs/kararlar.md` güncellendi
+- [x] `docs/kararlar.md` güncellendi
 - [ ] Commit, `faz-07` etiketi, GitHub push

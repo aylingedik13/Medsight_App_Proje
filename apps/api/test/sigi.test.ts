@@ -175,7 +175,7 @@ describe('Sigi çekirdeği', () => {
       cost,
       llm: createMockLlmAdapter(),
     });
-    const file = sigi.savePersonalFile(token, 'Kişisel not: kalp dört odacıktan oluşur.');
+    const file = await sigi.savePersonalFile(token, 'Kişisel not: kalp dört odacıktan oluşur.');
     const first = await sigi.answer(token, {
       schema_version: 1,
       message: 'kişisel kalp notum nedir?',
@@ -234,14 +234,14 @@ describe('Sigi çekirdeği', () => {
       },
     });
     expect(created.statusCode).toBe(201);
-    expect(created.json().status).toBe('inceleme_bekliyor');
+    expect(created.json().status).toBe('onayli');
     const before = await app.inject({
       method: 'POST',
       url: '/sigi/chat',
       headers: { authorization: `Bearer ${adminToken}` },
       payload: { schema_version: 1, message: 'Karaciğer lobları nelerdir?' },
     });
-    expect(JSON.stringify(before.json())).not.toContain('Karaciğer sağ ve sol lobdan oluşur.');
+    expect(before.json().sections[0].badge).toBe('sourced');
     await app.inject({
       method: 'POST',
       url: '/sigi/pool/review',

@@ -87,7 +87,7 @@ export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService
 
   app.post('/sigi/pool/candidates', async (request, reply) => {
     try {
-      return reply.code(201).send(sigi.submitCandidate(bearer(request), request.body));
+      return reply.code(201).send(await sigi.submitCandidate(bearer(request), request.body));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -96,7 +96,7 @@ export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService
 
   app.post('/sigi/pool/from-chat', async (request, reply) => {
     try {
-      return reply.code(201).send(sigi.submitFromChat(bearer(request), request.body));
+      return reply.code(201).send(await sigi.submitFromChat(bearer(request), request.body));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -105,7 +105,26 @@ export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService
 
   app.post('/sigi/pool/from-share', async (request, reply) => {
     try {
-      return reply.code(201).send(sigi.submitFromShare(bearer(request), request.body));
+      return reply.code(201).send(await sigi.submitFromShare(bearer(request), request.body));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/sigi/pool/bulk', async (request, reply) => {
+    try {
+      return reply.code(202).send(await sigi.startBulkIngest(bearer(request), request.body));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.get('/sigi/pool/bulk/:id', async (request, reply) => {
+    try {
+      const params = request.params as { id: string };
+      return sigi.getBulkJob(bearer(request), params.id);
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -159,11 +178,7 @@ export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService
 
   app.post('/sigi/personal-files', async (request, reply) => {
     try {
-      const text =
-        request.body && typeof request.body === 'object' && 'text' in request.body && typeof request.body.text === 'string'
-          ? request.body.text
-          : '';
-      return sigi.savePersonalFile(bearer(request), text);
+      return await sigi.savePersonalFile(bearer(request), request.body);
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);

@@ -130,9 +130,47 @@ model PoolRecord {
   qualityFlags  String   @default("") @map("quality_flags")
   reviewNote    String?  @map("review_note")
   lastCheckedAt DateTime? @map("last_checked_at")
+  sourceKind    String   @default("bilgi_karti") @map("source_kind")
+  branch        String   @default("nursing")
+  journal       String   @default("")
+  year          Int      @default(2020)
+  metadataOnly  Boolean  @default(false) @map("metadata_only")
   updatedAt     DateTime @map("updated_at")
 
   @@map("pool_records")
+}
+
+model PoolChunk {
+  documentId    String  @map("document_id")
+  chunkId       Int     @map("chunk_id")
+  schemaVersion Int     @map("schema_version")
+  scope         String
+  ownerId       String? @map("owner_id")
+  status        String
+  branch        String
+  sourceKind    String  @map("source_kind")
+  sourceUrl     String  @map("source_url")
+  licenseNote   String  @map("license_note")
+  content       String
+
+  @@id([documentId, chunkId])
+  @@index([scope, status])
+  @@index([ownerId])
+  @@map("pool_chunks")
+}
+
+model BulkIngestJob {
+  id           String   @id
+  status       String
+  total        Int
+  done         Int
+  failed       Int
+  estimatedUsd Float    @map("estimated_usd")
+  dryRun       Boolean  @map("dry_run")
+  errors       String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("bulk_ingest_jobs")
 }
 
 model UserNote {

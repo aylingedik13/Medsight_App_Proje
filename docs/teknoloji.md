@@ -16,6 +16,7 @@
 | @react-native-async-storage/async-storage | 2.2.0 (Expo SDK 58) |
 | three / @react-three/fiber / expo-gl | 0.187 / 9.8.2 / ~58.0.4 (Faz 06'da cihazda doğrulanacak) |
 | LLM sağlayıcı | Yerelde `LLM_PROVIDER=mock`; canlı model sürümü sağlayıcı seçilince `docs/teknoloji.md`ye eklenir |
+| DOI / DergiPark OAI-PMH | Yerelde `DOI_PROVIDER=mock`, `OAI_PROVIDER=mock`; canlı çözümleme sağlayıcı seçilene kadar yapılmaz |
 
 Expo paketleri `npx expo install` ile kurulur.
 
