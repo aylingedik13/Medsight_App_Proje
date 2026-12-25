@@ -1,12 +1,16 @@
 import {
+  poolMineResponseSchema,
+  poolReviewQueueSchema,
   radius,
   spacing,
   touchTarget,
+  type PoolMineResponse,
   type PoolRecordView,
+  type PoolReviewQueue,
   type ThemeTokens,
 } from '@medsight/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
@@ -15,18 +19,8 @@ import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
 
-type MineBody = {
-  pending: number;
-  approved: number;
-  rejected: number;
-  records: PoolRecordView[];
-};
-
-type QueueBody = {
-  records: PoolRecordView[];
-  contradictions: string[];
-  duplicates: string[];
-};
+type MineBody = PoolMineResponse;
+type QueueBody = PoolReviewQueue;
 
 export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
@@ -40,6 +34,9 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
   const [queue, setQueue] = useState<QueueBody | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ id: string; decision: 'onayli' | 'reddedildi' } | null>(null);
+  const [shareTitle, setShareTitle] = useState('');
+  const [shareText, setShareText] = useState('');
+  const [shareSource, setShareSource] = useState('');
 
   const load = useCallback(async () => {
     if (connection === 'offline') {
@@ -53,11 +50,12 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
         setStatus('error');
         return;
       }
-      const mineBody: unknown = await mineResponse.json();
-      if (!isMine(mineBody)) {
+      const mineParsed = poolMineResponseSchema.safeParse(await mineResponse.json());
+      if (!mineParsed.success) {
         setStatus('error');
         return;
       }
+      const mineBody = mineParsed.data;
       setMine(mineBody);
       if (reviewOnWeb) {
         const queueResponse = await apiFetch('/sigi/pool/review-queue');
@@ -65,18 +63,19 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
           setStatus('error');
           return;
         }
-        const queueBody: unknown = await queueResponse.json();
-        if (!isQueue(queueBody)) {
+        const queueParsed = poolReviewQueueSchema.safeParse(await queueResponse.json());
+        if (!queueParsed.success) {
           setStatus('error');
           return;
         }
+        const queueBody = queueParsed.data;
         setQueue(queueBody);
         setStatus(queueBody.records.length === 0 && mineBody.records.length === 0 ? 'empty' : 'ready');
         return;
       }
       setStatus(mineBody.records.length === 0 ? 'empty' : 'ready');
     } catch {
-      setStatus(connection === 'offline' ? 'offline' : 'error');
+      setStatus('error');
     }
   }, [connection, reviewOnWeb]);
 
@@ -109,8 +108,44 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
     if (response.ok) await load();
   }
 
+  async function proposeFromShare() {
+    const title = shareTitle.trim();
+    const text = shareText.trim();
+    const sourceUrl = shareSource.trim();
+    if (!title || !text || !sourceUrl) return;
+    const response = await apiFetch('/sigi/pool/from-share', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        title,
+        text,
+        sourceUrl,
+        license: 'cc-by',
+      }),
+    });
+    if (!response.ok) {
+      setMessage(t('uploadBlocked'));
+      return;
+    }
+    setShareTitle('');
+    setShareText('');
+    setShareSource('');
+    setMessage(t('poolProposeSent'));
+    await load();
+  }
+
   if (status !== 'ready' && status !== 'empty') {
-    return <ScreenState tokens={tokens} status={status} onRetry={() => void load()} />;
+    return (
+      <View style={{ flex: 1, backgroundColor: tokens.bg }}>
+        <AppText tokens={tokens} weight="bold" size="lg" accessibilityRole="header">
+          {reviewOnWeb ? t('poolReviewTitle') : t('poolTitle')}
+        </AppText>
+        <ScreenState tokens={tokens} status={status} onRetry={() => void load()} />
+        <AppText tokens={tokens} size="sm" tone="muted">
+          {t('educationWarning')}
+        </AppText>
+      </View>
+    );
   }
 
   const records = reviewOnWeb ? (queue?.records ?? []) : (mine?.records ?? []);
@@ -152,11 +187,76 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
             {mine.pending} {t('poolPending')} · {mine.approved} {t('poolApproved')} · {mine.rejected} {t('poolRejected')}
           </AppText>
         ) : null}
+        {!reviewOnWeb ? (
+          <View style={{ gap: spacing.sm }}>
+            <AppText tokens={tokens} weight="semibold">
+              {t('poolFromShare')}
+            </AppText>
+            <TextInput
+              accessibilityLabel={t('poolProposeTitle')}
+              value={shareTitle}
+              onChangeText={setShareTitle}
+              placeholder={t('poolProposeTitle')}
+              placeholderTextColor={tokens.muted}
+              style={{
+                minHeight: touchTarget,
+                borderWidth: 1,
+                borderColor: tokens.border,
+                borderRadius: radius.md,
+                color: tokens.text,
+                paddingHorizontal: spacing.md,
+              }}
+            />
+            <TextInput
+              accessibilityLabel={t('poolProposeText')}
+              value={shareText}
+              onChangeText={setShareText}
+              placeholder={t('poolProposeText')}
+              placeholderTextColor={tokens.muted}
+              multiline
+              style={{
+                minHeight: touchTarget * 2,
+                borderWidth: 1,
+                borderColor: tokens.border,
+                borderRadius: radius.md,
+                color: tokens.text,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+              }}
+            />
+            <TextInput
+              accessibilityLabel={t('sourceLabel')}
+              value={shareSource}
+              onChangeText={setShareSource}
+              placeholder="https://"
+              placeholderTextColor={tokens.muted}
+              style={{
+                minHeight: touchTarget,
+                borderWidth: 1,
+                borderColor: tokens.border,
+                borderRadius: radius.md,
+                color: tokens.text,
+                paddingHorizontal: spacing.md,
+              }}
+            />
+            <AppButton tokens={tokens} variant="secondary" label={t('poolFromShare')} onPress={() => void proposeFromShare()} />
+          </View>
+        ) : null}
         {reviewOnWeb ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             <AppButton tokens={tokens} variant="secondary" label={t('poolRunQuality')} onPress={() => void runQuality()} />
             <AppButton tokens={tokens} variant="secondary" label={t('poolRefreshRefs')} onPress={() => void refreshRefs()} />
           </View>
+        ) : null}
+        {reviewOnWeb && queue && queue.contradictions.length > 0 ? (
+          <AppText tokens={tokens} size="sm">
+            {t('poolContradiction')}: {queue.contradictions.join(', ')}
+          </AppText>
+        ) : null}
+        {reviewOnWeb && queue && queue.duplicates.length > 0 ? (
+          <AppText tokens={tokens} size="sm">
+            {t('poolDuplicate')}: {queue.duplicates.join(', ')}
+          </AppText>
         ) : null}
         {status === 'empty' ? (
           <AppText tokens={tokens} tone="muted">
@@ -243,10 +343,3 @@ function originLabel(
   return t('poolOriginSeed');
 }
 
-function isMine(value: unknown): value is MineBody {
-  return Boolean(value && typeof value === 'object' && 'records' in value && 'pending' in value);
-}
-
-function isQueue(value: unknown): value is QueueBody {
-  return Boolean(value && typeof value === 'object' && 'records' in value && 'contradictions' in value);
-}

@@ -1,4 +1,5 @@
 import { publicProfileSchema, type PublicProfileDto } from '@medsight/shared';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 const ACCESS_KEY = 'medsight_access';
@@ -10,11 +11,11 @@ type TokenPair = { accessToken: string; refreshToken: string };
 let memoryTokens: TokenPair | null = null;
 let memoryDevice: string | null = null;
 
-async function nativeStore() {
+function nativeStore() {
   if (Platform.OS === 'web') {
     return null;
   }
-  return import('expo-secure-store');
+  return SecureStore;
 }
 
 export async function getDeviceId(): Promise<string> {

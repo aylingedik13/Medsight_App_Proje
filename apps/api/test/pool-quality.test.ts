@@ -276,6 +276,23 @@ describe('havuz kalite ve inceleme', () => {
     expect(audit.list().some((event) => event.action === 'pool.refresh')).toBe(true);
   });
 
+  it('oturumsuz havuz listesi reddedilir', async () => {
+    const { app } = await setup();
+    const mine = await app.inject({ method: 'GET', url: '/sigi/pool/mine' });
+    expect(mine.statusCode).toBe(401);
+  });
+
+  it('geçersiz sohbet adayı şeması 400 döner', async () => {
+    const { app, token } = await setup();
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/from-chat',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, title: '', text: 'x', sourceUrl: 'not-a-url', license: 'cc-by' },
+    });
+    expect(invalid.statusCode).toBe(400);
+  });
+
   it('reddedilen kayıt yanıtta kullanılmaz', async () => {
     const { app, token, identity, userId } = await setup();
     const created = await app.inject({

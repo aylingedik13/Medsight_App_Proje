@@ -33,7 +33,7 @@ describe('Sigi saatlik kaynak kontrolü', () => {
         title: 'Kalp kopya',
         excerpt: 'Kalp üç odacıktan oluşur.',
         topic: 'kalp',
-        doi: '10.0000/b',
+        doi: '10.0000/a',
         pmid: '30000099',
         url: 'https://example.edu/b',
         license: 'cc-by',
@@ -43,8 +43,23 @@ describe('Sigi saatlik kaynak kontrolü', () => {
         retracted: false,
         linkOk: true,
       },
+      {
+        id: 'other',
+        title: 'Kalp alternatif',
+        excerpt: 'Kalp üç odacıktan oluşur.',
+        topic: 'kalp',
+        doi: '10.0000/c',
+        pmid: '30000100',
+        url: 'https://example.edu/c',
+        license: 'cc-by',
+        year: 2019,
+        status: 'onayli',
+        scope: 'genel',
+        retracted: false,
+        linkOk: true,
+      },
     ]);
     expect(result.duplicates).toEqual(['left:right']);
-    expect(result.contradictions).toEqual(['left:right']);
+    expect(result.contradictions).toEqual(['left:other']);
   });
 });

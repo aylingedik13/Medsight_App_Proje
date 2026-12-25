@@ -4,6 +4,7 @@ import { createDatabasePool, createRedis, pingDatabase, pingRedis } from './db.t
 import { createMemoryStore } from './identity/memory-store.ts';
 import { createIdentityService } from './identity/service.ts';
 import { createMockSmsAdapter } from './identity/sms.ts';
+import { createMemoryAuditLog } from './privacy/audit.ts';
 import { createCostService } from './privacy/cost-service.ts';
 import { createNotesMemoryStore } from './notes/memory-store.ts';
 import { createNotesService } from './notes/service.ts';
@@ -49,12 +50,14 @@ async function main(): Promise<void> {
     },
   });
   const notes = createNotesService(notesStore, identity);
+  const audit = createMemoryAuditLog();
   const sigi = createSigiService({
     identity,
     cost,
     llm: createMockLlmAdapter(),
     dailyLimit: env.SIGI_DAILY_LIMIT,
     adminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
+    audit,
   });
   const app = await buildApp({
     pingDatabase: () => pingDatabase(pool),
@@ -62,6 +65,7 @@ async function main(): Promise<void> {
     identity,
     notes,
     sigi,
+    audit,
     authSecret: env.AUTH_SECRET,
     cost,
     paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,

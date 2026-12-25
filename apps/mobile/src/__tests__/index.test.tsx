@@ -38,11 +38,44 @@ describe('Faz 01 kabuk', () => {
   beforeEach(() => {
     resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
-    globalThis.fetch = jest.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ notes: [], conflicts: [] }),
-    })) as unknown as typeof fetch;
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/sigi/pool/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            pending: 1,
+            approved: 0,
+            rejected: 0,
+            records: [
+              {
+                schema_version: 1,
+                id: 'cand-1',
+                title: 'Karaciğer lobları',
+                excerpt: 'Karaciğer sağ ve sol lobdan oluşur.',
+                status: 'inceleme_bekliyor',
+                scope: 'genel',
+                origin: 'chat',
+                license: 'cc-by',
+                sourceUrl: 'https://example.edu/liver',
+                flagged: false,
+                qualityFlags: [],
+                updatedAt: 1,
+              },
+            ],
+            contradictions: [],
+            duplicates: [],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ notes: [], conflicts: [], displayName: 'Ayşe Yılmaz', username: 'ayse_med' }),
+      };
+    }) as unknown as typeof fetch;
   });
 
   afterEach(() => {
@@ -123,6 +156,9 @@ describe('Faz 01 kabuk', () => {
   });
 
   it('çevrimdışı durumunu gösterir', async () => {
+    globalThis.fetch = jest.fn(async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
     useAppStore.setState({ onboardingComplete: true, connection: 'offline' });
     await render(<IndexScreen />);
     expect(screen.getByText('Bağlantı yok. Kayıtlı notlar salt okunur açılır.')).toBeTruthy();
@@ -201,19 +237,68 @@ describe('Faz 01 kabuk', () => {
   });
 
   it('havuz ekranında mobilde yalnızca durum görünür', async () => {
-    globalThis.fetch = jest.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ pending: 1, approved: 0, rejected: 0, records: [] }),
-    })) as unknown as typeof fetch;
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'pool' });
     await render(<IndexScreen />);
     await waitFor(() => {
       expect(screen.getByText('Havuz durumu')).toBeTruthy();
     });
-    expect(screen.getByText('Mobilde yalnızca öneri durumu görünür. Onay web panelindedir.')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText('Mobilde yalnızca öneri durumu görünür. Onay web panelindedir.')).toBeTruthy();
+    });
+    expect(screen.getByText('Karaciğer lobları')).toBeTruthy();
     expect(screen.queryByText('Onayla')).toBeNull();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
+  it('havuz ekranı boş durumda yer tutucu gösterir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/sigi/pool/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ schema_version: 1, pending: 0, approved: 0, rejected: 0, records: [] }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'pool' });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Henüz havuz öneriniz yok.')).toBeTruthy();
+    });
+  });
+
+  it('havuz ekranı yükleme hatasında yeniden dene gösterir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/sigi/pool/')) {
+        return { ok: false, status: 500, json: async () => ({ error: 'fail' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'pool' });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Bir sorun oluştu')).toBeTruthy();
+    });
+    expect(screen.getByText('Yeniden dene')).toBeTruthy();
+  });
+
+  it('havuz ekranı çevrimdışıyken kayıt yüklemez', async () => {
+    globalThis.fetch = jest.fn(async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'pool',
+      connection: 'offline',
+    });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Havuz durumu')).toBeTruthy();
+    expect(screen.getByText('Çevrimdışısınız')).toBeTruthy();
+    expect(screen.queryByText('Karaciğer lobları')).toBeNull();
   });
 
   it('Sigi ekranında eğitim uyarısı ve kaynak rozeti alanları vardır', async () => {
@@ -223,6 +308,17 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Eğitim amaçlı yardımcı · tanı koymaz')).toBeTruthy();
     expect(screen.getByText('Eğitim amaçlıdır; tanı veya tedavi değildir.')).toBeTruthy();
     expect(screen.getByLabelText("Sigi'ye sor")).toBeTruthy();
+  });
+
+  it('%200 yazı boyutunda havuz durumu görünür kalır', async () => {
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'pool' });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Havuz durumu')).toBeTruthy();
+    });
+    expect(screen.getAllByText('Paylaşımdan havuza öner').length).toBeGreaterThan(0);
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
 
   it('%200 yazı boyutunda profil eylemleri görünür kalır', async () => {

@@ -40,3 +40,9 @@
 | 2026-12-25 | 05 | Acil durumda simülasyon durur ve 112 yönlendirmesi kota veya sağlayıcı kesintisinde de çalışır | Güvenlik, kota kuralından önce gelir |
 | 2026-12-25 | 05 | “3D’de göster” ve “Özetle” düğmeleri görselde durur; içerikleri sonraki fazdadır. “Soru üret” Faz 05’tedir | Yalnızca açık fazın kapsamı |
 | 2026-12-25 | 05 | Web araması Pro ve Faz 10’a bırakıldı; düğme ücretli özelliğin kapalı olduğunu söyler | Arama sağlayıcısı açık konu |
+| 2026-12-25 | 06 | Sohbet ve paylaşım adayı her zaman `inceleme_bekliyor` girer; otomatik onay yoktur. Onay ve red yalnızca yöneticidedir | Açık konu: sohbetten kayıt yanlış veya kişisel olabilir |
+| 2026-12-25 | 06 | İnceleme, kalite denetimi ve referans yenileme web panelinde yöneticidedir. Mobilde kullanıcı yalnızca kendi öneri durumunu görür | Faz 06 mobil adımı |
+| 2026-12-25 | 06 | Çelişki, çift kayıt, kırık bağlantı, geri çekilme, eski yıl, eksik DOI/PMID ve geçersiz lisans işaretlenir; işaretli kayıt Sigi yanıtına girmez | Saatlik öz-denetim doğruluğu garanti etmez; insan onayı durur |
+| 2026-12-25 | 06 | DOI/PMID uydurulmaz. Kimlik yoksa kayıt `missing_citation_id` ile işaretlenir ve yanıtta kullanılmaz | Faz 05 uydurma DOI yasağı |
+| 2026-12-25 | 06 | Kullanıcı katkısı, rıza ve ayıklama Faz 08’dedir. Faz 06 yalnızca sohbet/paylaşım adayı, durum ve kalite incelemesini ekler | Yalnızca açık fazın kapsamı |
+| 2026-12-25 | 06 | Docker yokken havuz bellek deposundadır; `0005_pool_quality` göçü origin, kalite işareti, inceleme notu ve son kontrol zamanını ekler | Yerel ortamda Postgres zorunlu değil |

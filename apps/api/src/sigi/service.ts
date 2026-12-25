@@ -144,7 +144,14 @@ export function createSigiService(deps: {
 
   function intakeCandidate(
     ownerId: string,
-    parsed: { title: string; text: string; sourceUrl: string; license: string; doi?: string; pmid?: string },
+    parsed: {
+      title: string;
+      text: string;
+      sourceUrl: string;
+      license: string;
+      doi?: string | undefined;
+      pmid?: string | undefined;
+    },
     origin: PoolOrigin,
   ) {
     const text = stripHiddenInstructions(parsed.text);
