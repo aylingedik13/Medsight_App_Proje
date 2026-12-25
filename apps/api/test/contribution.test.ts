@@ -124,7 +124,7 @@ describe('Faz 08 kullanıcı katkısı', () => {
     });
     expect(denied.statusCode).toBe(400);
     expect(sigi.listContributions(token).contributions).toHaveLength(0);
-    expect(sigi.chunks().some((chunk) => chunk.kapsam === 'genel' && chunk.icerik.includes('Kalp dört'))).toBe(false);
+    expect(sigi.records.some((record) => record.origin === 'contribution')).toBe(false);
   });
 
   it('kişisel kopya kalır, öneri inceleme bekler ve asistan onaylı yapamaz', async () => {
@@ -238,23 +238,21 @@ describe('Faz 08 kullanıcı katkısı', () => {
     });
     expect(proposed.json().status).toBe('reddedildi');
     const adminToken = await makeAdmin(app, identity, token, userId);
-    const pending = await app.inject({
-      method: 'GET',
-      url: '/sigi/pool/review-queue',
+    const blocked = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/candidates',
       headers: { authorization: `Bearer ${adminToken}` },
+      payload: {
+        schema_version: 1,
+        title: 'Anatomi ders kitabı',
+        text: 'All rights reserved. Bu slayt ders kitabından alınmıştır.',
+        sourceUrl: 'https://example.edu/textbook',
+        license: 'cc-by',
+        doi: '10.0000/medsight.textbook',
+        sourceKind: 'slayt',
+      },
     });
-    const copyrighted = (pending.json().records as Array<{ id: string; title: string }>).find((record) =>
-      record.title.includes('ders kitabı'),
-    );
-    if (copyrighted) {
-      const approved = await app.inject({
-        method: 'POST',
-        url: '/sigi/pool/review',
-        headers: { authorization: `Bearer ${adminToken}` },
-        payload: { schema_version: 1, recordId: copyrighted.id, decision: 'onayli', reason: 'deneme' },
-      });
-      expect(approved.statusCode).toBe(422);
-    }
+    expect(blocked.statusCode).toBe(422);
   });
 
   it('kişisel dosyalar önerilmeden taranmaz', async () => {

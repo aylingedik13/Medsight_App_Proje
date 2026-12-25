@@ -449,6 +449,17 @@ export function createSigiService(deps: {
     if (!verified.licenseOk && !verified.metadataOnly) {
       throw new SigiError(verified.reasons.join(' ') || 'Lisans veya kaynak doğrulanamadı', 422);
     }
+    if (
+      looksCopyrightedMaterial({
+        title: parsed.title,
+        text,
+        license: parsed.license,
+        sourceKind: parsed.sourceKind,
+      }) &&
+      options.autoApprove
+    ) {
+      throw new SigiError('Telifli ders kitabı veya slayt onaylı olamaz', 422);
+    }
     if (verified.duplicateOf) {
       const existing = records.find((record) => record.id === verified.duplicateOf);
       return {

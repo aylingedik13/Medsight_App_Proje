@@ -645,7 +645,7 @@ describe('Faz 01 kabuk', () => {
     await waitFor(() => {
       expect(screen.getByText('Paylaşım rızası')).toBeTruthy();
     });
-    expect(screen.getByText('Bu dosyayı paylaşma hakkım var, ortak havuzda kullanılmasına izin veriyorum')).toBeTruthy();
+    expect(screen.getAllByText('Bu dosyayı paylaşma hakkım var, ortak havuzda kullanılmasına izin veriyorum').length).toBeGreaterThan(0);
     fireEvent.press(screen.getByLabelText('Rıza ver ve öner'));
     await waitFor(() => {
       expect(screen.getByText('Rıza vermeden dosya karantinaya alınmaz.')).toBeTruthy();

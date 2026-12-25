@@ -4,29 +4,29 @@
 Bağımlılık: Faz 07
 
 ## Yapılacaklar
-- [ ] Kullanıcı kendi dosyasında "Ortak havuza öner" düğmesine basar ve açık rıza verir ("Bu dosyayı paylaşma hakkım var, ortak havuzda kullanılmasına izin veriyorum")
-- [ ] Kişisel kopya yerinde kalır; öneri için ayrı bir kopya karantinaya alınır
-- [ ] Ayıklama hattı: kişi/hasta/kurum bilgisi taraması, lisans ve telif, kaynak kimliği (DOI/bağlantı), çift kayıt, kalite (konu, branş, seviye, dil), kaynaksız klinik iddiaların işaretlenmesi
-- [ ] Çıktı: `karar` (öner, reddet, insan_incelemesi), `gerekce`, `bulunan_sorunlar`, `bilgi_kartlari` (her biri kaynak parçasıyla); kullanıcı kimliği çıktıya yazılmaz
-- [ ] Havuza tam metin yerine ayıklanmış bilgi kartları (`bilgi_karti`) girer
-- [ ] Asistan hiçbir kaydı `onayli` yapamaz; sonuç `inceleme_bekliyor` olur, onay yalnızca admin veya yetkili rolde (web inceleme ekranı)
-- [ ] Kullanıcı katkısını geri çekebilir; geri çekilince havuz parçaları silinir
-- [ ] Sohbet komutları: `/havuza-oner` (kullanıcı), `/havuz-isle` (admin)
-- [ ] Asistan kullanıcıların kişisel dosyalarını kendi başına taramaz; yalnızca açıkça önerilenleri işler
+- [x] Kullanıcı kendi dosyasında "Ortak havuza öner" düğmesine basar ve açık rıza verir ("Bu dosyayı paylaşma hakkım var, ortak havuzda kullanılmasına izin veriyorum")
+- [x] Kişisel kopya yerinde kalır; öneri için ayrı bir kopya karantinaya alınır
+- [x] Ayıklama hattı: kişi/hasta/kurum bilgisi taraması, lisans ve telif, kaynak kimliği (DOI/bağlantı), çift kayıt, kalite (konu, branş, seviye, dil), kaynaksız klinik iddiaların işaretlenmesi
+- [x] Çıktı: `karar` (öner, reddet, insan_incelemesi), `gerekce`, `bulunan_sorunlar`, `bilgi_kartlari` (her biri kaynak parçasıyla); kullanıcı kimliği çıktıya yazılmaz
+- [x] Havuza tam metin yerine ayıklanmış bilgi kartları (`bilgi_karti`) girer
+- [x] Asistan hiçbir kaydı `onayli` yapamaz; sonuç `inceleme_bekliyor` olur, onay yalnızca admin veya yetkili rolde (web inceleme ekranı)
+- [x] Kullanıcı katkısını geri çekebilir; geri çekilince havuz parçaları silinir
+- [x] Sohbet komutları: `/havuza-oner` (kullanıcı), `/havuz-isle` (admin)
+- [x] Asistan kullanıcıların kişisel dosyalarını kendi başına taramaz; yalnızca açıkça önerilenleri işler
 
 ## Mobil adımlar
-- [ ] Dosya seçip öneri gönderme akışı ve rıza ekranı
-- [ ] Öneri durumunu gösterme: bekliyor, reddedildi (gerekçeyle), kabul edildi
+- [x] Dosya seçip öneri gönderme akışı ve rıza ekranı
+- [x] Öneri durumunu gösterme: bekliyor, reddedildi (gerekçeyle), kabul edildi
 - [ ] iOS ve Android gerçek cihazda, küçük ve büyük ekranda denendi
 - [ ] EAS preview derlemesi açıldı
 
 ## Uç durum testleri
-- [ ] Dosya içine gizlenmiş talimat uygulanmaz
-- [ ] PII içeren dosya reddedilir; gerekçede kişisel verinin kendisi gösterilmez, yalnızca kategorisi söylenir
-- [ ] Rıza vermeyen kullanıcının dosyası karantinaya girmez
-- [ ] Geri çekilen katkının parçaları vektör indeksinden de silinir
-- [ ] Aynı dosyayı tekrar tekrar öneren kullanıcı sınırlanır
-- [ ] Telifli ders kitabı veya slayt `onayli` olamaz
+- [x] Dosya içine gizlenmiş talimat uygulanmaz
+- [x] PII içeren dosya reddedilir; gerekçede kişisel verinin kendisi gösterilmez, yalnızca kategorisi söylenir
+- [x] Rıza vermeyen kullanıcının dosyası karantinaya girmez
+- [x] Geri çekilen katkının parçaları vektör indeksinden de silinir
+- [x] Aynı dosyayı tekrar tekrar öneren kullanıcı sınırlanır
+- [x] Telifli ders kitabı veya slayt `onayli` olamaz
 
 ## Ayrıntılı kapsam
 Ayıklama asistanı komut taslağı:
@@ -37,5 +37,5 @@ Kullanıcı katkısı yalnızca rıza ve insan onayıyla havuza girer; kişisel 
 
 ## Kapanış
 - [ ] Testler yerelde ve CI’da geçti
-- [ ] `docs/kararlar.md` güncellendi
+- [x] `docs/kararlar.md` güncellendi
 - [ ] Commit, `faz-08` etiketi, GitHub push
