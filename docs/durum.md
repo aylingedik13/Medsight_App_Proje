@@ -1,11 +1,11 @@
 # Durum
 
-Faz 04 çevrimdışı dayanıklılık, notlar ve şifreli kasa kuruldu: Notlarım hızlı yapıştır/sabitle/arama, AES-256 kasa, taslak koruma, çakışmalı senkron, bağlantı bandı ve şema göçü.
+Faz 05 Sigi çekirdeği kuruldu: mock LLM, akışlı yanıt, izinli katalogdan doğrulanmış atıf, acil 112, soru üretme, inceleme bekleyen havuz, günlük sınır, sık sorulan önbellek ve yönetici dosya önerisi.
 
-Faz 03 güvenlik kapısı, Faz 02 kimlik, Faz 01 kabuk ve Faz 00 iskeleti duruyor.
+Faz 04 çevrimdışı dayanıklılık ve not kasası, Faz 03 güvenlik kapısı, Faz 02 kimlik, Faz 01 kabuk ve Faz 00 iskeleti duruyor.
 
-Yerelde doğrulananlar: paylaşılan paket, API not senkronu, worker, çekirdek ve mobil testler; tip denetimi; lint; gizli anahtar taraması. Depoda düz metin not olmadığı kasa testiyle gösterildi. Docker Desktop yokken kimlik, gizlilik ve not senkronu bellek deposundadır.
+Yerelde doğrulananlar: paylaşılan paket, API Sigi testleri, worker saatlik işaretleme, çekirdek ve mobil testler; tip denetimi; lint; gizli anahtar taraması. Docker yokken kimlik, gizlilik, notlar ve Sigi bellek deposundadır.
 
-Henüz bu makinede doğrulanamayanlar: gerçek cihazda uçak modu, iOS/Android ekran görüntüsü engeli, EAS preview, GitHub CI. `pnpm install` OneDrive kilitleri yüzünden yeni paketleri node_modules’a tam yazamadı; paketler elle yerleştirildi, `pnpm-lock.yaml` güncellendi.
+Henüz bu makinede doğrulanamayanlar: gerçek iOS/Android cihaz, zayıf ağda canlı akış, EAS preview, GitHub CI, canlı LLM ve gerçek DOI çözümlemesi. OneDrive kilitleri `pnpm install` sırasında bazı paketleri node_modules’a yazamadı; eksik paketler elle yerleştirildi.
 
 `packages/core` içindeki Faz 00-13 kural taslakları duruyor. Bunlar gerçek kullanıcı verisi için yeterli değildir.

@@ -20,6 +20,7 @@ const glyphs = {
   search: '⌕',
   back: '‹',
   check: '✓',
+  clip: '📎',
 } as const;
 
 export type GlyphName = keyof typeof glyphs;

@@ -92,8 +92,8 @@ export function createSigiService(deps: {
   identity: IdentityService;
   cost: CostService;
   llm: LlmAdapter;
-  dailyLimit?: number;
-  adminPoolUpload?: boolean;
+  dailyLimit?: number | undefined;
+  adminPoolUpload?: boolean | undefined;
   now?: () => number;
 }) {
   const now = deps.now ?? Date.now;
@@ -411,6 +411,7 @@ export function createSigiService(deps: {
       if (!record) throw new SigiError('Kayıt bulunamadı', 404);
       record.status = parsed.decision;
       record.updatedAt = now();
+      cache.clear();
       return { schema_version: SIGI_SCHEMA_VERSION, id: record.id, status: record.status };
     },
     savePersonalFile(accessToken: string | undefined, text: string) {

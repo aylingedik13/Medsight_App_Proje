@@ -37,8 +37,8 @@ export type AppDeps = HealthDeps & {
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
-  sigiDailyLimit?: number;
-  sigiAdminPoolUpload?: boolean;
+  sigiDailyLimit?: number | undefined;
+  sigiAdminPoolUpload?: boolean | undefined;
 };
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {

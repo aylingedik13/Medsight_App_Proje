@@ -25,6 +25,8 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const setProfile = useAppStore((state) => state.setProfile);
   const setAuthenticated = useAppStore((state) => state.setAuthenticated);
   const setRoute = useAppStore((state) => state.setRoute);
+  const sigiAdminUpload = useAppStore((state) => state.sigiAdminUpload);
+  const setSigiAdminUpload = useAppStore((state) => state.setSigiAdminUpload);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -187,6 +189,12 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
       <AppText tokens={tokens} size="sm" weight="semibold">
         {t('educationWarning')}
       </AppText>
+      <AppButton
+        tokens={tokens}
+        variant="secondary"
+        label={`${t('sigiAdminUploadToggle')}: ${sigiAdminUpload ? t('selected') : t('notSelected')}`}
+        onPress={() => setSigiAdminUpload(!sigiAdminUpload)}
+      />
       {status === 'loading' ? <AppText tokens={tokens}>{t('loading')}</AppText> : null}
       {status === 'offline' ? <AppText tokens={tokens}>{t('offlineBody')}</AppText> : null}
       {status === 'error' ? <AppText tokens={tokens}>{t('errorTitle')}</AppText> : null}

@@ -37,6 +37,9 @@ IDENTITY_STORE=memory
 SMS_PROVIDER=mock
 OCR_PROVIDER=mock
 FACE_PROVIDER=mock
+LLM_PROVIDER=mock
+SIGI_DAILY_LIMIT=20
+SIGI_ADMIN_POOL_UPLOAD=true
 ```
 
 Geliştirme ve üretim anahtarları ayrıdır. Geliştirme tavanı üretim tavanından düşüktür. Ücretli özellikler varsayılan olarak kapalıdır.
@@ -91,4 +94,4 @@ docs/  phases/  design/referanslar/
 
 ## Fazlar
 
-Yalnızca açık fazın kapsamı yapılır. Faz 00 iskelet ve CI'dır. Faz 01 tasarım sistemi ve adaptif kabuktur. Faz 04 not kasası cihazda şifrelenir. Sonraki faza geçmeden önce onay gerekir.
+Yalnızca açık fazın kapsamı yapılır. Faz 00 iskelet ve CI'dır. Faz 01 tasarım sistemi ve adaptif kabuktur. Faz 04 not kasası cihazda şifrelenir. Faz 05 Sigi çekirdeği mock LLM ve izinli yerel katalogla çalışır. Sonraki faza geçmeden önce onay gerekir.

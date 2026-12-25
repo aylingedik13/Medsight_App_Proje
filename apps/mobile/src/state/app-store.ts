@@ -23,6 +23,7 @@ type AppState = {
   feedChip: FeedChipId;
   screenStatus: ScreenStatus;
   connection: 'online' | 'offline';
+  sigiAdminUpload: boolean;
   authenticated: boolean;
   profile: {
     displayName: string;
@@ -30,6 +31,7 @@ type AppState = {
     branch?: string;
     classYear?: number | null;
     declaredRole?: string;
+    role?: string;
   } | null;
   setAuthenticated: (authenticated: boolean) => void;
   setProfile: (
@@ -39,6 +41,7 @@ type AppState = {
       branch?: string;
       classYear?: number | null;
       declaredRole?: string;
+      role?: string;
     } | null,
   ) => void;
   setLocale: (locale: Locale) => void;
@@ -55,6 +58,7 @@ type AppState = {
   setFeedChip: (chip: FeedChipId) => void;
   setScreenStatus: (status: ScreenStatus) => void;
   setConnection: (connection: 'online' | 'offline') => void;
+  setSigiAdminUpload: (enabled: boolean) => void;
 };
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -69,6 +73,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   feedChip: 'all',
   screenStatus: 'ready',
   connection: 'online',
+  sigiAdminUpload: true,
   authenticated: false,
   profile: null,
   setAuthenticated: (authenticated) => set({ authenticated }),
@@ -112,4 +117,5 @@ export const useAppStore = create<AppState>((set, get) => ({
   setFeedChip: (feedChip) => set({ feedChip }),
   setScreenStatus: (screenStatus) => set({ screenStatus }),
   setConnection: (connection) => set({ connection }),
+  setSigiAdminUpload: (sigiAdminUpload) => set({ sigiAdminUpload }),
 }));

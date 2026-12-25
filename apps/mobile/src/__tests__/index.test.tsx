@@ -28,6 +28,7 @@ function resetStore() {
     feedChip: 'all',
     screenStatus: 'ready',
     connection: 'online',
+    sigiAdminUpload: true,
     authenticated: true,
     profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
   });
@@ -197,6 +198,15 @@ describe('Faz 01 kabuk', () => {
     await render(<IndexScreen />);
     await fireEvent.press(screen.getByText('Hesabı sil'));
     expect(screen.getByText('Silme talebi 30 gün geri alınabilir. Onaylıyor musunuz?')).toBeTruthy();
+  });
+
+  it('Sigi ekranında eğitim uyarısı ve kaynak rozeti alanları vardır', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'sigi' });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Sigi')).toBeTruthy();
+    expect(screen.getByText('Eğitim amaçlı yardımcı · tanı koymaz')).toBeTruthy();
+    expect(screen.getByText('Eğitim amaçlıdır; tanı veya tedavi değildir.')).toBeTruthy();
+    expect(screen.getByLabelText("Sigi'ye sor")).toBeTruthy();
   });
 
   it('%200 yazı boyutunda profil eylemleri görünür kalır', async () => {

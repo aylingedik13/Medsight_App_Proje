@@ -2,6 +2,7 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { EnvValidationError, loadEnv, paidFeaturesAllowed } from '@medsight/shared';
 import { canRunJob, HEALTH_QUEUE } from './queue.ts';
+import { flagHourlySources } from './sigi-hourly.ts';
 
 async function main(): Promise<void> {
   let env;
@@ -21,6 +22,10 @@ async function main(): Promise<void> {
     capUsd: env.APP_ENV === 'development' ? env.DEV_MONTHLY_SPEND_CAP_USD : env.PROD_MONTHLY_SPEND_CAP_USD,
   });
 
+  const hourly = setInterval(() => {
+    flagHourlySources([]);
+  }, 60 * 60 * 1000);
+
   const worker = new Worker(
     HEALTH_QUEUE,
     async (job) => {
@@ -34,6 +39,7 @@ async function main(): Promise<void> {
   );
 
   const shutdown = async () => {
+    clearInterval(hourly);
     await worker.close();
     await queue.close();
     connection.disconnect();

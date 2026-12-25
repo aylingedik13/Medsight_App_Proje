@@ -126,7 +126,7 @@ export function searchCatalog(records: CatalogRecord[], query: string, limit: nu
 
 export function findByCitation(
   records: CatalogRecord[],
-  citation: { doi?: string; pmid?: string; title: string; year: number },
+  citation: { doi?: string | undefined; pmid?: string | undefined; title: string; year: number },
 ): CatalogRecord | undefined {
   return records.find((record) => {
     const doiOk = citation.doi ? record.doi.toLowerCase() === citation.doi.toLowerCase() : true;

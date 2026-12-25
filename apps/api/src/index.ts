@@ -7,6 +7,8 @@ import { createMockSmsAdapter } from './identity/sms.ts';
 import { createCostService } from './privacy/cost-service.ts';
 import { createNotesMemoryStore } from './notes/memory-store.ts';
 import { createNotesService } from './notes/service.ts';
+import { createMockLlmAdapter } from './sigi/llm.ts';
+import { createSigiService } from './sigi/service.ts';
 
 async function main(): Promise<void> {
   let env;
@@ -47,11 +49,19 @@ async function main(): Promise<void> {
     },
   });
   const notes = createNotesService(notesStore, identity);
+  const sigi = createSigiService({
+    identity,
+    cost,
+    llm: createMockLlmAdapter(),
+    dailyLimit: env.SIGI_DAILY_LIMIT,
+    adminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
+  });
   const app = await buildApp({
     pingDatabase: () => pingDatabase(pool),
     pingRedis: () => pingRedis(redis),
     identity,
     notes,
+    sigi,
     authSecret: env.AUTH_SECRET,
     cost,
     paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,
@@ -62,9 +72,13 @@ async function main(): Promise<void> {
   const anonymizeTimer = setInterval(() => {
     void identity.anonymizeDueAccounts();
   }, 60_000);
+  const sigiHourly = setInterval(() => {
+    sigi.hourlyCheck();
+  }, 60 * 60 * 1000);
 
   const shutdown = async () => {
     clearInterval(anonymizeTimer);
+    clearInterval(sigiHourly);
     await app.close();
     await pool.end();
     redis.disconnect();

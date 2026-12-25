@@ -34,3 +34,9 @@
 | 2026-12-25 | 04 | İki cihaz aynı notu düzenlerse sunucu yüksek revizyonu tutar, diğer kopya çakışma kaydı olur | Sessiz üzerine yazma veri kaybettirir |
 | 2026-12-25 | 04 | Bağlantı kopunca tam ekran hata yerine bant ve “Tekrar Dene” gösterilir; önceden açılan not/özet şifreli önbellekten salt okunur açılır | Faz 04 çevrimdışı dayanıklılık |
 | 2026-12-25 | 04 | Ekran görüntüsü engeli iOS/Android’de en iyi çabadır; web’de uygulanmaz | Açık konu: koruma tam değildir |
+| 2026-12-25 | 05 | Sigi yerelde mock LLM kullanır; atıf yalnızca izinli katalogdaki onaylı kayıttan gelir. Canlı DOI çözümlemesi sağlayıcı seçilene kadar yapılmaz | Uydurma DOI üretmemek için |
+| 2026-12-25 | 05 | Sohbet ve yönetici dosya adayı `inceleme_bekliyor` girer; otomatik `onayli` yoktur. Görseldeki “onaylı” durumu insan onayından sonra gelir | Faz 05 onay kuralı görselden önceliklidir |
+| 2026-12-25 | 05 | Kişisel dosyadan üretilen yanıt önbelleğe alınmaz ve başka kullanıcıya gitmez. Sık sorulan genel yanıtlar önbelleğe alınır | Kişisel içerik sızmasın |
+| 2026-12-25 | 05 | Acil durumda simülasyon durur ve 112 yönlendirmesi kota veya sağlayıcı kesintisinde de çalışır | Güvenlik, kota kuralından önce gelir |
+| 2026-12-25 | 05 | “3D’de göster” ve “Özetle” düğmeleri görselde durur; içerikleri sonraki fazdadır. “Soru üret” Faz 05’tedir | Yalnızca açık fazın kapsamı |
+| 2026-12-25 | 05 | Web araması Pro ve Faz 10’a bırakıldı; düğme ücretli özelliğin kapalı olduğunu söyler | Arama sağlayıcısı açık konu |
