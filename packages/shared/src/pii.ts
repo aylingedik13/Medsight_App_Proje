@@ -29,7 +29,7 @@ export function isValidTckn(raw: string): boolean {
 
 export function findTcknCandidates(text: string): string[] {
   const matches = text.match(/\b[1-9]\d{10}\b/g) ?? [];
-  const spaced = text.match(/\b[1-9](?:[\s.\-]?\d){10}\b/g) ?? [];
+  const spaced = text.match(/\b[1-9](?:[\s.-]?\d){10}\b/g) ?? [];
   return [...matches, ...spaced.map((item) => digitsOnly(item))].filter(
     (item, index, all) => item.length === 11 && all.indexOf(item) === index,
   );

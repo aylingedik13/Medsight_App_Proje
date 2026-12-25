@@ -127,8 +127,8 @@ export function createPublishGate(deps: {
 
       if (parsed.visibility === 'public') {
         const license = checkLicenseAndSource({
-          license: parsed.license,
-          sourceUrl: parsed.sourceUrl,
+          ...(parsed.license ? { license: parsed.license } : {}),
+          ...(parsed.sourceUrl ? { sourceUrl: parsed.sourceUrl } : {}),
         });
         if (!license.allowed) {
           reasons.push(license.reason);

@@ -20,10 +20,10 @@ export async function pickAndPrepare(capture: boolean): Promise<PreparedUpload |
     const result = capture
       ? await ImagePicker.launchCameraAsync({ quality: 0.8, exif: false })
       : await ImagePicker.launchImageLibraryAsync({ quality: 0.8, exif: false, mediaTypes: ['images'] });
-    if (result.canceled || !result.assets[0]) {
+    const asset = result.assets?.[0];
+    if (result.canceled || !asset) {
       return null;
     }
-    const asset = result.assets[0];
     const Manipulator = await import('expo-image-manipulator');
     const manipulated = await Manipulator.manipulateAsync(
       asset.uri,
