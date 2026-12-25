@@ -1,3 +1,3 @@
 # MEDSIGHT mobil
 
-Faz 00 iskeleti. Ayrıntılı kurulum kök `README.md` dosyasındadır.
+Faz 01 kabuğu: tema, ilk açılış, çekmece menü, alt gezinme ve yan panel. Ayrıntılı kurulum kök `README.md` dosyasındadır.

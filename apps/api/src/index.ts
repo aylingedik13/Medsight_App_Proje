@@ -1,6 +1,9 @@
 import { loadEnv, EnvValidationError } from '@medsight/shared';
 import { buildApp } from './app.ts';
 import { createDatabasePool, createRedis, pingDatabase, pingRedis } from './db.ts';
+import { createMemoryStore } from './identity/memory-store.ts';
+import { createIdentityService } from './identity/service.ts';
+import { createMockSmsAdapter } from './identity/sms.ts';
 
 async function main(): Promise<void> {
   let env;
@@ -12,14 +15,26 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  if (env.IDENTITY_STORE === 'postgres') {
+    console.error('IDENTITY_STORE=postgres bu ortamda henüz bağlı değil; memory kullanın.');
+    process.exit(1);
+  }
+
   const pool = createDatabasePool(env.DATABASE_URL);
   const redis = createRedis(env.REDIS_URL);
+  const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter());
   const app = await buildApp({
     pingDatabase: () => pingDatabase(pool),
     pingRedis: () => pingRedis(redis),
+    identity,
+    authSecret: env.AUTH_SECRET,
   });
+  const anonymizeTimer = setInterval(() => {
+    void identity.anonymizeDueAccounts();
+  }, 60_000);
 
   const shutdown = async () => {
+    clearInterval(anonymizeTimer);
     await app.close();
     await pool.end();
     redis.disconnect();

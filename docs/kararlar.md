@@ -11,3 +11,8 @@
 | 2026-12-22 | 00 | Kayıtlarda `schema_version` zorunlu; şu an yalnızca `1` kabul edilir | İleride şema değişince eski kayıt ayırt edilir |
 | 2026-12-22 | 00 | Geliştirme ve üretim LLM anahtarları ayrı; geliştirme tavanı 5 USD, üretim 50 USD; ücretli özellikler varsayılan kapalı | Geliştirme anahtarı üretim bütçesini harcayamaz |
 | 2026-12-22 | 00 | `packages/core` içindeki önceki kural taslakları duruyor; yeni şemalar `packages/shared` içinde | Faz 00 iskeleti mevcut çekirdek testleri silmez |
+| 2026-12-23 | 01 | Çekmece, faz listesi ile yeni menü görsellerinin birleşimidir: Kataloglar durur; maddeler ÖĞREN / PRATİK / KİŞİSEL / GÜNCEL gruplarındadır; profil, Sigi kotası yer tutucusu, Ayarlar, dil ve tema altta yer alır | Faz maddeleri eksilmesin, güncel görsel dil kullanılsın |
+| 2026-12-23 | 01 | Koyu tema lacivert `#0A192F` / `#112240` tabanlıdır; vurgu teal | Plan ve yeni koyu menü görseli uyumlu |
+| 2026-12-23 | 01 | Alt gezinme yeni Ana sayfa görseline göredir: Ana sayfa, Keşfet, Sigi, Notlarım, Profil. Yazılı tarifteki Ara, Keşfet’e karşılık gelir; Kamera ve Beğeni sonraki faz içeriğidir | Görseller Faz 01 akışının güncel kaynağı |
+| 2026-12-23 | 01 | İlk açılışta dil, ardından görsellerdeki lisans/önlisans listesi, arama ve “Listede yok, ekle” vardır. Diş Hekimliği seçim listesindedir; ilk sürüm branş kararı hâlâ açıktır | 2 yıllık programlar dışarıda kalmasın |
+| 2026-12-23 | 01 | Kataloglar menüde durur; içeriği `docs/acik-konular.md` içinde açıktır | Faz 01 madde listesi korunur |

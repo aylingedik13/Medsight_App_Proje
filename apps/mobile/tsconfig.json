@@ -16,9 +16,23 @@
   "include": [
     "src/app/**/*.ts",
     "src/app/**/*.tsx",
-    "src/constants/skeleton.ts",
+    "src/components/ui/**/*.ts",
+    "src/components/ui/**/*.tsx",
+    "src/components/shell/**/*.ts",
+    "src/components/shell/**/*.tsx",
+    "src/screens/**/*.ts",
+    "src/screens/**/*.tsx",
+    "src/auth/**/*.ts",
+    "src/state/**/*.ts",
+    "src/theme/**/*.ts",
+    "src/i18n/**/*.ts",
+    "src/types/**/*.d.ts",
+    "src/__tests__/**/*.ts",
     "src/__tests__/**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
+  ],
+  "exclude": [
+    "src/components/ui/collapsible.tsx"
   ]
 }

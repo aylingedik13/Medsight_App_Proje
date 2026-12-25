@@ -32,7 +32,66 @@ export { EnvValidationError, envSchema, loadEnv } from './env.ts';
 export type { AppEnv } from './env.ts';
 export { checkHealth, healthResponseSchema } from './health.ts';
 export type { HealthDeps, HealthResponse } from './health.ts';
-export { t } from './i18n.ts';
+export { resolveLocale, t } from './i18n.ts';
 export type { Locale, MessageKey } from './i18n.ts';
-export { skeletonTheme } from './theme.ts';
-export type { SkeletonThemeName } from './theme.ts';
+export {
+  TABLET_SPLIT_BREAKPOINT,
+  WIDE_BREAKPOINT,
+  radius,
+  skeletonTheme,
+  spacing,
+  themeTokens,
+  touchTarget,
+  typography,
+} from './theme.ts';
+export type { SkeletonThemeName, ThemeName, ThemeTokens } from './theme.ts';
+export { MIN_TEXT_CONTRAST, contrastRatio, relativeLuminance } from './contrast.ts';
+export { layoutMode, usesSplitStudyLayout } from './layout.ts';
+export type { LayoutMode } from './layout.ts';
+export { bottomTabs, drawerGroups, drawerItemIds, feedChips } from './nav.ts';
+export type { AppRoute, BottomTabId, DrawerItemId, FeedChipId } from './nav.ts';
+export {
+  departmentCatalog,
+  departmentLabel,
+  filterDepartments,
+} from './departments.ts';
+export type { DepartmentId } from './departments.ts';
+export {
+  ACCESS_TOKEN_TTL_MS,
+  DELETION_GRACE_MS,
+  GENERIC_AUTH_ERROR,
+  OTP_MAX_ATTEMPTS,
+  OTP_MAX_SENDS,
+  OTP_TTL_MS,
+  REFRESH_TOKEN_TTL_MS,
+  RESERVED_USERNAMES,
+  accountRoles,
+  authSuccessSchema,
+  declaredRoles,
+  deleteRequestSchema,
+  isReservedUsername,
+  loginEmailSchema,
+  normalizeUsername,
+  otpRequestSchema,
+  otpVerifySchema,
+  passwordChangeSchema,
+  phoneChangeConfirmSchema,
+  profileBranches,
+  profileUpdateSchema,
+  publicProfileSchema,
+  refreshSchema,
+  registerEmailSchema,
+  sessionParamsSchema,
+  totpEnableSchema,
+  unfreezeSchema,
+  usernameSchema,
+} from './auth.ts';
+export type {
+  AccountRole,
+  AuthSuccess,
+  DeclaredRole,
+  LoginEmailInput,
+  ProfileBranch,
+  PublicProfileDto,
+  RegisterEmailInput,
+} from './auth.ts';

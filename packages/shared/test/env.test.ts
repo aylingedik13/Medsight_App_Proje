@@ -13,6 +13,9 @@ const validEnv = {
   DEV_MONTHLY_SPEND_CAP_USD: '5',
   PROD_MONTHLY_SPEND_CAP_USD: '50',
   PAID_FEATURES_ENABLED: 'false',
+  AUTH_SECRET: 'test-auth-secret',
+  IDENTITY_STORE: 'memory',
+  SMS_PROVIDER: 'mock',
 };
 
 describe('loadEnv', () => {

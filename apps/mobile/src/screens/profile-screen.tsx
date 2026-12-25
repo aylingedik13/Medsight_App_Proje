@@ -1,0 +1,236 @@
+import { radius, spacing, touchTarget, type ThemeTokens } from '@medsight/shared';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+
+import { apiFetch } from '@/auth/session';
+import { AppText } from '@/components/ui/app-text';
+import { useCopy } from '@/i18n/use-copy';
+import { useAppStore } from '@/state/app-store';
+
+export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
+  const { t } = useCopy();
+  const profile = useAppStore((state) => state.profile);
+  const setProfile = useAppStore((state) => state.setProfile);
+  const setRoute = useAppStore((state) => state.setRoute);
+  const departments = useAppStore((state) => state.selectedDepartments);
+  const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
+  const branchLabel =
+    profile?.branch === 'medicine'
+      ? t('branchMedicine')
+      : profile?.branch === 'pharmacy'
+        ? t('branchPharmacy')
+        : profile?.branch === 'midwifery'
+          ? t('branchMidwifery')
+          : t('branchNursing');
+  const yearLabel = profile?.classYear ? `${branchLabel}-${profile.classYear}` : branchLabel;
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setStatus('loading');
+      try {
+        const response = await apiFetch('/me');
+        if (!response.ok) {
+          if (!cancelled) setStatus('error');
+          return;
+        }
+        const body: unknown = await response.json();
+        if (
+          body &&
+          typeof body === 'object' &&
+          'displayName' in body &&
+          'username' in body &&
+          typeof body.displayName === 'string' &&
+          typeof body.username === 'string'
+        ) {
+          setProfile({
+            displayName: body.displayName,
+            username: body.username,
+            branch: 'branch' in body && typeof body.branch === 'string' ? body.branch : undefined,
+            classYear: 'classYear' in body && typeof body.classYear === 'number' ? body.classYear : null,
+            declaredRole: 'declaredRole' in body && typeof body.declaredRole === 'string' ? body.declaredRole : undefined,
+          });
+        }
+        if (!cancelled) setStatus('ready');
+      } catch {
+        if (!cancelled) setStatus('offline');
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [setProfile]);
+
+  if (status === 'loading' && !profile) {
+    return (
+      <View style={{ padding: spacing.lg }}>
+        <AppText tokens={tokens}>{t('loading')}</AppText>
+      </View>
+    );
+  }
+
+  if (status === 'offline' && !profile) {
+    return (
+      <View style={{ padding: spacing.lg, gap: spacing.md }}>
+        <AppText tokens={tokens}>{t('offlineBody')}</AppText>
+      </View>
+    );
+  }
+
+  if (status === 'error' && !profile) {
+    return (
+      <View style={{ padding: spacing.lg }}>
+        <AppText tokens={tokens}>{t('errorTitle')}</AppText>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
+      <View style={{ alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.sm }}>
+        <View
+          accessibilityLabel={t('profilePhoto')}
+          style={{
+            width: 96,
+            height: 96,
+            borderRadius: 48,
+            backgroundColor: tokens.accentSoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <AppText tokens={tokens} weight="semibold">
+            {t('photoPlaceholder')}
+          </AppText>
+        </View>
+        <AppText tokens={tokens} size="lg" weight="bold">
+          {profile?.displayName ?? t('displayName')}
+        </AppText>
+        <AppText tokens={tokens} tone="muted">
+          @{profile?.username ?? 'kullanici'}
+        </AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>
+          <Chip tokens={tokens} label={t('academicPending')} accent />
+          <Chip tokens={tokens} label={yearLabel} />
+          {departments[0] ? <Chip tokens={tokens} label={departments[0]} /> : null}
+        </View>
+        <View style={{ flexDirection: 'row', width: '100%', justifyContent: 'space-around', paddingVertical: spacing.md }}>
+          <Stat tokens={tokens} value="0" label={t('followers')} />
+          <Stat tokens={tokens} value="0" label={t('following')} />
+          <Stat tokens={tokens} value="0" label={t('contributions')} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: spacing.sm, width: '100%' }}>
+          <OutlineAction tokens={tokens} label={t('editProfile')} onPress={() => setRoute('settings')} />
+          <OutlineAction tokens={tokens} label={t('manageVerification')} onPress={() => setRoute('settings')} />
+        </View>
+      </View>
+
+      <View style={{ marginTop: spacing.lg, backgroundColor: tokens.surfaceMuted, paddingHorizontal: spacing.lg, paddingVertical: spacing.md }}>
+        <AppText tokens={tokens} weight="bold">
+          {t('myContributions')}
+        </AppText>
+      </View>
+      <Row tokens={tokens} label={t('myShares')} value="0" />
+      <Row tokens={tokens} label={t('savedItems')} value="0" />
+      <Row tokens={tokens} label={t('poolSuggestions')} value={`0 ${t('pendingReview')}`} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('settingsPrivacy')}
+        onPress={() => setRoute('settings')}
+        style={{
+          minHeight: touchTarget,
+          paddingHorizontal: spacing.lg,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: tokens.surface,
+        }}
+      >
+        <AppText tokens={tokens}>{t('settingsPrivacy')}</AppText>
+        <AppText tokens={tokens} tone="muted">
+          ›
+        </AppText>
+      </Pressable>
+      <AppText tokens={tokens} tone="muted" size="sm" style={{ padding: spacing.lg }}>
+        {t('laterSocial')}
+      </AppText>
+    </ScrollView>
+  );
+}
+
+function OutlineAction({ tokens, label, onPress }: { tokens: ThemeTokens; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{
+        flex: 1,
+        minHeight: touchTarget,
+        borderRadius: radius.pill,
+        borderWidth: 1,
+        borderColor: tokens.accent,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: spacing.md,
+      }}
+    >
+      <AppText tokens={tokens} tone="accent" weight="semibold">
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+function Chip({ tokens, label, accent }: { tokens: ThemeTokens; label: string; accent?: boolean }) {
+  return (
+    <View
+      style={{
+        borderRadius: radius.pill,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.xs,
+        backgroundColor: accent ? tokens.selectedBg : tokens.surfaceMuted,
+      }}
+    >
+      <AppText tokens={tokens} size="sm" weight="semibold">
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+function Stat({ tokens, value, label }: { tokens: ThemeTokens; value: string; label: string }) {
+  return (
+    <View style={{ alignItems: 'center', minWidth: 72 }}>
+      <AppText tokens={tokens} size="lg" weight="bold" tabular>
+        {value}
+      </AppText>
+      <AppText tokens={tokens} tone="muted" size="sm">
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+function Row({ tokens, label, value }: { tokens: ThemeTokens; label: string; value: string }) {
+  return (
+    <View
+      style={{
+        minHeight: touchTarget,
+        paddingHorizontal: spacing.lg,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: tokens.surface,
+        borderBottomWidth: 1,
+        borderBottomColor: tokens.border,
+      }}
+    >
+      <AppText tokens={tokens}>{label}</AppText>
+      <AppText tokens={tokens} tone="muted">
+        {value}
+      </AppText>
+    </View>
+  );
+}

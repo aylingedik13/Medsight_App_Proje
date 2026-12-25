@@ -35,6 +35,42 @@ model SummaryRecord {
   @@map("summary_records")
 }
 
+model UserAccount {
+  id                   String    @id
+  email                String?   @unique
+  phone                String?   @unique
+  username             String    @unique
+  displayName          String    @map("display_name")
+  passwordHash         String?   @map("password_hash")
+  declaredRole         String    @map("declared_role")
+  role                 String
+  branch               String
+  classYear            Int?      @map("class_year")
+  status               String
+  totpSecret           String?   @map("totp_secret")
+  totpEnabled          Boolean   @default(false) @map("totp_enabled")
+  tokenVersion         Int       @map("token_version")
+  deletionRequestedAt  DateTime? @map("deletion_requested_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  @@map("user_accounts")
+}
+
+model AuthSession {
+  id               String    @id
+  userId           String    @map("user_id")
+  deviceId         String    @map("device_id")
+  accessTokenHash  String    @unique @map("access_token_hash")
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  accessExpiresAt  DateTime  @map("access_expires_at")
+  refreshExpiresAt DateTime  @map("refresh_expires_at")
+  tokenVersion     Int       @map("token_version")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  revokedAt        DateTime? @map("revoked_at")
+
+  @@map("auth_sessions")
+}
+
 model ReferenceRecord {
   id            String   @id
   schemaVersion Int      @map("schema_version")

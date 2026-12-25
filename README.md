@@ -8,7 +8,7 @@ Sağlık bilimleri öğrencileri, sağlık çalışanları ve meraklılar için 
 - pnpm 12
 - Docker Desktop (PostgreSQL 18 + pgvector, Redis)
 
-CI Linux üzerinde pnpm 12 kullanır. `pnpm-lock.yaml` ilk başarılı `pnpm install` ile üretilir.
+CI Linux üzerinde pnpm 12 kullanır. Tam sürümler `pnpm-lock.yaml` ile kilitlenir.
 
 ## Temiz klondan açılış
 
@@ -86,4 +86,4 @@ docs/  phases/  design/referanslar/
 
 ## Fazlar
 
-Yalnızca açık fazın kapsamı yapılır. Faz 00 iskelet ve CI'dır. Sonraki faza geçmeden önce onay gerekir.
+Yalnızca açık fazın kapsamı yapılır. Faz 00 iskelet ve CI'dır. Faz 01 tasarım sistemi ve adaptif kabuktur. Sonraki faza geçmeden önce onay gerekir.

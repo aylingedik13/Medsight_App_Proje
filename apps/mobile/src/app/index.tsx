@@ -1,127 +1,57 @@
-import { useMemo, useState } from 'react';
-import {
-  PixelRatio,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
-import { skeletonCopy as copy, skeletonTheme, type SkeletonThemeName as ThemeName } from '@/constants/skeleton';
+import { restoreSession } from '@/auth/session';
+import { AppShell } from '@/components/shell/app-shell';
+import { AppText } from '@/components/ui/app-text';
+import { AuthScreen } from '@/screens/auth-screen';
+import { OnboardingScreen } from '@/screens/onboarding-screen';
+import { useAppStore } from '@/state/app-store';
+import { useAppTheme } from '@/theme/use-app-theme';
+import { useCopy } from '@/i18n/use-copy';
 
-export default function HomeScreen() {
-  const systemScheme = useColorScheme();
-  const [override, setOverride] = useState<ThemeName | null>(null);
-  const themeName: ThemeName = override ?? (systemScheme === 'dark' ? 'dark' : 'light');
-  const theme = skeletonTheme[themeName];
-  const fontScale = PixelRatio.getFontScale();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+export default function IndexScreen() {
+  const { tokens } = useAppTheme();
+  const { t } = useCopy();
+  const onboardingComplete = useAppStore((state) => state.onboardingComplete);
+  const authenticated = useAppStore((state) => state.authenticated);
+  const setAuthenticated = useAppStore((state) => state.setAuthenticated);
+  const setProfile = useAppStore((state) => state.setProfile);
+  const [checking, setChecking] = useState(!authenticated);
 
-  return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text allowFontScaling maxFontSizeMultiplier={3} style={styles.kicker}>
-          {copy.appName}
-        </Text>
-        <Text allowFontScaling maxFontSizeMultiplier={3} style={styles.title} accessibilityRole="header">
-          {copy.skeletonTitle}
-        </Text>
-        <Text allowFontScaling maxFontSizeMultiplier={3} style={styles.body}>
-          {copy.skeletonBody}
-        </Text>
+  useEffect(() => {
+    if (authenticated) {
+      setChecking(false);
+      return;
+    }
+    let cancelled = false;
+    async function restore() {
+      const profile = await restoreSession();
+      if (cancelled) return;
+      if (profile) {
+        setProfile(profile);
+        setAuthenticated(true);
+      }
+      setChecking(false);
+    }
+    void restore();
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticated, setAuthenticated, setProfile]);
 
-        <View style={styles.warning} accessibilityRole="text">
-          <Text allowFontScaling maxFontSizeMultiplier={3} style={styles.warningText}>
-            {copy.educationWarning}
-          </Text>
-        </View>
-
-        <Text allowFontScaling maxFontSizeMultiplier={3} style={styles.meta}>
-          {themeName === 'dark' ? copy.themeDark : copy.themeLight}
-        </Text>
-        <Text allowFontScaling maxFontSizeMultiplier={3} style={styles.meta}>
-          {copy.fontScale}: {fontScale.toFixed(2)}
-        </Text>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copy.themeToggle}
-          onPress={() => setOverride(themeName === 'dark' ? 'light' : 'dark')}
-          style={styles.button}
-        >
-          <Text allowFontScaling maxFontSizeMultiplier={3} style={styles.buttonText}>
-            {copy.themeToggle}
-          </Text>
-        </Pressable>
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
-
-function createStyles(theme: (typeof skeletonTheme)[ThemeName]) {
-  return StyleSheet.create({
-    safe: {
-      flex: 1,
-      backgroundColor: theme.bg,
-    },
-    content: {
-      flexGrow: 1,
-      padding: 24,
-      gap: 16,
-    },
-    kicker: {
-      color: theme.muted,
-      fontSize: 14,
-      lineHeight: 20,
-      fontWeight: '600',
-    },
-    title: {
-      color: theme.text,
-      fontSize: 28,
-      lineHeight: 36,
-      fontWeight: '700',
-    },
-    body: {
-      color: theme.text,
-      fontSize: 16,
-      lineHeight: 24,
-    },
-    warning: {
-      backgroundColor: theme.warningBg,
-      borderColor: theme.border,
-      borderWidth: 1,
-      borderRadius: 12,
-      padding: 16,
-    },
-    warningText: {
-      color: theme.warningText,
-      fontSize: 16,
-      lineHeight: 24,
-      fontWeight: '600',
-    },
-    meta: {
-      color: theme.muted,
-      fontSize: 14,
-      lineHeight: 20,
-    },
-    button: {
-      minHeight: 44,
-      minWidth: 44,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.buttonBg,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-    },
-    buttonText: {
-      color: theme.buttonText,
-      fontSize: 16,
-      lineHeight: 24,
-      fontWeight: '700',
-    },
-  });
+  if (!onboardingComplete) {
+    return <OnboardingScreen tokens={tokens} />;
+  }
+  if (checking) {
+    return (
+      <View style={{ flex: 1, backgroundColor: tokens.bg, justifyContent: 'center', padding: 24 }}>
+        <AppText tokens={tokens}>{t('authLoading')}</AppText>
+      </View>
+    );
+  }
+  if (!authenticated) {
+    return <AuthScreen tokens={tokens} />;
+  }
+  return <AppShell />;
 }

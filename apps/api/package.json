@@ -12,7 +12,9 @@
     "prisma:generate": "prisma generate"
   },
   "dependencies": {
-    "@medsight/shared": "*",
+    "@fastify/cookie": "11.1.6",
+    "@medsight/shared": "workspace:*",
+    "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "fastify": "5.12.10",

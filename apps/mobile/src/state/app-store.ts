@@ -1,0 +1,111 @@
+import {
+  type AppRoute,
+  type BottomTabId,
+  type FeedChipId,
+  type Locale,
+  type ThemeName,
+} from '@medsight/shared';
+import { create } from 'zustand';
+
+export type ScreenStatus = 'ready' | 'loading' | 'empty' | 'error' | 'offline';
+
+type CustomDepartment = { id: string; labelTr: string; labelEn: string };
+
+type AppState = {
+  locale: Locale;
+  themeOverride: ThemeName | null;
+  onboardingComplete: boolean;
+  onboardingStep: 'language' | 'department';
+  selectedDepartments: string[];
+  customDepartments: CustomDepartment[];
+  drawerOpen: boolean;
+  route: AppRoute;
+  feedChip: FeedChipId;
+  screenStatus: ScreenStatus;
+  authenticated: boolean;
+  profile: {
+    displayName: string;
+    username: string;
+    branch?: string;
+    classYear?: number | null;
+    declaredRole?: string;
+  } | null;
+  setAuthenticated: (authenticated: boolean) => void;
+  setProfile: (
+    profile: {
+      displayName: string;
+      username: string;
+      branch?: string;
+      classYear?: number | null;
+      declaredRole?: string;
+    } | null,
+  ) => void;
+  setLocale: (locale: Locale) => void;
+  toggleLocale: () => void;
+  setThemeOverride: (theme: ThemeName | null) => void;
+  toggleTheme: (system: ThemeName) => void;
+  setOnboardingStep: (step: 'language' | 'department') => void;
+  toggleDepartment: (id: string) => void;
+  addCustomDepartment: (label: string) => void;
+  completeOnboarding: () => void;
+  setDrawerOpen: (open: boolean) => void;
+  setRoute: (route: AppRoute) => void;
+  setTab: (tab: BottomTabId) => void;
+  setFeedChip: (chip: FeedChipId) => void;
+  setScreenStatus: (status: ScreenStatus) => void;
+};
+
+export const useAppStore = create<AppState>((set, get) => ({
+  locale: 'tr',
+  themeOverride: null,
+  onboardingComplete: false,
+  onboardingStep: 'language',
+  selectedDepartments: [],
+  customDepartments: [],
+  drawerOpen: false,
+  route: 'home',
+  feedChip: 'all',
+  screenStatus: 'ready',
+  authenticated: false,
+  profile: null,
+  setAuthenticated: (authenticated) => set({ authenticated }),
+  setProfile: (profile) => set({ profile }),
+  setLocale: (locale) => set({ locale }),
+  toggleLocale: () => set({ locale: get().locale === 'tr' ? 'en' : 'tr' }),
+  setThemeOverride: (themeOverride) => set({ themeOverride }),
+  toggleTheme: (system) => {
+    const current = get().themeOverride ?? system;
+    set({ themeOverride: current === 'dark' ? 'light' : 'dark' });
+  },
+  setOnboardingStep: (onboardingStep) => set({ onboardingStep }),
+  toggleDepartment: (id) => {
+    const selected = get().selectedDepartments;
+    set({
+      selectedDepartments: selected.includes(id)
+        ? selected.filter((item) => item !== id)
+        : [...selected, id],
+    });
+  },
+  addCustomDepartment: (label) => {
+    const trimmed = label.trim();
+    if (!trimmed) return;
+    const id = `custom-${trimmed.toLocaleLowerCase('tr').replace(/\s+/g, '-')}`;
+    const exists = get().customDepartments.some((item) => item.id === id);
+    if (exists) {
+      if (!get().selectedDepartments.includes(id)) {
+        set({ selectedDepartments: [...get().selectedDepartments, id] });
+      }
+      return;
+    }
+    set({
+      customDepartments: [...get().customDepartments, { id, labelTr: trimmed, labelEn: trimmed }],
+      selectedDepartments: [...get().selectedDepartments, id],
+    });
+  },
+  completeOnboarding: () => set({ onboardingComplete: true, drawerOpen: false, route: 'home' }),
+  setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
+  setRoute: (route) => set({ route, drawerOpen: false }),
+  setTab: (tab) => set({ route: tab, drawerOpen: false }),
+  setFeedChip: (feedChip) => set({ feedChip }),
+  setScreenStatus: (screenStatus) => set({ screenStatus }),
+}));

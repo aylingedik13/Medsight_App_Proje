@@ -4,7 +4,7 @@ Tasarım çalışması: https://claude.ai/artifact/JsTZxT31xzYwDws2HfrtsR  (390x
 | Ekran | Anlatım | Faz |
 |---|---|---|
 | Ana akış | Üstte çipler: Tümü, Takip, Vaka, Animasyon, Makale (bölüm adı yok). Kartlar akışı. | 14 |
-| Menü | Çekmece: Kataloglar, Ders Notları, 3D Ders Anlatımı, Vakalar, Makaleler, Haberler, Notlarım, Fırsatlarım. Profil fotoğrafı yeri. | 01 |
+| Menü | Çekmece: profil yer tutucusu; ÖĞREN (Kataloglar, Ders Notları, 3D Ders Anlatımı, Makaleler), PRATİK (Vakalar), KİŞİSEL (Notlarım, Fırsatlarım), GÜNCEL (Haberler); Sigi hakkı; Ayarlar, dil, tema. | 01 |
 | Sigi | Sohbet; alt ortadan açılır; geçici "makale/dosya yükle" öneri balonu; kaynak rozeti. | 05, 07, 08 |
 | Sigi dosya | Dosya yükleme ve havuza aday gönderme. | 07, 08 |
 | 3D stüdyo | Geniş sahne (yaklaşık 620 px). Döndürme düğmesi yok: sürükle=döndür, çimdik=yakınlaştır, dokun=not ekle. Modelde not iğneleri; araç sütunu: Not ekle, Kesit, Katmanlar; alt ince panel: katman çipleri, "Sahneyi kaydet", "Soru üret". | 12 |

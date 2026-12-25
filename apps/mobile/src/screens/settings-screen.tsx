@@ -1,0 +1,442 @@
+import {
+  declaredRoles,
+  profileBranches,
+  radius,
+  spacing,
+  touchTarget,
+  type DeclaredRole,
+  type ProfileBranch,
+  type ThemeTokens,
+} from '@medsight/shared';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
+
+import { apiFetch, clearTokens, saveTokens } from '@/auth/session';
+import { AppButton } from '@/components/ui/app-button';
+import { AppText } from '@/components/ui/app-text';
+import { useCopy } from '@/i18n/use-copy';
+import { useAppStore } from '@/state/app-store';
+
+type SessionItem = { id: string; deviceId: string; current: boolean; revoked: boolean };
+
+export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
+  const { t } = useCopy();
+  const profile = useAppStore((state) => state.profile);
+  const setProfile = useAppStore((state) => state.setProfile);
+  const setAuthenticated = useAppStore((state) => state.setAuthenticated);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
+  const [username, setUsername] = useState(profile?.username ?? '');
+  const [role, setRole] = useState<DeclaredRole>((profile?.declaredRole as DeclaredRole) ?? 'student');
+  const [branch, setBranch] = useState<ProfileBranch>((profile?.branch as ProfileBranch) ?? 'nursing');
+  const [classYear, setClassYear] = useState(profile?.classYear ? String(profile.classYear) : '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [totpSecret, setTotpSecret] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [phone, setPhone] = useState('');
+  const [otp, setOtp] = useState('');
+  const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const response = await apiFetch('/auth/sessions');
+        if (!response.ok) {
+          if (!cancelled) setStatus('error');
+          return;
+        }
+        const body: unknown = await response.json();
+        if (body && typeof body === 'object' && 'sessions' in body && Array.isArray(body.sessions)) {
+          setSessions(body.sessions.filter(isSessionItem));
+        }
+        if (!cancelled) setStatus('ready');
+      } catch {
+        if (!cancelled) setStatus('offline');
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function saveProfile() {
+    setError(null);
+    const year = classYear.trim() ? Number(classYear) : undefined;
+    const response = await apiFetch('/me', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        displayName,
+        username,
+        declaredRole: role,
+        branch,
+        ...(year ? { classYear: year } : {}),
+      }),
+    });
+    const body: unknown = await response.json();
+    if (!response.ok) {
+      setError(readError(body) ?? t('authGenericError'));
+      return;
+    }
+    if (body && typeof body === 'object' && 'displayName' in body && 'username' in body) {
+      setProfile({
+        displayName: String(body.displayName),
+        username: String(body.username),
+        branch: 'branch' in body ? String(body.branch) : branch,
+        classYear: 'classYear' in body && typeof body.classYear === 'number' ? body.classYear : year ?? null,
+        declaredRole: role,
+      });
+      setMessage(t('saveProfile'));
+    }
+  }
+
+  async function changePassword() {
+    setError(null);
+    const response = await apiFetch('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const body: unknown = await response.json();
+    if (!response.ok) {
+      setError(readError(body) ?? t('authGenericError'));
+      return;
+    }
+    await persistTokens(body);
+    setMessage(t('changePassword'));
+  }
+
+  async function startTotp() {
+    setError(null);
+    const response = await apiFetch('/auth/2fa/setup', { method: 'POST' });
+    const body: unknown = await response.json();
+    if (!response.ok || !body || typeof body !== 'object' || !('secret' in body) || typeof body.secret !== 'string') {
+      setError(readError(body) ?? t('authGenericError'));
+      return;
+    }
+    setTotpSecret(body.secret);
+  }
+
+  async function enableTotp() {
+    setError(null);
+    const response = await apiFetch('/auth/2fa/enable', {
+      method: 'POST',
+      body: JSON.stringify({ code: totpCode }),
+    });
+    const body: unknown = await response.json();
+    if (!response.ok) {
+      setError(readError(body) ?? t('authGenericError'));
+      return;
+    }
+    await persistTokens(body);
+    if (body && typeof body === 'object' && 'recoveryCodes' in body && Array.isArray(body.recoveryCodes)) {
+      setRecoveryCodes(body.recoveryCodes.filter((item): item is string => typeof item === 'string'));
+    }
+  }
+
+  async function requestPhone() {
+    setError(null);
+    const response = await apiFetch('/auth/phone/request', {
+      method: 'POST',
+      body: JSON.stringify({ phone }),
+    });
+    if (!response.ok) {
+      const body: unknown = await response.json();
+      setError(readError(body) ?? t('authGenericError'));
+    }
+  }
+
+  async function confirmPhone() {
+    setError(null);
+    const response = await apiFetch('/auth/phone/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ phone, code: otp }),
+    });
+    const body: unknown = await response.json();
+    if (!response.ok) {
+      setError(readError(body) ?? t('authGenericError'));
+      return;
+    }
+    await persistTokens(body);
+    setMessage(t('changePhone'));
+  }
+
+  async function revoke(id: string) {
+    await apiFetch(`/auth/sessions/${id}`, { method: 'DELETE' });
+    setSessions((items) => items.map((item) => (item.id === id ? { ...item, revoked: true } : item)));
+  }
+
+  async function leave() {
+    await clearTokens();
+    setAuthenticated(false);
+    setProfile(null);
+  }
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
+      <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
+        {t('settingsPrivacy')}
+      </AppText>
+      <AppText tokens={tokens} size="sm" weight="semibold">
+        {t('educationWarning')}
+      </AppText>
+      {status === 'loading' ? <AppText tokens={tokens}>{t('loading')}</AppText> : null}
+      {status === 'offline' ? <AppText tokens={tokens}>{t('offlineBody')}</AppText> : null}
+      {status === 'error' ? <AppText tokens={tokens}>{t('errorTitle')}</AppText> : null}
+
+      <Field tokens={tokens} label={t('displayName')} value={displayName} onChange={setDisplayName} />
+      <Field tokens={tokens} label={t('username')} value={username} onChange={setUsername} />
+      <Field tokens={tokens} label={t('classYear')} value={classYear} onChange={setClassYear} />
+      {declaredRoles.map((item) => (
+        <Choice key={item} tokens={tokens} label={t(roleLabel[item])} selected={role === item} onPress={() => setRole(item)} />
+      ))}
+      {profileBranches.map((item) => (
+        <Choice key={item} tokens={tokens} label={t(branchLabel[item])} selected={branch === item} onPress={() => setBranch(item)} />
+      ))}
+      <AppButton tokens={tokens} label={t('saveProfile')} onPress={() => void saveProfile()} />
+
+      <Field tokens={tokens} label={t('currentPassword')} value={currentPassword} onChange={setCurrentPassword} secure />
+      <Field tokens={tokens} label={t('newPassword')} value={newPassword} onChange={setNewPassword} secure />
+      <AppButton tokens={tokens} variant="secondary" label={t('changePassword')} onPress={() => void changePassword()} />
+
+      <AppButton tokens={tokens} variant="secondary" label={t('enable2fa')} onPress={() => void startTotp()} />
+      {totpSecret ? (
+        <>
+          <AppText tokens={tokens}>
+            {t('totpSecretLabel')}: {totpSecret}
+          </AppText>
+          <Field tokens={tokens} label={t('totpCode')} value={totpCode} onChange={setTotpCode} />
+          <AppButton tokens={tokens} label={t('confirmTotp')} onPress={() => void enableTotp()} />
+        </>
+      ) : null}
+      {recoveryCodes.length > 0 ? (
+        <>
+          <AppText tokens={tokens}>{t('recoveryCodesTitle')}</AppText>
+          {recoveryCodes.map((code) => (
+            <AppText key={code} tokens={tokens}>
+              {code}
+            </AppText>
+          ))}
+        </>
+      ) : null}
+
+      <Field tokens={tokens} label={t('newPhone')} value={phone} onChange={setPhone} />
+      <AppButton tokens={tokens} variant="secondary" label={t('sendOtp')} onPress={() => void requestPhone()} />
+      <Field tokens={tokens} label={t('otpCode')} value={otp} onChange={setOtp} />
+      <AppButton tokens={tokens} variant="secondary" label={t('changePhone')} onPress={() => void confirmPhone()} />
+
+      <AppText tokens={tokens} weight="semibold">
+        {t('sessions')}
+      </AppText>
+      {sessions.length === 0 && status === 'ready' ? (
+        <AppText tokens={tokens} tone="muted">
+          {t('emptyBody')}
+        </AppText>
+      ) : null}
+      {sessions.map((session) => (
+        <View
+          key={session.id}
+          style={{
+            minHeight: touchTarget,
+            borderWidth: 1,
+            borderColor: tokens.border,
+            borderRadius: radius.md,
+            padding: spacing.md,
+            gap: spacing.sm,
+          }}
+        >
+          <AppText tokens={tokens}>
+            {session.deviceId}
+            {session.current ? ` · ${t('currentSession')}` : ''}
+          </AppText>
+          {!session.revoked ? (
+            <AppButton tokens={tokens} variant="secondary" label={t('revokeSession')} onPress={() => void revoke(session.id)} />
+          ) : null}
+        </View>
+      ))}
+
+      <AppButton
+        tokens={tokens}
+        variant="secondary"
+        label={t('logout')}
+        onPress={() => {
+          void apiFetch('/auth/logout', { method: 'POST' }).finally(() => {
+            void leave();
+          });
+        }}
+      />
+      <AppButton
+        tokens={tokens}
+        variant="secondary"
+        label={t('logoutAll')}
+        onPress={() => {
+          void apiFetch('/auth/logout-all', { method: 'POST' }).finally(() => {
+            void leave();
+          });
+        }}
+      />
+      <AppButton
+        tokens={tokens}
+        variant="secondary"
+        label={t('freezeAccount')}
+        onPress={() => {
+          void apiFetch('/me/freeze', { method: 'POST' }).finally(() => {
+            void leave();
+          });
+        }}
+      />
+      {!confirmDelete ? (
+        <AppButton tokens={tokens} label={t('deleteAccount')} onPress={() => setConfirmDelete(true)} />
+      ) : (
+        <>
+          <AppText tokens={tokens}>{t('deleteConfirm')}</AppText>
+          <AppButton
+            tokens={tokens}
+            label={t('deleteAccount')}
+            onPress={() => {
+              void apiFetch('/me/delete-request', {
+                method: 'POST',
+                body: JSON.stringify({ confirmed: true, acknowledgeGraceDays: 30 }),
+              }).then(() => {
+                void leave();
+              });
+            }}
+          />
+          <AppButton tokens={tokens} variant="secondary" label={t('cancel')} onPress={() => setConfirmDelete(false)} />
+        </>
+      )}
+      {error ? (
+        <AppText tokens={tokens} tone="danger">
+          {error}
+        </AppText>
+      ) : null}
+      {message ? (
+        <AppText tokens={tokens} tone="muted">
+          {message}
+        </AppText>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const roleLabel: Record<DeclaredRole, 'roleStudent' | 'roleWorker' | 'roleEnthusiast'> = {
+  student: 'roleStudent',
+  worker: 'roleWorker',
+  enthusiast: 'roleEnthusiast',
+};
+
+const branchLabel: Record<ProfileBranch, 'branchMedicine' | 'branchNursing' | 'branchPharmacy' | 'branchMidwifery'> = {
+  medicine: 'branchMedicine',
+  nursing: 'branchNursing',
+  pharmacy: 'branchPharmacy',
+  midwifery: 'branchMidwifery',
+};
+
+async function persistTokens(body: unknown) {
+  if (
+    body &&
+    typeof body === 'object' &&
+    'tokens' in body &&
+    body.tokens &&
+    typeof body.tokens === 'object' &&
+    'accessToken' in body.tokens &&
+    'refreshToken' in body.tokens &&
+    typeof body.tokens.accessToken === 'string' &&
+    typeof body.tokens.refreshToken === 'string'
+  ) {
+    await saveTokens({ accessToken: body.tokens.accessToken, refreshToken: body.tokens.refreshToken });
+  }
+}
+
+function isSessionItem(value: unknown): value is SessionItem {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      'id' in value &&
+      'deviceId' in value &&
+      'current' in value &&
+      'revoked' in value &&
+      typeof value.id === 'string' &&
+      typeof value.deviceId === 'string' &&
+      typeof value.current === 'boolean' &&
+      typeof value.revoked === 'boolean',
+  );
+}
+
+function readError(body: unknown): string | null {
+  if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') {
+    return body.error;
+  }
+  return null;
+}
+
+function Field({
+  tokens,
+  label,
+  value,
+  onChange,
+  secure,
+}: {
+  tokens: ThemeTokens;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  secure?: boolean;
+}) {
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChange}
+      placeholder={label}
+      placeholderTextColor={tokens.muted}
+      accessibilityLabel={label}
+      secureTextEntry={secure}
+      style={{
+        minHeight: touchTarget,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: tokens.border,
+        backgroundColor: tokens.surface,
+        color: tokens.text,
+        paddingHorizontal: spacing.md,
+      }}
+    />
+  );
+}
+
+function Choice({
+  tokens,
+  label,
+  selected,
+  onPress,
+}: {
+  tokens: ThemeTokens;
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{
+        minHeight: touchTarget,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: selected ? tokens.accent : tokens.border,
+        backgroundColor: selected ? tokens.selectedBg : tokens.surface,
+        justifyContent: 'center',
+        paddingHorizontal: spacing.md,
+      }}
+    >
+      <AppText tokens={tokens}>{label}</AppText>
+    </Pressable>
+  );
+}

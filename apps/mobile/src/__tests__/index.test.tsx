@@ -1,21 +1,166 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import HomeScreen from '../app/index';
+import { t } from '@medsight/shared';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { useWindowDimensions } from 'react-native';
+
+import IndexScreen from '../app/index';
+import { useAppStore } from '../state/app-store';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: () => 'light',
 }));
 
-describe('Faz 00 iskelet ekranı', () => {
-  it('eğitim uyarısını ve başlığı gösterir', async () => {
-    await render(<HomeScreen />);
-    expect(screen.getByText('MEDSIGHT')).toBeTruthy();
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  default: jest.fn(() => ({ width: 390, height: 844, scale: 2, fontScale: 1 })),
+}));
+
+const mockedDimensions = useWindowDimensions as unknown as jest.Mock;
+
+function resetStore() {
+  useAppStore.setState({
+    locale: 'tr',
+    themeOverride: null,
+    onboardingComplete: false,
+    onboardingStep: 'language',
+    selectedDepartments: [],
+    customDepartments: [],
+    drawerOpen: false,
+    route: 'home',
+    feedChip: 'all',
+    screenStatus: 'ready',
+    authenticated: true,
+    profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
+  });
+}
+
+describe('Faz 01 kabuk', () => {
+  beforeEach(() => {
+    resetStore();
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('ilk açılışta dil ve bölüm seçimi gösterir', async () => {
+    await render(<IndexScreen />);
+    expect(screen.getByText('Dilinizi seçin')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Devam'));
+    expect(screen.getByText('Bölümünü seç')).toBeTruthy();
+    expect(screen.getByText('Anestezi')).toBeTruthy();
+    expect(screen.getByText('Listede yok, ekle')).toBeTruthy();
+  });
+
+  it('ana kabukta menü, çipler ve Takip et vardır', async () => {
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
+    expect(screen.getByLabelText('Menüyü aç')).toBeTruthy();
+    expect(screen.getByText('Tümü')).toBeTruthy();
+    expect(screen.getAllByText('Takip et').length).toBeGreaterThan(0);
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
 
-  it('tema değiştirilebilir', async () => {
-    await render(<HomeScreen />);
-    expect(screen.getByText('Aydınlık tema')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Temayı değiştir'));
-    expect(screen.getByText('Karanlık tema')).toBeTruthy();
+  it('çekmece faz maddeleri ile görsel grupları birlikte gösterir', async () => {
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByLabelText('Menüyü aç'));
+    expect(screen.getByText('ÖĞREN')).toBeTruthy();
+    expect(screen.getByText('Kataloglar')).toBeTruthy();
+    expect(screen.getByText('Ders Notları')).toBeTruthy();
+    expect(screen.getByText('Sigi hakkı bugün')).toBeTruthy();
+    expect(screen.getByText('Açık · Koyu')).toBeTruthy();
+    await fireEvent.press(screen.getAllByLabelText('Menüyü kapat')[0]);
+    expect(useAppStore.getState().drawerOpen).toBe(false);
+  });
+
+  it('bilinmeyen dil İngilizceye düşer', () => {
+    expect(t('de', 'follow')).toBe('Follow');
+  });
+
+  it('320 px genişlikte ana eylemler görünür kalır', async () => {
+    mockedDimensions.mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 });
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
+    expect(screen.getByLabelText('Menüyü aç')).toBeTruthy();
+    expect(screen.getByLabelText('Ana sayfa')).toBeTruthy();
+    expect(screen.getByText('Tümü')).toBeTruthy();
+  });
+
+  it('döndürmede seçili çip korunur', async () => {
+    useAppStore.setState({ onboardingComplete: true });
+    const view = await render(<IndexScreen />);
+    await fireEvent.press(screen.getByLabelText('Vaka'));
+    mockedDimensions.mockReturnValue({ width: 844, height: 390, scale: 2, fontScale: 1 });
+    await view.rerender(<IndexScreen />);
+    expect(useAppStore.getState().feedChip).toBe('case');
+  });
+
+  it('dokunma hedefleri 44 yüksekliğindedir', async () => {
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
+    const menu = screen.getByLabelText('Menüyü aç');
+    expect(menu.props.style).toEqual(expect.objectContaining({ minWidth: 44, minHeight: 44 }));
+  });
+
+  it('yükleniyor durumunu gösterir', async () => {
+    useAppStore.setState({ onboardingComplete: true, screenStatus: 'loading' });
+    await render(<IndexScreen />);
+    expect(screen.getAllByText('Yükleniyor').length).toBeGreaterThan(0);
+  });
+
+  it('hata durumunda yeniden dene gösterir', async () => {
+    useAppStore.setState({ onboardingComplete: true, screenStatus: 'error' });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Bir sorun oluştu')).toBeTruthy();
+    expect(screen.getByText('Yeniden dene')).toBeTruthy();
+  });
+
+  it('çevrimdışı durumunu gösterir', async () => {
+    useAppStore.setState({ onboardingComplete: true, screenStatus: 'offline' });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Çevrimdışısınız')).toBeTruthy();
+  });
+
+  it('boş içerik durumunu gösterir', async () => {
+    useAppStore.setState({ onboardingComplete: true, feedChip: 'article', screenStatus: 'ready' });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Henüz içerik yok')).toBeTruthy();
+  });
+
+  it('çekmece klavye ve kapat düğmesiyle kapanır', async () => {
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByLabelText('Menüyü aç'));
+    expect(screen.getByText('Kataloglar')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Menüyü kapat'));
+    await waitFor(() => {
+      expect(useAppStore.getState().drawerOpen).toBe(false);
+    });
+  });
+
+  it('profil ekranı tasarım alanlarını gösterir', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'profile' });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Ayşe Yılmaz')).toBeTruthy();
+    expect(screen.getByText('@ayse_med')).toBeTruthy();
+    expect(screen.getByText('Profili düzenle')).toBeTruthy();
+    expect(screen.getByText('Doğrulamayı yönet')).toBeTruthy();
+    expect(screen.getByText('Ayarlar ve gizlilik')).toBeTruthy();
+  });
+
+  it('oturum yoksa giriş ekranını gösterir', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: false, profile: null });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Giriş yap')).toBeTruthy();
+    });
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
+  it('silme işlemi açık onay ister', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'settings' });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByText('Hesabı sil'));
+    expect(screen.getByText('Silme talebi 30 gün geri alınabilir. Onaylıyor musunuz?')).toBeTruthy();
   });
 });
