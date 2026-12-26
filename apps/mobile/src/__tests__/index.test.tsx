@@ -1485,3 +1485,141 @@ describe('Faz 17 çalışan araçları', () => {
     expect(screen.getAllByText(/key-fim yok/).length).toBeGreaterThan(0);
   });
 });
+
+describe('Faz 18 haber ve fırsat', () => {
+  beforeEach(() => {
+    cleanup();
+    resetStore();
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  function radarFetch() {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/news')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'news-tr-hygiene',
+                title: 'El hijyeni hatırlatması güncellendi',
+                sourceName: 'MEDSIGHT Eğitim Kaynağı',
+                sourceUrl: 'https://example.edu/news/hand-hygiene',
+                publishedLabel: '20 Ara 2026 11:00',
+                verified: true,
+                sponsored: false,
+                labeledSponsored: false,
+                lang: 'tr',
+                translationSummary: false,
+              },
+              {
+                id: 'news-sponsored',
+                title: 'Kampüs eğitim fuarı duyurusu',
+                sourceName: 'MEDSIGHT Duyuru',
+                sourceUrl: 'https://example.edu/news/campus-fair',
+                publishedLabel: '15 Ara 2026 13:00',
+                verified: true,
+                sponsored: true,
+                labeledSponsored: true,
+                lang: 'tr',
+                translationSummary: false,
+              },
+            ],
+            nextCursor: null,
+            sources: ['MEDSIGHT Eğitim Kaynağı', 'MEDSIGHT Duyuru'],
+          }),
+        };
+      }
+      if (url.includes('/opportunities/') && url.includes('/calendar')) {
+        return { ok: false, status: 422, json: async () => ({ error: 'Son başvuru tarihi geçmiş.' }) };
+      }
+      if (url.includes('/opportunities')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'opp-burs-abroad',
+                title: 'Hemşirelik yaz bursu',
+                institution: 'Örnek Üniversite',
+                country: 'DE',
+                kind: 'burs',
+                scope: 'yurt_disi',
+                sourceUrl: 'https://example.edu/opp/nursing-grant',
+                verified: true,
+                sponsored: false,
+                labeledSponsored: false,
+                deadlineLabel: '1 Mar 2027 22:00',
+                expired: false,
+              },
+              {
+                id: 'opp-expired',
+                title: 'Kapanmış başvuru bursu',
+                institution: 'Örnek Kurum',
+                country: 'TR',
+                kind: 'burs',
+                scope: 'yurt_ici',
+                sourceUrl: 'https://example.edu/opp/closed-grant',
+                verified: true,
+                sponsored: false,
+                labeledSponsored: false,
+                deadlineLabel: '1 Kas 2026 23:59',
+                expired: true,
+              },
+            ],
+            nextCursor: null,
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+  }
+
+  it('haberlerde doğrulama ve sponsor etiketini gösterir', async () => {
+    radarFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'news' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('El hijyeni hatırlatması güncellendi')).toBeTruthy();
+    expect(screen.getByText('Kaynak doğrulandı')).toBeTruthy();
+    expect(screen.getByText('Sponsorlu')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+    expect(screen.getByLabelText('Tümü')).toBeTruthy();
+    expect(screen.getByLabelText('Yurt içi')).toBeTruthy();
+    expect(screen.getByLabelText('Yurt dışı')).toBeTruthy();
+    expect(screen.getByLabelText('Bölümüm')).toBeTruthy();
+  });
+
+  it('fırsatlarımda tür filtresi olmadan tüm kartları gösterir', async () => {
+    radarFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'opportunities' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Hemşirelik yaz bursu')).toBeTruthy();
+    expect(screen.getAllByText('Burs').length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('Bölümüm')).toBeNull();
+    expect(screen.getByText('Son başvuru tarihi geçmiş.')).toBeTruthy();
+  });
+
+  it('bildirim izni reddedilince haber listesi durur', async () => {
+    radarFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'news' });
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByLabelText('Bildirim iznini reddet'));
+    expect(await screen.findByText('İzin verilmedi; uygulama çalışmaya devam eder.')).toBeTruthy();
+    expect(screen.getByText('El hijyeni hatırlatması güncellendi')).toBeTruthy();
+  });
+
+  it('%200 yazıda haber başlığı görünür kalır', async () => {
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+    radarFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'news' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('El hijyeni hatırlatması güncellendi')).toBeTruthy();
+  });
+});

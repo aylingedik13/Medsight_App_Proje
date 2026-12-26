@@ -102,3 +102,8 @@
 | 2026-12-26 | 17 | Devir notu ve meslektaş paylaşımı hasta adı, protokol, TCKN veya telefon görünce fail-closed reddedilir; gerekçede yalnızca kategori döner | Hasta kimliği girilemez |
 | 2026-12-26 | 17 | Telaffuz cihaz sesi izni ister. İzin yoksa veya dil desteklenmiyorsa yazılı telaffuz gösterilir; ücretli TTS yoktur | Maliyet kuralı ve güvenli geri dönüş |
 | 2026-12-26 | 17 | Sık işler ana sayfa kısayoluyla bir, çekmeceyle iki dokunuşta açılır. Docker yokken bellek deposu kullanılır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Bitti ölçütü ve yerel ortam |
+| 2026-12-26 | 18 | FINSIGHT sözleşmesi yokken mock adapter kullanılır; canlı tarama ağı kapalıdır | Açık konu: API ve veri sahibi tanımsız |
+| 2026-12-26 | 18 | Kaynağı doğrulanmayan veya https bağlantısı olmayan haber/fırsat yayınlanmaz. Sponsorlu içerik etiketsiz çıkamaz | Fail-closed kaynak ve bitti ölçütü |
+| 2026-12-26 | 18 | Haberler tek ekranda yurt içi/yurt dışı, kaynak ve branş filtresi taşır. Fırsatlarım ayrı menüdür; Burs/Staj/Konferans yalnızca kart etiketidir | Faz 18 menü kuralı; koyu fırsat görselindeki süzgeç çubuğu uygulanmaz |
+| 2026-12-26 | 18 | Bildirim ve takvim izni uygulama içinde sorulur. `expo-notifications` ve `expo-calendar` teknoloji listesinde olmadığı için native izin paketi eklenmez. İzin reddedilince listeler açık kalır | Sürüm kuralı ve izin reddi |
+| 2026-12-26 | 18 | Docker yokken radar bellek deposundadır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 18 mobil adımı |

@@ -3,6 +3,7 @@ import { Redis } from 'ioredis';
 import { EnvValidationError, loadEnv, paidFeaturesAllowed } from '@medsight/shared';
 import { canRunJob, HEALTH_QUEUE } from './queue.ts';
 import { runPoolQualityJob } from './sigi-hourly.ts';
+import { runRadarHourlyScan } from './radar-hourly.ts';
 
 async function main(): Promise<void> {
   let env;
@@ -24,6 +25,7 @@ async function main(): Promise<void> {
 
   const hourly = setInterval(() => {
     runPoolQualityJob([]);
+    runRadarHourlyScan();
   }, 60 * 60 * 1000);
 
   const worker = new Worker(

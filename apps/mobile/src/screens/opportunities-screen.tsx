@@ -1,0 +1,203 @@
+import { radius, spacing, type ThemeTokens } from '@medsight/shared';
+import { useCallback, useEffect, useState } from 'react';
+import { FlatList, Linking, View } from 'react-native';
+
+import { apiFetch } from '@/auth/session';
+import { AppButton } from '@/components/ui/app-button';
+import { AppText } from '@/components/ui/app-text';
+import { ScreenState } from '@/components/ui/screen-state';
+import { useCopy } from '@/i18n/use-copy';
+import { nextPermission, type RadarPermission } from '@/radar/permissions';
+import { useAppStore } from '@/state/app-store';
+
+type OpportunityItem = {
+  id: string;
+  title: string;
+  institution?: string;
+  country: string;
+  kind: 'burs' | 'staj' | 'konferans';
+  scope: 'yurt_ici' | 'yurt_disi';
+  sourceUrl: string;
+  verified: boolean;
+  sponsored: boolean;
+  labeledSponsored: boolean;
+  deadlineLabel: string | null;
+  expired: boolean;
+};
+
+export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
+  const { t } = useCopy();
+  const connection = useAppStore((state) => state.connection);
+  const authenticated = useAppStore((state) => state.authenticated);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
+  const [items, setItems] = useState<OpportunityItem[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [calendarPermission, setCalendarPermission] = useState<RadarPermission>('unknown');
+  const [message, setMessage] = useState<string | null>(null);
+
+  const load = useCallback(
+    async (nextCursor?: string | null) => {
+      if (connection === 'offline') {
+        setStatus('offline');
+        return;
+      }
+      if (!authenticated) {
+        setStatus('error');
+        setMessage(t('oppNeedLogin'));
+        return;
+      }
+      if (!nextCursor) setStatus('loading');
+      try {
+        const params = new URLSearchParams({ timeZone: 'Europe/Istanbul' });
+        if (nextCursor) params.set('cursor', nextCursor);
+        const response = await apiFetch(`/opportunities?${params.toString()}`);
+        if (!response.ok) {
+          setStatus('error');
+          return;
+        }
+        const body = (await response.json()) as { items?: OpportunityItem[]; nextCursor?: string | null };
+        const nextItems = body.items ?? [];
+        setItems((current) => (nextCursor ? [...current, ...nextItems] : nextItems));
+        setCursor(body.nextCursor ?? null);
+        setStatus(nextItems.length === 0 && !nextCursor ? 'empty' : 'ready');
+      } catch {
+        setStatus('error');
+      }
+    },
+    [authenticated, connection, t],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function saveCalendarPermission(allow: boolean) {
+    const next = nextPermission(calendarPermission, allow);
+    setCalendarPermission(next);
+    if (next === 'denied') setMessage(t('radarPermissionDenied'));
+    await apiFetch('/radar/prefs', {
+      method: 'PUT',
+      body: JSON.stringify({
+        schema_version: 1,
+        newsEnabled: true,
+        opportunityEnabled: true,
+        notifyPermission: 'unknown',
+        calendarPermission: next,
+      }),
+    });
+  }
+
+  async function addCalendar(item: OpportunityItem) {
+    if (item.expired) {
+      setMessage(t('oppDeadlinePassed'));
+      return;
+    }
+    const response = await apiFetch(`/opportunities/${item.id}/calendar`, {
+      method: 'POST',
+      body: JSON.stringify({ schema_version: 1, timeZone: 'Europe/Istanbul' }),
+    });
+    if (response.status === 422) {
+      setMessage(t('oppDeadlinePassed'));
+      return;
+    }
+    if (!response.ok) {
+      setMessage(t('errorBody'));
+      return;
+    }
+    const body = (await response.json()) as { added?: boolean; reason?: string };
+    setMessage(body.added ? t('oppCalendarAdded') : t('radarPermissionDenied'));
+  }
+
+  if (status !== 'ready' && status !== 'empty') {
+    return (
+      <View style={{ flex: 1, backgroundColor: tokens.bg }}>
+        <ScreenState tokens={tokens} status={status} onRetry={() => void load()} />
+        {message ? (
+          <AppText tokens={tokens} style={{ padding: spacing.lg }}>
+            {message}
+          </AppText>
+        ) : null}
+      </View>
+    );
+  }
+
+  return (
+    <FlatList
+      data={items}
+      keyExtractor={(item) => item.id}
+      style={{ flex: 1, backgroundColor: tokens.bg }}
+      contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
+      ListHeaderComponent={
+        <View style={{ gap: spacing.md }}>
+          <AppText tokens={tokens} size="lg" weight="bold">
+            {t('opportunities')}
+          </AppText>
+          <View style={{ padding: spacing.md, borderRadius: radius.md, backgroundColor: tokens.warningBg }}>
+            <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.warningText }}>
+              {t('educationWarning')}
+            </AppText>
+          </View>
+          {calendarPermission === 'unknown' ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <AppButton tokens={tokens} label={t('radarCalendarAsk')} onPress={() => void saveCalendarPermission(true)} />
+              <AppButton
+                tokens={tokens}
+                variant="secondary"
+                label={t('radarCalendarDeny')}
+                onPress={() => void saveCalendarPermission(false)}
+              />
+            </View>
+          ) : null}
+          {message ? <AppText tokens={tokens}>{message}</AppText> : null}
+        </View>
+      }
+      ListEmptyComponent={
+        <AppText tokens={tokens} tone="muted">
+          {t('oppEmpty')}
+        </AppText>
+      }
+      ListFooterComponent={
+        cursor ? <AppButton tokens={tokens} variant="secondary" label={t('feedLoadMore')} onPress={() => void load(cursor)} /> : undefined
+      }
+      renderItem={({ item }) => (
+        <View style={{ backgroundColor: tokens.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm }}>
+          <AppText tokens={tokens} weight="semibold">
+            {item.title}
+          </AppText>
+          <AppText tokens={tokens} size="sm" tone="muted">
+            {item.institution} · {item.country}
+          </AppText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {item.sponsored && item.labeledSponsored ? (
+              <AppText tokens={tokens} size="sm" weight="semibold">
+                {t('radarSponsored')}
+              </AppText>
+            ) : (
+              <AppText tokens={tokens} size="sm" weight="semibold">
+                {t('radarVerified')}
+              </AppText>
+            )}
+            <AppText tokens={tokens} size="sm">
+              {item.scope === 'yurt_ici' ? t('oppScopeDomestic') : t('oppScopeAbroad')}
+            </AppText>
+            <AppText tokens={tokens} size="sm">
+              {item.kind === 'burs' ? t('oppKindBurs') : item.kind === 'staj' ? t('oppKindStaj') : t('oppKindKonferans')}
+            </AppText>
+          </View>
+          <AppText tokens={tokens} size="sm">
+            {t('oppDeadline')}: {item.deadlineLabel}
+          </AppText>
+          {item.expired ? (
+            <AppText tokens={tokens} size="sm" weight="semibold">
+              {t('oppDeadlinePassed')}
+            </AppText>
+          ) : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            <AppButton tokens={tokens} variant="secondary" label={t('oppAddCalendar')} onPress={() => void addCalendar(item)} />
+            <AppButton tokens={tokens} variant="secondary" label={t('radarOpenSource')} onPress={() => void Linking.openURL(item.sourceUrl)} />
+          </View>
+        </View>
+      )}
+    />
+  );
+}

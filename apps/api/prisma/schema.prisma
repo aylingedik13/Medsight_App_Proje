@@ -328,3 +328,55 @@ model StaffColleaguePost {
   @@index([ownerId])
   @@map("staff_colleague_posts")
 }
+
+model RadarItem {
+  id               String    @id
+  fingerprint      String
+  channel          String
+  kind             String
+  title            String
+  sourceName       String    @map("source_name")
+  sourceUrl        String    @map("source_url")
+  publishedAt      DateTime  @map("published_at")
+  country          String
+  scope            String
+  branch           String
+  lang             String
+  verified         Boolean
+  sponsored        Boolean
+  labeledSponsored Boolean   @map("labeled_sponsored")
+  institution      String?
+  deadlineAt       DateTime? @map("deadline_at")
+  timeZone         String    @map("time_zone")
+
+  @@unique([fingerprint, sourceUrl])
+  @@map("radar_items")
+}
+
+model RadarPref {
+  ownerId             String  @id @map("owner_id")
+  newsEnabled         Boolean @map("news_enabled")
+  opportunityEnabled  Boolean @map("opportunity_enabled")
+  notifyPermission    String  @map("notify_permission")
+  calendarPermission  String  @map("calendar_permission")
+
+  @@map("radar_prefs")
+}
+
+model RadarNotifyLog {
+  ownerId   String   @map("owner_id")
+  itemId    String   @map("item_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([ownerId, itemId])
+  @@map("radar_notify_log")
+}
+
+model RadarCalendarAdd {
+  ownerId   String   @map("owner_id")
+  itemId    String   @map("item_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([ownerId, itemId])
+  @@map("radar_calendar_adds")
+}

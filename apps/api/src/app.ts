@@ -38,6 +38,8 @@ import { registerCaseRoutes } from './cases/routes.ts';
 import { createCaseService, type CaseService } from './cases/service.ts';
 import { registerStaffRoutes } from './staff/routes.ts';
 import { createStaffService, type StaffService } from './staff/service.ts';
+import { registerRadarRoutes } from './radar/routes.ts';
+import { createRadarService, type RadarService } from './radar/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -55,6 +57,7 @@ export type AppDeps = HealthDeps & {
   feed?: FeedService;
   cases?: CaseService;
   staff?: StaffService;
+  radar?: RadarService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -249,6 +252,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     staff.deleteByOwner(userId);
   };
   await registerStaffRoutes(app, staff);
+  const radar = deps.radar ?? createRadarService({ identity });
+  const purgeStaff = purgePersonal.run;
+  purgePersonal.run = (userId) => {
+    purgeStaff?.(userId);
+    radar.deleteByOwner(userId);
+  };
+  await registerRadarRoutes(app, radar);
 
   app.get('/health', async (_request, reply) => {
     const result = await checkHealth(deps);

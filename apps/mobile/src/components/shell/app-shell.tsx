@@ -20,6 +20,8 @@ import { SigiScreen } from '@/screens/sigi-screen';
 import { AnatomyStudioScreen } from '@/screens/anatomy-studio-screen';
 import { CasesScreen } from '@/screens/cases-screen';
 import { StaffToolsScreen } from '@/screens/staff-tools-screen';
+import { NewsScreen } from '@/screens/news-screen';
+import { OpportunitiesScreen } from '@/screens/opportunities-screen';
 import { useAppStore } from '@/state/app-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { getNotesVault } from '@/vault/runtime';
@@ -88,6 +90,8 @@ export function AppShell() {
   else if (route === 'pool') body = <PoolScreen tokens={tokens} />;
   else if (route === 'cases') body = <CasesScreen tokens={tokens} />;
   else if (route === 'staffTools') body = <StaffToolsScreen tokens={tokens} />;
+  else if (route === 'news') body = <NewsScreen tokens={tokens} />;
+  else if (route === 'opportunities') body = <OpportunitiesScreen tokens={tokens} />;
   else if (route !== 'home') {
     body = <PlaceholderScreen tokens={tokens} titleKey={placeholderTitle[route] ?? 'home'} />;
   }
