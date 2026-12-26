@@ -30,6 +30,8 @@ import { registerStudyRoutes } from './study/routes.ts';
 import { createStudyService, type StudyService } from './study/service.ts';
 import { registerAnatomyRoutes } from './anatomy/routes.ts';
 import { createAnatomyService, type AnatomyService } from './anatomy/service.ts';
+import { registerReliefRoutes } from './relief/routes.ts';
+import { createReliefService, type ReliefService } from './relief/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -43,6 +45,7 @@ export type AppDeps = HealthDeps & {
   sigi?: SigiService;
   study?: StudyService;
   anatomy?: AnatomyService;
+  relief?: ReliefService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -136,6 +139,20 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     anatomy.deleteByOwner(userId);
   };
   await registerAnatomyRoutes(app, anatomy);
+  const relief =
+    deps.relief ??
+    createReliefService({
+      identity,
+      cost,
+      ocr: deps.ocr ?? createMockOcrAdapter(),
+      faces: deps.faces ?? createMockFaceAdapter(),
+    });
+  const purgeAnatomy = purgePersonal.run;
+  purgePersonal.run = (userId) => {
+    purgeAnatomy?.(userId);
+    relief.deleteByOwner(userId);
+  };
+  await registerReliefRoutes(app, relief);
 
   app.get('/admin/cost', async (request, reply) => {
     try {

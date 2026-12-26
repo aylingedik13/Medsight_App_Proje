@@ -21,6 +21,7 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
+import { ReliefPanel } from '@/screens/relief-panel';
 import { useAppStore } from '@/state/app-store';
 
 const layerLabelKey = {
@@ -158,6 +159,7 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
           {t('educationWarning')}
         </AppText>
         <AppText tokens={tokens}>{query ? t('anatomyNoModel') : t('anatomyEmpty')}</AppText>
+        <ReliefPanel tokens={tokens} />
       </ScrollView>
     );
   }
@@ -385,6 +387,7 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
           {t('readOnlyCache')}
         </AppText>
       ) : null}
+      <ReliefPanel tokens={tokens} />
     </ScrollView>
   );
 }

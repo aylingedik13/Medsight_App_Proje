@@ -1,5 +1,7 @@
 # Durum
 
+Faz 13 2D-to-3D deneysel akışı kuruldu: tahta fotoğrafı, görsel veya PDF kuyrukta kabartma sahneye çevrilir; oran ve güven skoru gösterilir; sonuç “Yaklaşık görselleştirme” etiketlidir ve anatomik referans değildir. PII/yüz kapısı, iptal, zaman aşımı ve günlük kota vardır.
+
 Faz 12 3D anatomi stüdyosu kuruldu: lisanslı kalp şeması, katman ve opaklık, iğne notları, sahne kaydı, konu eşlemesi ve 2D yedek görünüm. Eşleşen doğrulanmış model yoksa 3D açılmaz. Sigi yanlış yanıtta ilgili sahneyi açar.
 
 Faz 11 akıllı not ve slayt özeti kuruldu: PDF/slayt seçici, kuyrukta iptal edilebilir özet, sayfa referanslı kontrol kartları, kilit kavramlar, terim seçimi ve Notlarım’dan aralıklı tekrar. Ders dosyası kişisel kalır.

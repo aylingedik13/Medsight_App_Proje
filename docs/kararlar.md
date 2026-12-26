@@ -80,3 +80,7 @@
 | 2026-12-26 | 12 | WebGL yokken veya zayıf cihazda 2D yedek görünüm kullanılır. three/expo-gl gerçek cihazda 30 fps ölçülmeden varsayılan yapılmaz | Performans hedefi ve bu makinede cihaz yok |
 | 2026-12-26 | 12 | Kalp modeli MEDSIGHT eğitim şemasıdır, lisans CC0-1.0. Katman, opaklık, iğne ve sahne kaydı sahibine aittir | Lisans kaydı kuralı |
 | 2026-12-26 | 12 | Sigi yanlış yanıtta konu eşleşirse ilgili sahneyi açar. Slayt özeti, kart ve terim seçimi Faz 11 hattını kullanır; her madde sayfaya bağlıdır | Faz 12 kapsamı mevcut özet hattını yeniden kullanır |
+| 2026-12-26 | 13 | 2D-to-3D deneyseldir: kabartma sahne kuyrukta üretilir, “Yaklaşık görselleştirme” etiketi taşır ve anatomik referans sayılmaz | Açık konu: tek görselden gerçek derinlik çıkmaz |
+| 2026-12-26 | 13 | Girdi PII kapısından geçer; yüz, belirsiz OCR veya kişisel veri fail-closed reddedilir. Düşük güvende sonuç sunulmaz | Güvenlik, görsel kaliteden önce gelir |
+| 2026-12-26 | 13 | Günlük kota 3, iş başı tahmini 0,02 USD, iş başı tavan 0,05 USD. Kota dolunca iş kuyruğa alınmaz. Üretim yerelde mock’tur | Maliyet kuralı; ücretli özellik sınırlı başlar |
+| 2026-12-26 | 13 | Gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 13 mobil adımı |

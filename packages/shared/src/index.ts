@@ -452,3 +452,31 @@ export type {
   AnatomySaveInput,
   AnatomySceneState,
 } from './anatomy.ts';
+export {
+  RELIEF_APPROX_LABEL_EN,
+  RELIEF_APPROX_LABEL_TR,
+  RELIEF_CONFIDENCE_MIN,
+  RELIEF_DAILY_LIMIT,
+  RELIEF_GRID_SIZE,
+  RELIEF_JOB_COST_USD,
+  RELIEF_JOB_MAX_USD,
+  RELIEF_NOT_ANATOMY_EN,
+  RELIEF_NOT_ANATOMY_TR,
+  RELIEF_SCHEMA_VERSION,
+  buildReliefScene,
+  canPresentRelief,
+  estimateReliefConfidence,
+  inspectReliefInput,
+  pdfTextHint,
+  reliefApproxLabel,
+  reliefJobRequestSchema,
+  reliefJobStatuses,
+  reliefRejectReasons,
+} from './relief.ts';
+export type {
+  ReliefInspectResult,
+  ReliefJobRequest,
+  ReliefJobStatus,
+  ReliefRejectReason,
+  ReliefScene,
+} from './relief.ts';

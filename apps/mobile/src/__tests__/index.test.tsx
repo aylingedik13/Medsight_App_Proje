@@ -1150,4 +1150,13 @@ describe('Faz 11 ders notları', () => {
     await render(<IndexScreen />);
     expect(screen.getByText('Açık sahne yok. Doğrulanmış bir model seçin.')).toBeTruthy();
   });
+
+  it('yaklaşık görselleştirmeyi anatomik referans gibi sunmaz', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'lesson3d' });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Yaklaşık görselleştirme')).toBeTruthy();
+    expect(screen.getByText('Bu sonuç anatomik referans değildir.')).toBeTruthy();
+    expect(screen.getByText('Tahta fotoğrafı çek')).toBeTruthy();
+    expect(screen.getByText('Henüz yaklaşık sahne yok. Tahta fotoğrafı çekerek başlayın.')).toBeTruthy();
+  });
 });
