@@ -3,6 +3,7 @@ import {
   type BottomTabId,
   type FeedChipId,
   type Locale,
+  type StaffToolId,
   type ThemeName,
 } from '@medsight/shared';
 import { create } from 'zustand';
@@ -26,6 +27,7 @@ type AppState = {
   sigiAdminUpload: boolean;
   anatomySceneId: string | null;
   anatomyQuery: string;
+  staffTool: StaffToolId;
   authenticated: boolean;
   profile: {
     displayName: string;
@@ -63,6 +65,8 @@ type AppState = {
   setConnection: (connection: 'online' | 'offline') => void;
   setSigiAdminUpload: (enabled: boolean) => void;
   setAnatomyScene: (sceneId: string | null, query?: string) => void;
+  setStaffTool: (tool: StaffToolId) => void;
+  openStaffTool: (tool: StaffToolId) => void;
 };
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -80,6 +84,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   sigiAdminUpload: true,
   anatomySceneId: 'heart',
   anatomyQuery: 'kalp',
+  staffTool: 'guides',
   authenticated: false,
   profile: null,
   setAuthenticated: (authenticated) => set({ authenticated }),
@@ -126,4 +131,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   setConnection: (connection) => set({ connection }),
   setSigiAdminUpload: (sigiAdminUpload) => set({ sigiAdminUpload }),
   setAnatomyScene: (anatomySceneId, anatomyQuery = '') => set({ anatomySceneId, anatomyQuery }),
+  setStaffTool: (staffTool) => set({ staffTool }),
+  openStaffTool: (staffTool) => set({ staffTool, route: 'staffTools', drawerOpen: false }),
 }));

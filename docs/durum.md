@@ -1,5 +1,7 @@
 # Durum
 
+Faz 17 çalışan araçları kuruldu: kurum/sürüm/tarihli rehber taraması, kimliksiz vardiya devri, meslektaş soru-görüş paylaşımı, mesleki gündem ve bölgeye göre kültürel rehber. Süresi geçmiş rehber uyarılır; devir notuna ad veya protokol yazılamaz; desteklenmeyen dilde yazılı telaffuz gösterilir. Sık işler ana sayfadan bir dokunuşla açılır.
+
 Faz 16 vaka motoru kuruldu: sürümlü grafik, üç seviyeli kurgusal vaka, örnek çözüm, yıldız, paylaşım ve etiketli tartışma. Hemşirelik, eczacılık ve ebelik şablonları ile günlük çalışma özeti vardır. Taslak havuzdaki vaka raporundan üretilir, uzman onayı olmadan açılmaz.
 
 Faz 15 içerik paylaşımı ve moderasyon akışı kuruldu: standart ilan durumu, teslimat güvenlik listesi, tek dokunuşla şikâyet ve engelleme ekranları, profil şikâyetinde içerik gizleme ve kayıtlı uyarı. İlan ve alıcı-satıcı mesajı güvenlik onayı olmadan gitmez.

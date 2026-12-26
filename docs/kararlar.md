@@ -98,3 +98,7 @@
 | 2026-12-26 | 16 | Vakalar kurgusaldır. Taslak `vaka_raporu` kaydından üretilir, kimlik ayrıntısı taşınmaz, uzman onayı olmadan açılmaz | Uydurma vaka ve kimlik sızıntısı yasağı |
 | 2026-12-26 | 16 | Tartışma yorumu etiket ister: Temel Bilim/Anatomi, Süreç ve Takip, Alternatif Yaklaşım, Kaynak/Literatür | Etiketli bakış açıları |
 | 2026-12-26 | 16 | Docker yokken vaka motoru bellek deposundadır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 16 mobil adımı |
+| 2026-12-26 | 17 | Rehber kartında kurum, sürüm ve tarih durur; süresi geçen kayıt uyarı taşır, gizlenmez | Çalışan güncel olmayan protokolü fark etsin |
+| 2026-12-26 | 17 | Devir notu ve meslektaş paylaşımı hasta adı, protokol, TCKN veya telefon görünce fail-closed reddedilir; gerekçede yalnızca kategori döner | Hasta kimliği girilemez |
+| 2026-12-26 | 17 | Telaffuz cihaz sesi izni ister. İzin yoksa veya dil desteklenmiyorsa yazılı telaffuz gösterilir; ücretli TTS yoktur | Maliyet kuralı ve güvenli geri dönüş |
+| 2026-12-26 | 17 | Sık işler ana sayfa kısayoluyla bir, çekmeceyle iki dokunuşta açılır. Docker yokken bellek deposu kullanılır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Bitti ölçütü ve yerel ortam |

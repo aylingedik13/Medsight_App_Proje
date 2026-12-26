@@ -60,6 +60,7 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
   const chip = useAppStore((state) => state.feedChip);
   const setFeedChip = useAppStore((state) => state.setFeedChip);
+  const openStaffTool = useAppStore((state) => state.openStaffTool);
   const status = useAppStore((state) => state.screenStatus);
   const setScreenStatus = useAppStore((state) => state.setScreenStatus);
   const connection = useAppStore((state) => state.connection);
@@ -336,6 +337,40 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
           <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.warningText }}>
             {t('educationWarning')}
           </AppText>
+        </View>
+
+        <View style={{ marginHorizontal: spacing.lg, gap: spacing.sm }}>
+          <AppText tokens={tokens} weight="semibold">
+            {t('staffQuickAccess')}
+          </AppText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {(
+              [
+                ['guides', 'staffGuides'],
+                ['handover', 'staffHandover'],
+                ['colleagues', 'staffColleagues'],
+                ['agenda', 'staffAgenda'],
+                ['culture', 'staffCulture'],
+              ] as const
+            ).map(([tool, key]) => (
+              <Pressable
+                key={tool}
+                accessibilityRole="button"
+                accessibilityLabel={t(key)}
+                onPress={() => openStaffTool(tool)}
+                style={{
+                  minHeight: touchTarget,
+                  minWidth: touchTarget,
+                  paddingHorizontal: spacing.md,
+                  borderRadius: radius.md,
+                  justifyContent: 'center',
+                  backgroundColor: tokens.surface,
+                }}
+              >
+                <AppText tokens={tokens}>{t(key)}</AppText>
+              </Pressable>
+            ))}
+          </View>
         </View>
 
         {profile?.role === 'admin' ? (

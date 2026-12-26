@@ -7,7 +7,7 @@ export const drawerGroups = [
   {
     id: 'practice',
     titleKey: 'groupPractice',
-    items: ['cases'],
+    items: ['cases', 'staffTools'],
   },
   {
     id: 'personal',
@@ -27,6 +27,7 @@ export const drawerItemIds = [
   'lesson3d',
   'articles',
   'cases',
+  'staffTools',
   'myNotes',
   'opportunities',
   'news',

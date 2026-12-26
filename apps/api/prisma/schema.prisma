@@ -306,3 +306,25 @@ model CaseSession {
   @@index([ownerId])
   @@map("case_sessions")
 }
+
+model StaffHandoverItem {
+  id        String   @id
+  ownerId   String   @map("owner_id")
+  task      String
+  done      Boolean
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@map("staff_handover_items")
+}
+
+model StaffColleaguePost {
+  id        String   @id
+  ownerId   String   @map("owner_id")
+  kind      String
+  text      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@map("staff_colleague_posts")
+}

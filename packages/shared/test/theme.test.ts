@@ -61,6 +61,7 @@ describe('çekmece maddeleri', () => {
       'lesson3d',
       'articles',
       'cases',
+      'staffTools',
       'myNotes',
       'opportunities',
       'news',

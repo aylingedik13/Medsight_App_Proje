@@ -19,6 +19,7 @@ import { SettingsScreen } from '@/screens/settings-screen';
 import { SigiScreen } from '@/screens/sigi-screen';
 import { AnatomyStudioScreen } from '@/screens/anatomy-studio-screen';
 import { CasesScreen } from '@/screens/cases-screen';
+import { StaffToolsScreen } from '@/screens/staff-tools-screen';
 import { useAppStore } from '@/state/app-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { getNotesVault } from '@/vault/runtime';
@@ -29,6 +30,7 @@ const placeholderTitle: Record<string, MessageKey> = {
   catalogs: 'catalogs',
   articles: 'articles',
   cases: 'cases',
+  staffTools: 'staffTools',
   myNotes: 'myNotes',
   opportunities: 'opportunities',
   news: 'news',
@@ -85,6 +87,7 @@ export function AppShell() {
   else if (route === 'myNotes') body = <NotesScreen tokens={tokens} />;
   else if (route === 'pool') body = <PoolScreen tokens={tokens} />;
   else if (route === 'cases') body = <CasesScreen tokens={tokens} />;
+  else if (route === 'staffTools') body = <StaffToolsScreen tokens={tokens} />;
   else if (route !== 'home') {
     body = <PlaceholderScreen tokens={tokens} titleKey={placeholderTitle[route] ?? 'home'} />;
   }
@@ -94,7 +97,7 @@ export function AppShell() {
       <View style={{ flex: 1, flexDirection: mode === 'side-panel' ? 'row' : 'column' }}>
         {mode === 'side-panel' ? <SidePanel tokens={tokens} /> : null}
         <View style={{ flex: 1 }}>
-          {route === 'myNotes' || route === 'sigi' || route === 'lectureNotes' || route === 'lesson3d' || route === 'cases' ? null : (
+          {route === 'myNotes' || route === 'sigi' || route === 'lectureNotes' || route === 'lesson3d' || route === 'cases' || route === 'staffTools' ? null : (
             <TopBar tokens={tokens} />
           )}
           {connection === 'offline' ? (

@@ -36,6 +36,8 @@ import { registerFeedRoutes } from './feed/routes.ts';
 import { createFeedService, type FeedService } from './feed/service.ts';
 import { registerCaseRoutes } from './cases/routes.ts';
 import { createCaseService, type CaseService } from './cases/service.ts';
+import { registerStaffRoutes } from './staff/routes.ts';
+import { createStaffService, type StaffService } from './staff/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -52,6 +54,7 @@ export type AppDeps = HealthDeps & {
   relief?: ReliefService;
   feed?: FeedService;
   cases?: CaseService;
+  staff?: StaffService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -239,6 +242,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     cases.deleteByOwner(userId);
   };
   await registerCaseRoutes(app, cases);
+  const staff = deps.staff ?? createStaffService({ identity });
+  const purgeCases = purgePersonal.run;
+  purgePersonal.run = (userId) => {
+    purgeCases?.(userId);
+    staff.deleteByOwner(userId);
+  };
+  await registerStaffRoutes(app, staff);
 
   app.get('/health', async (_request, reply) => {
     const result = await checkHealth(deps);

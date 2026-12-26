@@ -15,6 +15,7 @@ const itemGlyph: Record<string, GlyphName> = {
   lesson3d: 'lesson3d',
   articles: 'articles',
   cases: 'cases',
+  staffTools: 'cases',
   myNotes: 'myNotes',
   opportunities: 'opportunities',
   news: 'news',

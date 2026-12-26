@@ -81,6 +81,7 @@ function resetStore() {
     sigiAdminUpload: true,
     anatomySceneId: 'heart',
     anatomyQuery: 'kalp',
+    staffTool: 'guides',
     authenticated: true,
     profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
   });
@@ -1366,5 +1367,121 @@ describe('Faz 16 vaka', () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'cases' });
     await render(<IndexScreen />);
     expect(await screen.findByText('Yarıda kalan vakaya devam et')).toBeTruthy();
+  });
+});
+
+describe('Faz 17 çalışan araçları', () => {
+  beforeEach(() => {
+    cleanup();
+    resetStore();
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  function staffFetch() {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/staff/guides')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'guide-isolation-old',
+                title: 'İzolasyon önlemleri (eski sürüm)',
+                institution: 'MEDSIGHT Eğitim Kurulu',
+                version: '1.0',
+                publishedAt: '2023-01-10',
+                expired: true,
+                warning: 'Bu rehberin süresi geçmiş. Güncel sürümü kontrol edin.',
+                body: 'Arşiv',
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes('/staff/handover')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      if (url.includes('/staff/colleagues')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      if (url.includes('/staff/agenda')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      if (url.includes('/staff/culture')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'culture-marmara-unsupported',
+                region: 'marmara',
+                kind: 'deyim',
+                phrase: 'Keyfim yok',
+                meaning: 'Genel kırgınlık anlatımı olabilir; doğrulayın',
+                pronunciation: 'key-fim yok',
+                lang: 'und',
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+  }
+
+  it('süresi geçmiş rehber uyarısını gösterir', async () => {
+    staffFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'staffTools', staffTool: 'guides' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('İzolasyon önlemleri (eski sürüm)', {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.getByText(/Süresi geçmiş rehber/)).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
+  it('devir notunda kimlik engelini gösterir', async () => {
+    staffFetch();
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/staff/handover') && init?.method === 'POST') {
+        return { ok: false, status: 422, json: async () => ({ error: 'Devir notunda hasta kimliği olamaz.', categories: ['name'] }) };
+      }
+      if (url.includes('/staff/guides')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      if (url.includes('/staff/')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'staffTools', staffTool: 'handover' });
+    await render(<IndexScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Yapılacak iş', {}, { timeout: 8000 }), 'Hasta adı Ayşe');
+    await fireEvent.press(screen.getByText('Madde ekle'));
+    expect(await screen.findByText('Devir notunda hasta kimliği olamaz.')).toBeTruthy();
+  });
+
+  it('desteklenmeyen dilde yazılı telaffuza döner', async () => {
+    staffFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'staffTools', staffTool: 'culture' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Kültürel rehber')).toBeTruthy();
+    await fireEvent.press(await screen.findByLabelText('Marmara'));
+    expect(await screen.findByText('Keyfim yok')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Telaffuz için cihaz sesine izin ver'));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Telaffuz için cihaz sesine izin ver').props.accessibilityState).toEqual(
+        expect.objectContaining({ checked: true }),
+      );
+    });
+    await fireEvent.press(screen.getByLabelText('Telaffuz et'));
+    expect(await screen.findByText(/Bu dilde ses yok/)).toBeTruthy();
+    expect(screen.getAllByText(/key-fim yok/).length).toBeGreaterThan(0);
   });
 });
