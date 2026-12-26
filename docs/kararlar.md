@@ -58,3 +58,5 @@
 | 2026-12-25 | 08 | Havuza tam metin yerine `bilgi_karti` girer. PII gerekçesinde yalnızca kategori söylenir. Telifli ders kitabı veya slayt `onayli` olamaz | Fail-closed gizlilik ve telif |
 | 2026-12-25 | 08 | Aynı dosyanın bekleyen önerisi ve günlük katkı sınırı vardır. Geri çekilince havuz parçaları indeksten silinir | Tekrar gönderim ve silme hakkı |
 | 2026-12-25 | 08 | `/havuza-oner` rıza ister; `/havuz-isle` yalnızca 2FA’lı yöneticidedir. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 08 sohbet komutları |
+| 2026-12-26 | 02 | Kimlik deposu varsayılanı Postgres’tir. `ADMIN_EMAIL` ile eşleşen hesap 2FA kurulunca yönetici olur; e-posta koda yazılmaz ve loglanmaz | Hesaplar süreç yeniden başlayınca kaybolmasın; ilk yönetici ortamdan gelsin |
+| 2026-12-26 | 07 | Geçici yönetici yükleme: ilk kullanıcı (sahip) için açık; kapatma kararı sonra. Bayrak: SIGI_ADMIN_POOL_UPLOAD. | İlk sahip kurulumu |

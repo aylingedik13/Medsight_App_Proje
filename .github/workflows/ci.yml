@@ -43,7 +43,7 @@ jobs:
       PROD_MONTHLY_SPEND_CAP_USD: "50"
       PAID_FEATURES_ENABLED: "false"
       AUTH_SECRET: ci-auth-secret-key
-      IDENTITY_STORE: memory
+      IDENTITY_STORE: postgres
       SMS_PROVIDER: mock
     steps:
       - uses: actions/checkout@v5
@@ -58,6 +58,8 @@ jobs:
           cache: pnpm
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Identity schema
+        run: pnpm --filter @medsight/api exec prisma migrate deploy
       - name: Lint
         run: pnpm lint
       - name: Typecheck

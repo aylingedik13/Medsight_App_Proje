@@ -1,7 +1,11 @@
 import { loadEnv, EnvValidationError } from '@medsight/shared';
 import { buildApp } from './app.ts';
 import { createDatabasePool, createRedis, pingDatabase, pingRedis } from './db.ts';
-import { createMemoryStore } from './identity/memory-store.ts';
+import { createMemoryStore, type IdentityStore } from './identity/memory-store.ts';
+import {
+  createPostgresStore,
+  type PersistentIdentityStore,
+} from './identity/postgres-store.ts';
 import { createIdentityService } from './identity/service.ts';
 import { createMockSmsAdapter } from './identity/sms.ts';
 import { createMemoryAuditLog } from './privacy/audit.ts';
@@ -10,6 +14,10 @@ import { createNotesMemoryStore } from './notes/memory-store.ts';
 import { createNotesService } from './notes/service.ts';
 import { createMockLlmAdapter } from './sigi/llm.ts';
 import { createSigiService } from './sigi/service.ts';
+
+function isPersistentStore(store: IdentityStore | PersistentIdentityStore): store is PersistentIdentityStore {
+  return 'flush' in store;
+}
 
 async function main(): Promise<void> {
   let env;
@@ -21,13 +29,10 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  if (env.IDENTITY_STORE === 'postgres') {
-    console.error('IDENTITY_STORE=postgres bu ortamda henüz bağlı değil; memory kullanın.');
-    process.exit(1);
-  }
-
   const pool = createDatabasePool(env.DATABASE_URL);
   const redis = createRedis(env.REDIS_URL);
+  const identityStore: IdentityStore | PersistentIdentityStore =
+    env.IDENTITY_STORE === 'postgres' ? await createPostgresStore(pool) : createMemoryStore();
   const cost = createCostService({
     appEnv: env.APP_ENV,
     paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,
@@ -35,7 +40,8 @@ async function main(): Promise<void> {
   });
   const notesStore = createNotesMemoryStore();
   const purgePersonal: { run?: (userId: string) => void } = {};
-  const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter(), Date.now, {
+  const identity = createIdentityService(identityStore, createMockSmsAdapter(), Date.now, {
+    adminEmail: env.ADMIN_EMAIL,
     beforeSms: async (phone) => {
       await cost.runPaidCall({
         userId: `sms:${phone}`,
@@ -51,6 +57,7 @@ async function main(): Promise<void> {
       purgePersonal.run?.(userId);
     },
   });
+  identity.syncOwnerAdmin();
   const notes = createNotesService(notesStore, identity);
   const audit = createMemoryAuditLog();
   const sigi = createSigiService({
@@ -78,6 +85,12 @@ async function main(): Promise<void> {
     sigiDailyLimit: env.SIGI_DAILY_LIMIT,
     sigiAdminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
   });
+  if (isPersistentStore(identityStore)) {
+    app.addHook('onSend', async () => {
+      await identityStore.flush();
+    });
+    await identityStore.flush();
+  }
   const anonymizeTimer = setInterval(() => {
     void identity.anonymizeDueAccounts();
   }, 60_000);
@@ -88,6 +101,9 @@ async function main(): Promise<void> {
   const shutdown = async () => {
     clearInterval(anonymizeTimer);
     clearInterval(sigiHourly);
+    if (isPersistentStore(identityStore)) {
+      await identityStore.flush();
+    }
     await app.close();
     await pool.end();
     redis.disconnect();

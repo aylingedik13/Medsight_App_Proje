@@ -32,7 +32,17 @@ export const envSchema = z
     PROD_MONTHLY_SPEND_CAP_USD: positiveNumberFromEnv,
     PAID_FEATURES_ENABLED: booleanFromEnv,
     AUTH_SECRET: z.string().min(16, 'AUTH_SECRET en az 16 karakter olmalıdır'),
-    IDENTITY_STORE: z.enum(['memory', 'postgres']).optional().default('memory'),
+    IDENTITY_STORE: z.enum(['memory', 'postgres']).optional().default('postgres'),
+    ADMIN_EMAIL: z
+      .string()
+      .optional()
+      .transform((value) => {
+        const trimmed = value?.trim().toLowerCase() ?? '';
+        return trimmed.length > 0 ? trimmed : undefined;
+      })
+      .refine((value) => value === undefined || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), {
+        message: 'ADMIN_EMAIL geçersiz',
+      }),
     SMS_PROVIDER: z.enum(['mock']).optional().default('mock'),
     OCR_PROVIDER: z.enum(['mock']).optional().default('mock'),
     FACE_PROVIDER: z.enum(['mock']).optional().default('mock'),

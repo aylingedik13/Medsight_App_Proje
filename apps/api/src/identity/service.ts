@@ -78,8 +78,20 @@ export function createIdentityService(
     beforeSms?: (phone: string) => Promise<void>;
     onAnonymized?: (userId: string) => void;
     isActiveBranch?: (id: string) => boolean;
+    adminEmail?: string | undefined;
   },
 ) {
+  const adminEmail = hooks?.adminEmail?.trim().toLowerCase() || undefined;
+
+  function applyOwnerAdmin(user: UserRecord): UserRecord {
+    if (!adminEmail || !user.email || user.email !== adminEmail || !user.totpEnabled) {
+      return user;
+    }
+    if (user.role === 'admin') return user;
+    const next = { ...user, role: 'admin' as const };
+    store.updateUser(next);
+    return next;
+  }
   function assertActiveBranch(id: string) {
     const allowed = hooks?.isActiveBranch ? hooks.isActiveBranch(id) : true;
     if (!allowed) {
@@ -230,11 +242,12 @@ export function createIdentityService(
           throw new AuthError(GENERIC_AUTH_ERROR, 401);
         }
       }
-      const knownDevice = store.listSessions(active.id).some((session) => session.deviceId === parsed.deviceId && !session.revokedAt);
-      if (!knownDevice && store.listSessions(active.id).some((session) => !session.revokedAt)) {
-        revokeUserSessions(active.id);
+      const promoted = applyOwnerAdmin(store.getUserById(active.id) ?? active);
+      const knownDevice = store.listSessions(promoted.id).some((session) => session.deviceId === parsed.deviceId && !session.revokedAt);
+      if (!knownDevice && store.listSessions(promoted.id).some((session) => !session.revokedAt)) {
+        revokeUserSessions(promoted.id);
       }
-      return { profile: publicProfile(active), tokens: issueSession(active, parsed.deviceId) };
+      return { profile: publicProfile(promoted), tokens: issueSession(promoted, parsed.deviceId) };
     },
 
     async requestOtp(input: unknown) {
@@ -434,8 +447,9 @@ export function createIdentityService(
         tokenVersion: user.tokenVersion + 1,
       };
       store.updateUser(next);
+      const promoted = applyOwnerAdmin(next);
       revokeUserSessions(user.id);
-      return { recoveryCodes: recovery, tokens: issueSession(next, session.deviceId), profile: publicProfile(next) };
+      return { recoveryCodes: recovery, tokens: issueSession(promoted, session.deviceId), profile: publicProfile(promoted) };
     },
 
     freeze(accessToken: string | undefined) {
@@ -555,6 +569,12 @@ export function createIdentityService(
         throw new AuthError('Admin için 2FA zorunlu', 403);
       }
       store.updateUser({ ...user, role: 'admin' });
+    },
+
+    syncOwnerAdmin() {
+      for (const user of store.listUsers()) {
+        applyOwnerAdmin(user);
+      }
     },
 
     seedPrivateNote(userId: string, note: string) {
