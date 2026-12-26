@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto';
 import {
   createOtpCode,
   createRecoveryCodes,
+  buildTotpOtpauthUrl,
   createTotpSecret,
   hashPassword,
   hashToken,
@@ -31,6 +32,7 @@ import {
   verifyPassword,
   verifyTotp,
 } from './crypto.ts';
+import { totpQrPngDataUrl } from './totp-qr.ts';
 import type { IdentityStore } from './memory-store.ts';
 import type { SmsAdapter } from './sms.ts';
 import type { PublicProfile, SessionRecord, UserRecord } from './types.ts';
@@ -429,9 +431,14 @@ export function createIdentityService(
 
     setupTotp(accessToken: string | undefined) {
       const { user } = requireUser(accessToken);
+      if (user.totpEnabled) {
+        throw new AuthError('2FA zaten kurulu', 409);
+      }
       const secret = createTotpSecret();
       store.updateUser({ ...user, totpSecret: secret, totpEnabled: false });
-      return { secret };
+      const accountName = user.email ?? user.username;
+      const otpauthUrl = buildTotpOtpauthUrl(accountName, secret);
+      return { secret, otpauthUrl, qrDataUrl: totpQrPngDataUrl(otpauthUrl) };
     },
 
     async enableTotp(accessToken: string | undefined, code: string) {

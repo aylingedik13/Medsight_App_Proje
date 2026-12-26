@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { deleteRequestSchema, isReservedUsername, normalizeUsername, usernameSchema } from '../src/auth.ts';
+import {
+  deleteRequestSchema,
+  isReservedUsername,
+  normalizeUsername,
+  totpSetupResponseSchema,
+  usernameSchema,
+} from '../src/auth.ts';
 
 describe('kullanıcı adı', () => {
   it('ASCII adı küçük harfe indirger', () => {
@@ -21,5 +27,22 @@ describe('kullanıcı adı', () => {
   it('silme onayı 30 gün bilgisini ister', () => {
     expect(deleteRequestSchema.safeParse({ confirmed: true, acknowledgeGraceDays: 30 }).success).toBe(true);
     expect(deleteRequestSchema.safeParse({ confirmed: true }).success).toBe(false);
+  });
+
+  it('2FA kurulum yanıtında Base32 sır ister', () => {
+    expect(
+      totpSetupResponseSchema.safeParse({
+        secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        otpauthUrl: 'otpauth://totp/MEDSIGHT:ayse@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=MEDSIGHT',
+        qrDataUrl: 'data:image/png;base64,aaa',
+      }).success,
+    ).toBe(true);
+    expect(
+      totpSetupResponseSchema.safeParse({
+        secret: 'aa'.repeat(20),
+        otpauthUrl: 'otpauth://totp/MEDSIGHT:ayse@example.com?secret=aa&issuer=MEDSIGHT',
+        qrDataUrl: 'data:image/png;base64,aaa',
+      }).success,
+    ).toBe(false);
   });
 });

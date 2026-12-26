@@ -9,7 +9,7 @@ import {
   type ThemeTokens,
 } from '@medsight/shared';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { apiFetch, clearTokens, saveTokens } from '@/auth/session';
 import { BranchPicker } from '@/components/branch-picker';
@@ -41,6 +41,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [totpSecret, setTotpSecret] = useState<string | null>(null);
+  const [totpQr, setTotpQr] = useState<string | null>(null);
   const [totpCode, setTotpCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
@@ -154,11 +155,21 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
     setError(null);
     const response = await apiFetch('/auth/2fa/setup', { method: 'POST' });
     const body: unknown = await response.json();
-    if (!response.ok || !body || typeof body !== 'object' || !('secret' in body) || typeof body.secret !== 'string') {
+    if (
+      !response.ok ||
+      !body ||
+      typeof body !== 'object' ||
+      !('secret' in body) ||
+      typeof body.secret !== 'string' ||
+      !('qrDataUrl' in body) ||
+      typeof body.qrDataUrl !== 'string'
+    ) {
       setError(readError(body) ?? t('authGenericError'));
       return;
     }
     setTotpSecret(body.secret);
+    setTotpQr(body.qrDataUrl);
+    setTotpCode('');
   }
 
   async function enableTotp() {
@@ -340,8 +351,21 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
       <AppButton tokens={tokens} variant="secondary" label={t('enable2fa')} onPress={() => void startTotp()} />
       {totpSecret ? (
         <>
-          <AppText tokens={tokens}>
+          <AppText tokens={tokens} tone="muted">
+            {t('totpQrHint')}
+          </AppText>
+          {totpQr ? (
+            <Image
+              source={{ uri: totpQr }}
+              accessibilityLabel={t('totpQrLabel')}
+              style={{ width: 196, height: 196, backgroundColor: '#FFFFFF', alignSelf: 'center' }}
+            />
+          ) : null}
+          <AppText tokens={tokens} selectable>
             {t('totpSecretLabel')}: {totpSecret}
+          </AppText>
+          <AppText tokens={tokens} tone="muted">
+            {t('totpResetHint')}
           </AppText>
           <Field tokens={tokens} label={t('totpCode')} value={totpCode} onChange={setTotpCode} />
           <AppButton tokens={tokens} label={t('confirmTotp')} onPress={() => void enableTotp()} />

@@ -107,6 +107,12 @@ export const totpEnableSchema = z.object({
   code: z.string().trim().regex(/^[0-9]{6}$/),
 });
 
+export const totpSetupResponseSchema = z.object({
+  secret: z.string().regex(/^[A-Z2-7]{32}$/),
+  otpauthUrl: z.string().startsWith('otpauth://totp/'),
+  qrDataUrl: z.string().startsWith('data:image/png;base64,'),
+});
+
 export const unfreezeSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(1).max(128),

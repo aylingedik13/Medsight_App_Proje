@@ -3,6 +3,7 @@ import {
   refreshSchema,
   sessionParamsSchema,
   totpEnableSchema,
+  totpSetupResponseSchema,
 } from '@medsight/shared';
 import { z, ZodError } from 'zod';
 import { AuthError, type IdentityService } from './service.ts';
@@ -181,7 +182,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
 
   app.post('/auth/2fa/setup', async (request, reply) => {
     try {
-      return identity.setupTotp(bearer(request));
+      return totpSetupResponseSchema.parse(identity.setupTotp(bearer(request)));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);

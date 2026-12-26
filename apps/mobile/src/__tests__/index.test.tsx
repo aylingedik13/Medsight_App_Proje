@@ -298,6 +298,37 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Silme talebi 30 gün geri alınabilir. Onaylıyor musunuz?')).toBeTruthy();
   });
 
+  it('2FA kurulumunda Base32 anahtar ve QR gösterir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/2fa/setup')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+            otpauthUrl:
+              'otpauth://totp/MEDSIGHT:ayse@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=MEDSIGHT',
+            qrDataUrl: 'data:image/png;base64,aaa',
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ sessions: [] }),
+      };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'settings' });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByText('2FA kur'));
+    await waitFor(() => {
+      expect(screen.getByText('Kurulum anahtarı: GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ')).toBeTruthy();
+    });
+    expect(screen.getByLabelText('2FA QR kodu')).toBeTruthy();
+    expect(screen.queryByText(/^[0-9a-f]{40}$/)).toBeNull();
+  });
+
   it('havuz ekranında mobilde yalnızca durum görünür', async () => {
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

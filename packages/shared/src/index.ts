@@ -108,6 +108,7 @@ export {
   registerEmailSchema,
   sessionParamsSchema,
   totpEnableSchema,
+  totpSetupResponseSchema,
   unfreezeSchema,
   usernameSchema,
 } from './auth.ts';
