@@ -1,0 +1,18 @@
+title = "MEDSIGHT gitleaks"
+
+[extend]
+useDefault = true
+
+# RFC 6238 Appendix B public TOTP test secret. Allowed only in the three
+# unit tests that assert Base32 setup; generic-api-key stays enabled.
+[[allowlists]]
+description = "RFC 6238 public TOTP test secret in three unit test files"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''']
+paths = [
+  '''(^|[/\\])apps[/\\]api[/\\]test[/\\]totp\.test\.ts$''',
+  '''(^|[/\\])apps[/\\]mobile[/\\]src[/\\]__tests__[/\\]index\.test\.tsx$''',
+  '''(^|[/\\])packages[/\\]shared[/\\]test[/\\]auth\.test\.ts$''',
+]
