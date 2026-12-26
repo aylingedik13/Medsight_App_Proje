@@ -32,6 +32,8 @@ import { registerAnatomyRoutes } from './anatomy/routes.ts';
 import { createAnatomyService, type AnatomyService } from './anatomy/service.ts';
 import { registerReliefRoutes } from './relief/routes.ts';
 import { createReliefService, type ReliefService } from './relief/service.ts';
+import { registerFeedRoutes } from './feed/routes.ts';
+import { createFeedService, type FeedService } from './feed/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -46,6 +48,7 @@ export type AppDeps = HealthDeps & {
   study?: StudyService;
   anatomy?: AnatomyService;
   relief?: ReliefService;
+  feed?: FeedService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -185,10 +188,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   const uploads = createUploadStore();
+  const ocr = deps.ocr ?? createMockOcrAdapter();
+  const faces = deps.faces ?? createMockFaceAdapter();
   const gate = createPublishGate({
     uploads,
-    ocr: deps.ocr ?? createMockOcrAdapter(),
-    faces: deps.faces ?? createMockFaceAdapter(),
+    ocr,
+    faces,
     audit,
     cost,
   });
@@ -200,6 +205,22 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     cost,
     audit,
   });
+  const feed =
+    deps.feed ??
+    createFeedService({
+      identity,
+      uploads,
+      ocr,
+      faces,
+      cost,
+      audit,
+    });
+  const purgeRelief = purgePersonal.run;
+  purgePersonal.run = (userId) => {
+    purgeRelief?.(userId);
+    feed.deleteByOwner(userId);
+  };
+  await registerFeedRoutes(app, feed);
 
   app.get('/health', async (_request, reply) => {
     const result = await checkHealth(deps);

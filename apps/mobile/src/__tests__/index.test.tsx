@@ -15,6 +15,56 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 const mockedDimensions = useWindowDimensions as unknown as jest.Mock;
 
+function demoFeed(chip: string | null) {
+  const animation = {
+    schema_version: 1,
+    id: 'demo-post-anim01',
+    kind: 'animation',
+    title: 'Kardiyak fizyoloji animasyonu',
+    text: 'Kalp döngüsü eğitim örneği.',
+    author: {
+      id: 'demo-author-ayse',
+      username: 'ornek_hemsire',
+      displayName: 'Örnek Hemşire',
+      branch: 'nursing',
+      classYear: 2,
+      academicApproved: true,
+    },
+    likeCount: 0,
+    commentCount: 0,
+    saveCount: 0,
+    shareCount: 0,
+    liked: false,
+    saved: false,
+    following: false,
+    hasMedia: false,
+    sensitive: false,
+    piiCleared: true,
+    createdAt: 2,
+    visibility: 'visible',
+  };
+  const sampleCase = {
+    ...animation,
+    id: 'demo-post-case01',
+    kind: 'case',
+    title: 'Hassas görsel',
+    text: 'Hasta bilgisi içermediği doğrulandı.',
+    author: {
+      ...animation.author,
+      id: 'demo-author-mert',
+      username: 'ornek_ogrenci',
+      displayName: 'Örnek Öğrenci',
+      branch: 'medicine',
+      classYear: 4,
+    },
+    sensitive: true,
+    createdAt: 1,
+  };
+  const items =
+    chip === 'article' ? [] : chip === 'case' ? [sampleCase] : chip === 'animation' ? [animation] : [animation, sampleCase];
+  return { schema_version: 1, items, nextCursor: null };
+}
+
 function resetStore() {
   useAppStore.setState({
     locale: 'tr',
@@ -65,6 +115,21 @@ describe('Faz 01 kabuk', () => {
           ok: true,
           status: 200,
           json: async () => ({ schema_version: 1, events: [] }),
+        };
+      }
+      if (url.includes('/feed/stories')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ schema_version: 1, stories: [] }),
+        };
+      }
+      if (url.includes('/feed?') || url.endsWith('/feed')) {
+        const chip = url.includes('chip=') ? new URL(url, 'http://local.test').searchParams.get('chip') : 'all';
+        return {
+          ok: true,
+          status: 200,
+          json: async () => demoFeed(chip),
         };
       }
       if (url.includes('/sigi/pool/candidates')) {
@@ -160,7 +225,9 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('MEDSIGHT')).toBeTruthy();
     expect(screen.queryByText('Hemşirelik')).toBeNull();
     expect(screen.getByText('Tümü')).toBeTruthy();
-    expect(screen.getAllByText('Takip et').length).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(screen.getAllByText('Takip et').length).toBeGreaterThan(0);
+    });
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
 
@@ -233,7 +300,9 @@ describe('Faz 01 kabuk', () => {
   it('boş içerik durumunu gösterir', async () => {
     useAppStore.setState({ onboardingComplete: true, feedChip: 'article', screenStatus: 'ready' });
     await render(<IndexScreen />);
-    expect(screen.getByText('Henüz içerik yok')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText('Henüz içerik yok')).toBeTruthy();
+    });
   });
 
   it('çekmece klavye ve kapat düğmesiyle kapanır', async () => {
@@ -991,6 +1060,26 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Doğrulamayı yönet')).toBeTruthy();
     expect(screen.getByText('Ayarlar ve gizlilik')).toBeTruthy();
     expect(screen.getAllByLabelText('Profil').length).toBeGreaterThan(0);
+  });
+
+  it('akış kartında eğitim notu, kamera paylaşımı ve şikâyet vardır', async () => {
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getAllByText('Eğitim amaçlıdır; tanı veya tedavi değildir.').length).toBeGreaterThan(0);
+    });
+    expect(screen.getByText('Kamera ile paylaş')).toBeTruthy();
+    expect(screen.getByText('Galeriden paylaş')).toBeTruthy();
+    expect(screen.getAllByText('Şikâyet et').length).toBeGreaterThan(0);
+    expect(screen.getByText('Hikâyeler')).toBeTruthy();
+  });
+
+  it('yüzde 200 yazıda akış çipleri görünür kalır', async () => {
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Tümü')).toBeTruthy();
+    expect(screen.getByLabelText('Ana sayfa')).toBeTruthy();
   });
 });
 

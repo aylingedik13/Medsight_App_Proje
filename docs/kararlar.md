@@ -84,3 +84,9 @@
 | 2026-12-26 | 13 | Girdi PII kapısından geçer; yüz, belirsiz OCR veya kişisel veri fail-closed reddedilir. Düşük güvende sonuç sunulmaz | Güvenlik, görsel kaliteden önce gelir |
 | 2026-12-26 | 13 | Günlük kota 3, iş başı tahmini 0,02 USD, iş başı tavan 0,05 USD. Kota dolunca iş kuyruğa alınmaz. Üretim yerelde mock’tur | Maliyet kuralı; ücretli özellik sınırlı başlar |
 | 2026-12-26 | 13 | Gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 13 mobil adımı |
+| 2026-12-26 | 14 | İlk sürüm akışında yalnızca görsel paylaşılır; video depolama, yayın ve moderasyon maliyeti nedeniyle alınmaz | Açık konu ve maliyet kuralı |
+| 2026-12-26 | 14 | Metin, görsel, yorum, hikâye, ilan, mesaj ve düzenleme PII kapısından geçer; belirsiz OCR veya yüz fail-closed yayını keser | Filtrelenmemiş içerik hiçbir yoldan yayınlanamaz |
+| 2026-12-26 | 14 | Akademik onay rozeti istemci beyanından gelmez; yalnızca 2FA’lı yönetici elle verir | Sahte doğrulama olmasın |
+| 2026-12-26 | 14 | Şikâyet kategorileri Spam/Dolandırıcılık, PII, yanıltıcı sağlık bilgisi, taciz ve yasaklı üründür. Aynı kişi aynı içeriği bir kez şikâyet eder. PII şikâyeti veya 3 şikâyet içeriği incelemeye kadar gizler | Moderasyon kuyruğu |
+| 2026-12-26 | 14 | Engelleme ve sessize alma gönderi, ilan, yorum ve mesajı gizler. Mesajlaşma ürünü açık konudur; Faz 14 yalnızca engel denetimli asgari mesaj yolunu ekler | Engellenen kullanıcı mesajla ulaşamasın |
+| 2026-12-26 | 14 | Docker yokken akış bellek deposundadır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 14 mobil adımı |
