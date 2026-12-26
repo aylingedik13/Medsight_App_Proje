@@ -1,9 +1,11 @@
 import {
   FEED_BLOCK_MESSAGE,
   FEED_BLOCKED_MESSAGE,
+  FEED_CONDITION_REQUIRED_MESSAGE,
   FEED_CONSENT_MESSAGE,
   FEED_PAGE_SIZE,
   FEED_REPORT_DUP_MESSAGE,
+  FEED_SAFETY_REQUIRED_MESSAGE,
   FEED_SCHEMA_VERSION,
   FEED_VIDEO_MESSAGE,
   REPORT_HIDE_THRESHOLD,
@@ -27,6 +29,7 @@ import {
   isVideoMime,
   piiScanFailedClosed,
   reportKey,
+  safetyChecklistIds,
   scanModeration,
   shouldHideForReports,
   storyExpired,
@@ -35,6 +38,7 @@ import {
   type FeedPostView,
   type FeedStoryView,
   type FeedVisibility,
+  type ListingCondition,
   type ReportTarget,
 } from '@medsight/shared';
 import { randomUUID } from 'node:crypto';
@@ -112,6 +116,8 @@ type StoredListing = {
   authorId: string;
   title: string;
   text: string;
+  condition: ListingCondition;
+  defectNote: string;
   createdAt: number;
   visibility: FeedVisibility;
 };
@@ -124,6 +130,8 @@ type StoredMessage = {
   createdAt: number;
 };
 
+type AffectedItem = { targetType: 'post' | 'comment' | 'listing'; id: string };
+
 type QueueItem = {
   id: string;
   targetType: ReportTarget | 'story';
@@ -131,6 +139,7 @@ type QueueItem = {
   reason: string;
   createdAt: number;
   open: boolean;
+  affected: AffectedItem[];
 };
 
 type DemoAuthor = FeedAuthor;
@@ -176,6 +185,7 @@ export function createFeedService(deps: {
   const reportCounts = new Map<string, number>();
   const academic = new Set<string>();
   const restricted = new Set<string>();
+  const warnings = new Map<string, number>();
   const queue: QueueItem[] = [];
   const demoAuthors = new Map<string, DemoAuthor>([
     [DEMO_AYSE.id, DEMO_AYSE],
@@ -365,7 +375,12 @@ export function createFeedService(deps: {
     return media;
   }
 
-  function enqueue(targetType: QueueItem['targetType'], targetId: string, reason: string) {
+  function enqueue(
+    targetType: QueueItem['targetType'],
+    targetId: string,
+    reason: string,
+    affected: AffectedItem[],
+  ) {
     queue.push({
       id: randomUUID(),
       targetType,
@@ -373,6 +388,7 @@ export function createFeedService(deps: {
       reason,
       createdAt: now(),
       open: true,
+      affected,
     });
     deps.audit.append({
       actorPseudonym: 'moderation',
@@ -381,25 +397,92 @@ export function createFeedService(deps: {
     });
   }
 
-  function hideTarget(targetType: string, targetId: string) {
+  function hideTarget(targetType: string, targetId: string): AffectedItem[] {
+    const affected: AffectedItem[] = [];
     if (targetType === 'post') {
       const post = posts.get(targetId);
       if (post && post.visibility === 'visible') {
         post.visibility = 'hidden_review';
+        affected.push({ targetType: 'post', id: post.id });
       }
     }
     if (targetType === 'comment') {
       const comment = comments.get(targetId);
       if (comment && comment.visibility === 'visible') {
         comment.visibility = 'hidden_review';
+        affected.push({ targetType: 'comment', id: comment.id });
       }
     }
     if (targetType === 'listing') {
       const listing = listings.get(targetId);
       if (listing && listing.visibility === 'visible') {
         listing.visibility = 'hidden_review';
+        affected.push({ targetType: 'listing', id: listing.id });
       }
     }
+    if (targetType === 'profile') {
+      for (const post of posts.values()) {
+        if (post.authorId === targetId && post.visibility === 'visible') {
+          post.visibility = 'hidden_review';
+          affected.push({ targetType: 'post', id: post.id });
+        }
+      }
+      for (const comment of comments.values()) {
+        if (comment.authorId === targetId && comment.visibility === 'visible') {
+          comment.visibility = 'hidden_review';
+          affected.push({ targetType: 'comment', id: comment.id });
+        }
+      }
+      for (const listing of listings.values()) {
+        if (listing.authorId === targetId && listing.visibility === 'visible') {
+          listing.visibility = 'hidden_review';
+          affected.push({ targetType: 'listing', id: listing.id });
+        }
+      }
+    }
+    return affected;
+  }
+
+  function setVisibility(item: AffectedItem, visibility: FeedVisibility) {
+    if (item.targetType === 'post') {
+      const post = posts.get(item.id);
+      if (post && post.visibility === 'hidden_review') post.visibility = visibility;
+      if (post && visibility === 'removed') post.visibility = 'removed';
+    }
+    if (item.targetType === 'comment') {
+      const comment = comments.get(item.id);
+      if (comment && comment.visibility === 'hidden_review') comment.visibility = visibility;
+      if (comment && visibility === 'removed') comment.visibility = 'removed';
+    }
+    if (item.targetType === 'listing') {
+      const listing = listings.get(item.id);
+      if (listing && listing.visibility === 'hidden_review') listing.visibility = visibility;
+      if (listing && visibility === 'removed') listing.visibility = 'removed';
+    }
+  }
+
+  function listingView(listing: StoredListing) {
+    return {
+      schema_version: FEED_SCHEMA_VERSION,
+      id: listing.id,
+      title: listing.title,
+      text: listing.text,
+      condition: listing.condition,
+      defectNote: listing.defectNote,
+      safetyChecklist: [...safetyChecklistIds],
+      author: authorOf(listing.authorId),
+    };
+  }
+
+  function authorForQueue(item: QueueItem): string | undefined {
+    if (item.targetType === 'profile') {
+      return item.targetId;
+    }
+    return (
+      posts.get(item.targetId)?.authorId ??
+      comments.get(item.targetId)?.authorId ??
+      listings.get(item.targetId)?.authorId
+    );
   }
 
   function postView(post: StoredPost, viewer: UserRecord | null): FeedPostView {
@@ -723,8 +806,8 @@ export function createFeedService(deps: {
         detail: `${parsed.targetType}:${parsed.category}`,
       });
       if (parsed.category === 'pii' || shouldHideForReports(next, REPORT_HIDE_THRESHOLD)) {
-        hideTarget(parsed.targetType, parsed.targetId);
-        enqueue(parsed.targetType, parsed.targetId, parsed.category === 'pii' ? 'pii' : 'reports');
+        const affected = hideTarget(parsed.targetType, parsed.targetId);
+        enqueue(parsed.targetType, parsed.targetId, parsed.category === 'pii' ? 'pii' : 'reports', affected);
       }
       return { schema_version: FEED_SCHEMA_VERSION, accepted: true, hidden: parsed.category === 'pii' || next >= REPORT_HIDE_THRESHOLD };
     },
@@ -752,24 +835,31 @@ export function createFeedService(deps: {
 
     async createListing(accessToken: string | undefined, body: unknown) {
       const user = requireUser(accessToken);
+      if (restricted.has(user.id)) {
+        throw new FeedError('Hesap kısıtlı. Paylaşım incelemeye alınır.', 403);
+      }
+      const raw = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+      if (typeof raw.condition === 'string' && !['unused', 'like_new', 'lightly_used', 'worn'].includes(raw.condition)) {
+        throw new FeedError(FEED_CONDITION_REQUIRED_MESSAGE, 400);
+      }
+      if (raw.safetyAcknowledged !== true) {
+        throw new FeedError(FEED_SAFETY_REQUIRED_MESSAGE, 400);
+      }
       const parsed = feedListingSchema.parse(body);
-      await scanOrThrow({ userId: user.id, text: `${parsed.title}\n${parsed.text}` });
+      const defectNote = parsed.defectNote ?? '';
+      await scanOrThrow({ userId: user.id, text: `${parsed.title}\n${parsed.text}\n${defectNote}` });
       const listing: StoredListing = {
         id: randomUUID(),
         authorId: user.id,
         title: parsed.title,
         text: parsed.text,
+        condition: parsed.condition,
+        defectNote,
         createdAt: now(),
         visibility: 'visible',
       };
       listings.set(listing.id, listing);
-      return {
-        schema_version: FEED_SCHEMA_VERSION,
-        id: listing.id,
-        title: listing.title,
-        text: listing.text,
-        author: authorOf(user.id),
-      };
+      return listingView(listing);
     },
 
     listListings(accessToken: string | undefined) {
@@ -787,14 +877,12 @@ export function createFeedService(deps: {
             }),
         )
         .filter((item) => !(viewer && blockedEitherWay(viewer.id, item.authorId)))
-        .map((item) => ({
-          schema_version: FEED_SCHEMA_VERSION,
-          id: item.id,
-          title: item.title,
-          text: item.text,
-          author: authorOf(item.authorId),
-        }));
-      return { schema_version: FEED_SCHEMA_VERSION, listings: items };
+        .map((item) => listingView(item));
+      return {
+        schema_version: FEED_SCHEMA_VERSION,
+        listings: items,
+        safetyChecklist: [...safetyChecklistIds],
+      };
     },
 
     async sendMessage(accessToken: string | undefined, body: unknown) {
@@ -802,6 +890,19 @@ export function createFeedService(deps: {
       const parsed = feedMessageSchema.parse(body);
       if (blockedEitherWay(user.id, parsed.toUserId) || mutes.get(parsed.toUserId)?.has(user.id)) {
         throw new FeedError(FEED_BLOCK_MESSAGE, 403);
+      }
+      if (parsed.listingId) {
+        const listing = listings.get(parsed.listingId);
+        if (!listing || listing.visibility !== 'visible') {
+          throw new FeedError('İlan bulunamadı', 404);
+        }
+        if (parsed.safetyAcknowledged !== true) {
+          throw new FeedError(FEED_SAFETY_REQUIRED_MESSAGE, 400);
+        }
+        const party = listing.authorId === user.id || listing.authorId === parsed.toUserId;
+        if (!party) {
+          throw new FeedError('Bu ilanın alıcı veya satıcısı değilsiniz', 403);
+        }
       }
       await scanOrThrow({ userId: user.id, text: parsed.text });
       const message: StoredMessage = {
@@ -812,7 +913,12 @@ export function createFeedService(deps: {
         createdAt: now(),
       };
       messages.push(message);
-      return { schema_version: FEED_SCHEMA_VERSION, id: message.id, delivered: true };
+      return {
+        schema_version: FEED_SCHEMA_VERSION,
+        id: message.id,
+        delivered: true,
+        safetyChecklist: parsed.listingId ? [...safetyChecklistIds] : [],
+      };
     },
 
     listMessages(accessToken: string | undefined) {
@@ -832,7 +938,11 @@ export function createFeedService(deps: {
           text: item.text,
           createdAt: item.createdAt,
         }));
-      return { schema_version: FEED_SCHEMA_VERSION, messages: items };
+      return {
+        schema_version: FEED_SCHEMA_VERSION,
+        messages: items,
+        safetyChecklist: [...safetyChecklistIds],
+      };
     },
 
     setAcademic(accessToken: string | undefined, body: unknown) {
@@ -873,46 +983,33 @@ export function createFeedService(deps: {
       }
       item.open = false;
       if (parsed.decision === 'approve') {
-        if (item.targetType === 'post') {
-          const post = posts.get(item.targetId);
-          if (post && post.visibility === 'hidden_review') post.visibility = 'visible';
-        }
-        if (item.targetType === 'comment') {
-          const comment = comments.get(item.targetId);
-          if (comment && comment.visibility === 'hidden_review') comment.visibility = 'visible';
-        }
-        if (item.targetType === 'listing') {
-          const listing = listings.get(item.targetId);
-          if (listing && listing.visibility === 'hidden_review') listing.visibility = 'visible';
+        for (const affected of item.affected) {
+          setVisibility(affected, 'visible');
         }
       }
       if (parsed.decision === 'remove') {
-        if (item.targetType === 'post') {
-          const post = posts.get(item.targetId);
-          if (post) post.visibility = 'removed';
-        }
-        if (item.targetType === 'comment') {
-          const comment = comments.get(item.targetId);
-          if (comment) comment.visibility = 'removed';
-        }
-        if (item.targetType === 'listing') {
-          const listing = listings.get(item.targetId);
-          if (listing) listing.visibility = 'removed';
+        for (const affected of item.affected) {
+          setVisibility(affected, 'removed');
         }
       }
-      if (parsed.decision === 'restrict') {
-        const authorId =
-          posts.get(item.targetId)?.authorId ??
-          comments.get(item.targetId)?.authorId ??
-          listings.get(item.targetId)?.authorId;
-        if (authorId) restricted.add(authorId);
+      const authorId = authorForQueue(item);
+      if (parsed.decision === 'warn' && authorId) {
+        warnings.set(authorId, (warnings.get(authorId) ?? 0) + 1);
+      }
+      if (parsed.decision === 'restrict' && authorId) {
+        restricted.add(authorId);
       }
       deps.audit.append({
         actorPseudonym: pseudonymFor(admin.id),
         action: 'feed_decision',
         detail: parsed.decision,
       });
-      return { schema_version: FEED_SCHEMA_VERSION, decision: parsed.decision, recorded: true };
+      return {
+        schema_version: FEED_SCHEMA_VERSION,
+        decision: parsed.decision,
+        recorded: true,
+        warningCount: authorId ? (warnings.get(authorId) ?? 0) : 0,
+      };
     },
 
     media(accessToken: string | undefined, postId: string) {

@@ -180,7 +180,13 @@ describe('Faz 14 sosyal akış', () => {
       method: 'POST',
       url: '/feed/listings',
       headers: { authorization: `Bearer ${other.token}` },
-      payload: { schema_version: 1, title: 'Stetoskop', text: 'Eğitim amaçlı ilan' },
+      payload: {
+        schema_version: 1,
+        title: 'Stetoskop',
+        text: 'Eğitim amaçlı ilan',
+        condition: 'like_new',
+        safetyAcknowledged: true,
+      },
     });
     await app.inject({
       method: 'POST',
@@ -374,5 +380,219 @@ describe('Faz 14 sosyal akış', () => {
     });
     const listed = await app.inject({ method: 'GET', url: '/feed?chip=article' });
     expect(listed.json().items.some((item: { id: string }) => item.id === id)).toBe(false);
+  });
+});
+
+describe('Faz 15 içerik paylaşımı ve moderasyon', () => {
+  const apps: Array<Awaited<ReturnType<typeof buildApp>>> = [];
+
+  afterEach(async () => {
+    await Promise.all(apps.splice(0).map((app) => app.close()));
+  });
+
+  async function setup() {
+    const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter());
+    const app = await buildApp({
+      pingDatabase: async () => true,
+      pingRedis: async () => true,
+      identity,
+    });
+    apps.push(app);
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    return {
+      app,
+      token: registered.json().tokens.accessToken as string,
+      userId: registered.json().profile.id as string,
+      identity,
+    };
+  }
+
+  async function secondUser(app: Awaited<ReturnType<typeof buildApp>>) {
+    const registered = await app.inject({
+      method: 'POST',
+      url: '/auth/register/email',
+      payload: registerBody({
+        email: 'mert@example.com',
+        username: 'mert_med',
+        displayName: 'Mert Kaya',
+        deviceId: 'device-feed-002',
+      }),
+    });
+    return {
+      token: registered.json().tokens.accessToken as string,
+      userId: registered.json().profile.id as string,
+    };
+  }
+
+  it('ilan standart durum etiketi ve güvenlik onayı ister', async () => {
+    const { app, token } = await setup();
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/feed/listings',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, title: 'Kitap', text: 'Anatomi atlası' },
+    });
+    expect(missing.statusCode).toBe(400);
+    const freeText = await app.inject({
+      method: 'POST',
+      url: '/feed/listings',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 1,
+        title: 'Kitap',
+        text: 'Anatomi atlası',
+        condition: 'az kullanılmış',
+        safetyAcknowledged: true,
+      },
+    });
+    expect(freeText.statusCode).toBe(400);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/feed/listings',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 1,
+        title: 'Kitap',
+        text: 'Anatomi atlası',
+        condition: 'lightly_used',
+        defectNote: 'Kapakta küçük çizik',
+        safetyAcknowledged: true,
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().condition).toBe('lightly_used');
+    expect(created.json().safetyChecklist).toEqual(['no_card_iban', 'no_prepayment', 'public_meetup']);
+  });
+
+  it('ilan notundaki kişisel veri yayını keser', async () => {
+    const { app, token } = await setup();
+    const created = await app.inject({
+      method: 'POST',
+      url: '/feed/listings',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 1,
+        title: 'Kitap',
+        text: 'Eğitim amaçlı ilan',
+        condition: 'worn',
+        defectNote: 'Ara 05551234567',
+        safetyAcknowledged: true,
+      },
+    });
+    expect(created.statusCode).toBe(422);
+  });
+
+  it('ilan mesajı güvenlik onayı olmadan gitmez', async () => {
+    const { app, token } = await setup();
+    const other = await secondUser(app);
+    const listing = await app.inject({
+      method: 'POST',
+      url: '/feed/listings',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 1,
+        title: 'Stetoskop',
+        text: 'Eğitim amaçlı ilan',
+        condition: 'unused',
+        safetyAcknowledged: true,
+      },
+    });
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/feed/messages',
+      headers: { authorization: `Bearer ${other.token}` },
+      payload: {
+        schema_version: 1,
+        toUserId: (await app.inject({
+          method: 'POST',
+          url: '/auth/login/email',
+          payload: { email: 'ayse@example.com', password: 'GucluParola1', deviceId: device },
+        })).json().profile.id,
+        text: 'İlan duruyor mu?',
+        listingId: listing.json().id,
+      },
+    });
+    expect(denied.statusCode).toBe(400);
+    const sellerId = listing.json().author.id as string;
+    const sent = await app.inject({
+      method: 'POST',
+      url: '/feed/messages',
+      headers: { authorization: `Bearer ${other.token}` },
+      payload: {
+        schema_version: 1,
+        toUserId: sellerId,
+        text: 'İlan duruyor mu?',
+        listingId: listing.json().id,
+        safetyAcknowledged: true,
+      },
+    });
+    expect(sent.statusCode).toBe(201);
+    expect(sent.json().safetyChecklist).toEqual(['no_card_iban', 'no_prepayment', 'public_meetup']);
+  });
+
+  it('profil şikâyeti içeriği gizler ve uyarı kayda geçer', async () => {
+    const { app, token, userId, identity } = await setup();
+    const other = await secondUser(app);
+    const listing = await app.inject({
+      method: 'POST',
+      url: '/feed/listings',
+      headers: { authorization: `Bearer ${other.token}` },
+      payload: {
+        schema_version: 1,
+        title: 'Stetoskop',
+        text: 'Eğitim amaçlı ilan',
+        condition: 'like_new',
+        safetyAcknowledged: true,
+      },
+    });
+    const reported = await app.inject({
+      method: 'POST',
+      url: '/feed/reports',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, targetType: 'profile', targetId: other.userId, category: 'pii' },
+    });
+    expect(reported.statusCode).toBe(201);
+    const listings = await app.inject({
+      method: 'GET',
+      url: '/feed/listings',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(listings.json().listings.some((item: { id: string }) => item.id === listing.json().id)).toBe(false);
+
+    const setup2fa = await app.inject({
+      method: 'POST',
+      url: '/auth/2fa/setup',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const secret = setup2fa.json().secret as string;
+    await app.inject({
+      method: 'POST',
+      url: '/auth/2fa/enable',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { code: totpCode(secret) },
+    });
+    identity.promoteAdmin(userId);
+    const login = await app.inject({
+      method: 'POST',
+      url: '/auth/login/email',
+      payload: { email: 'ayse@example.com', password: 'GucluParola1', deviceId: device, totp: totpCode(secret) },
+    });
+    const adminToken = login.json().tokens.accessToken as string;
+    const queue = await app.inject({
+      method: 'GET',
+      url: '/feed/moderation',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    const item = queue.json().items[0] as { id: string };
+    const warned = await app.inject({
+      method: 'POST',
+      url: `/feed/moderation/${item.id}/decide`,
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { schema_version: 1, decision: 'warn' },
+    });
+    expect(warned.statusCode).toBe(200);
+    expect(warned.json().recorded).toBe(true);
+    expect(warned.json().warningCount).toBe(1);
+    expect(queue.json().log.some((row: { action: string }) => row.action === 'feed_report')).toBe(true);
   });
 });

@@ -37,12 +37,22 @@ export type ModerationDecision = (typeof moderationDecisions)[number];
 export const feedVisibilities = ['visible', 'hidden_review', 'removed'] as const;
 export type FeedVisibility = (typeof feedVisibilities)[number];
 
+export const listingConditions = ['unused', 'like_new', 'lightly_used', 'worn'] as const;
+export type ListingCondition = (typeof listingConditions)[number];
+
+export const safetyChecklistIds = ['no_card_iban', 'no_prepayment', 'public_meetup'] as const;
+export type SafetyChecklistId = (typeof safetyChecklistIds)[number];
+
+export const FEED_DEFECT_MAX = 400;
+
 export const FEED_BLOCKED_MESSAGE =
   'İçerik yayın kapısından geçemedi. Kişisel veri, uygunsuz içerik veya lisans sorunu olabilir.';
 export const FEED_VIDEO_MESSAGE = 'İlk sürümde yalnızca görsel paylaşılır. Video alınmaz.';
 export const FEED_CONSENT_MESSAGE = 'Vaka görseli için rıza gerekir.';
 export const FEED_REPORT_DUP_MESSAGE = 'Bu içeriği daha önce şikâyet ettiniz.';
 export const FEED_BLOCK_MESSAGE = 'Bu kullanıcıya ulaşılamaz.';
+export const FEED_CONDITION_REQUIRED_MESSAGE = 'İlan için standart durum etiketi zorunludur.';
+export const FEED_SAFETY_REQUIRED_MESSAGE = 'Teslimat güvenlik listesini onaylamadan devam edilemez.';
 
 const idSchema = z.string().trim().min(8).max(80);
 
@@ -93,16 +103,31 @@ export const feedFollowSchema = z.object({
   userId: idSchema,
 });
 
-export const feedMessageSchema = z.object({
-  schema_version: schemaVersionSchema,
-  toUserId: idSchema,
-  text: z.string().trim().min(1).max(FEED_COMMENT_MAX),
-});
+export const feedMessageSchema = z
+  .object({
+    schema_version: schemaVersionSchema,
+    toUserId: idSchema,
+    text: z.string().trim().min(1).max(FEED_COMMENT_MAX),
+    listingId: idSchema.optional(),
+    safetyAcknowledged: z.boolean().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.listingId && value.safetyAcknowledged !== true) {
+      ctx.addIssue({
+        code: 'custom',
+        message: FEED_SAFETY_REQUIRED_MESSAGE,
+        path: ['safetyAcknowledged'],
+      });
+    }
+  });
 
 export const feedListingSchema = z.object({
   schema_version: schemaVersionSchema,
   title: z.string().trim().min(1).max(FEED_TITLE_MAX),
   text: z.string().trim().min(1).max(FEED_TEXT_MAX),
+  condition: z.enum(listingConditions, { error: FEED_CONDITION_REQUIRED_MESSAGE }),
+  defectNote: z.string().trim().max(FEED_DEFECT_MAX).optional(),
+  safetyAcknowledged: z.literal(true, { error: FEED_SAFETY_REQUIRED_MESSAGE }),
 });
 
 export const feedAcademicSchema = z.object({
@@ -173,6 +198,8 @@ export type FeedEditPost = z.infer<typeof feedEditPostSchema>;
 export type FeedCommentInput = z.infer<typeof feedCommentSchema>;
 export type FeedStoryInput = z.infer<typeof feedStorySchema>;
 export type FeedReportInput = z.infer<typeof feedReportSchema>;
+export type FeedListingInput = z.infer<typeof feedListingSchema>;
+export type FeedMessageInput = z.infer<typeof feedMessageSchema>;
 export type FeedAuthor = z.infer<typeof feedAuthorSchema>;
 export type FeedPostView = z.infer<typeof feedPostViewSchema>;
 export type FeedListResponse = z.infer<typeof feedListResponseSchema>;

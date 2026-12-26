@@ -90,3 +90,7 @@
 | 2026-12-26 | 14 | Şikâyet kategorileri Spam/Dolandırıcılık, PII, yanıltıcı sağlık bilgisi, taciz ve yasaklı üründür. Aynı kişi aynı içeriği bir kez şikâyet eder. PII şikâyeti veya 3 şikâyet içeriği incelemeye kadar gizler | Moderasyon kuyruğu |
 | 2026-12-26 | 14 | Engelleme ve sessize alma gönderi, ilan, yorum ve mesajı gizler. Mesajlaşma ürünü açık konudur; Faz 14 yalnızca engel denetimli asgari mesaj yolunu ekler | Engellenen kullanıcı mesajla ulaşamasın |
 | 2026-12-26 | 14 | Docker yokken akış bellek deposundadır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 14 mobil adımı |
+| 2026-12-26 | 15 | İkinci el ilanda durum yalnızca Sıfır / Hiç Kullanılmamış, Yeni Gibi, Az Kullanılmış, Yıpranmış / İşaretlenmiş etiketlerinden seçilir. Serbest metin reddedilir. Eksik parça veya çizik ayrı nottur ve PII kapısından geçer | Standart durum; alıcı yanıltılmasın |
+| 2026-12-26 | 15 | İlan oluşturma ve alıcı-satıcı mesajında kart/IBAN paylaşmama, ön ödeme uyarısı ve kamuya açık teslim yeri listesi gösterilir; onay olmadan işlem yapılmaz | Teslimat güvenliği |
+| 2026-12-26 | 15 | Şikâyet ve engelleme ayrı ekranlardadır. Profil şikâyeti PII veya eşik dolunca o hesabın gönderi, yorum ve ilanlarını gizler. Uyarı sayısı kayda geçer | Faz 15 şikâyet ve moderasyon |
+| 2026-12-26 | 15 | Docker yokken akış bellek deposundadır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 15 mobil adımı |

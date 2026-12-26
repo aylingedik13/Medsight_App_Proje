@@ -12,6 +12,7 @@ import {
   type FeedKind,
   type FeedPostView,
   type FeedStoryView,
+  type ListingCondition,
   type MessageKey,
   type ThemeTokens,
 } from '@medsight/shared';
@@ -25,6 +26,12 @@ import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
 import { pickAndPrepare } from '@/upload/pick-and-prepare';
+import {
+  BlockScreen,
+  ListingComposer,
+  ListingMessageComposer,
+  ReportScreen,
+} from '@/screens/share-panels';
 
 const chipKey: Record<FeedChipId, 'chipAll' | 'chipFollowing' | 'chipCase' | 'chipAnimation' | 'chipArticle'> = {
   all: 'chipAll',
@@ -70,11 +77,33 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
   const [consent, setConsent] = useState(false);
   const [uploadId, setUploadId] = useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
-  const [openComments, setOpenComments] = useState<Record<string, Array<{ id: string; text: string }>>>({});
+  const [openComments, setOpenComments] = useState<
+    Record<string, Array<{ id: string; text: string; author?: { id: string } }>>
+  >({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [mediaUri, setMediaUri] = useState<Record<string, string>>({});
   const [reportFor, setReportFor] = useState<string | null>(null);
   const [queue, setQueue] = useState<Array<{ id: string; targetType: string; reason: string }>>([]);
+  const [listingOpen, setListingOpen] = useState(false);
+  const [listingTitle, setListingTitle] = useState('');
+  const [listingBody, setListingBody] = useState('');
+  const [listingCondition, setListingCondition] = useState<ListingCondition | null>(null);
+  const [listingDefect, setListingDefect] = useState('');
+  const [listingSafety, setListingSafety] = useState(false);
+  const [listings, setListings] = useState<
+    Array<{ id: string; title: string; text: string; condition: ListingCondition; defectNote: string; author: { id: string; username: string } }>
+  >([]);
+  const [activeListingId, setActiveListingId] = useState<string | null>(null);
+  const [messageDraft, setMessageDraft] = useState('');
+  const [messageSafety, setMessageSafety] = useState(false);
+  const [reportScreen, setReportScreen] = useState<{
+    targetType: 'post' | 'comment' | 'listing' | 'profile';
+    targetId: string;
+    authorId: string;
+  } | null>(null);
+  const [reportTargetType, setReportTargetType] = useState<'post' | 'comment' | 'listing' | 'profile'>('post');
+  const [blockScreen, setBlockScreen] = useState<{ userId: string; username: string } | null>(null);
+  const [blockConfirmed, setBlockConfirmed] = useState(false);
 
   const load = useCallback(
     async (nextCursor?: string | null) => {
@@ -82,9 +111,10 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
         setLoadState(nextCursor ? 'ready' : 'loading');
         const params = new URLSearchParams({ chip });
         if (nextCursor) params.set('cursor', nextCursor);
-        const [feedRes, storyRes] = await Promise.all([
+        const [feedRes, storyRes, listingRes] = await Promise.all([
           apiFetch(`/feed?${params.toString()}`),
           apiFetch('/feed/stories'),
+          apiFetch('/feed/listings'),
         ]);
         if (!feedRes.ok) {
           setLoadState('error');
@@ -102,6 +132,19 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
           if (storyParsed.success) {
             setStories(storyParsed.data.stories);
           }
+        }
+        if (listingRes.ok) {
+          const listingBodyJson = (await listingRes.json()) as {
+            listings?: Array<{
+              id: string;
+              title: string;
+              text: string;
+              condition: ListingCondition;
+              defectNote: string;
+              author: { id: string; username: string };
+            }>;
+          };
+          setListings(listingBodyJson.listings ?? []);
         }
         setLoadState('ready');
       } catch {
@@ -322,6 +365,127 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
           </View>
         ) : null}
 
+        <View style={{ marginHorizontal: spacing.lg, gap: spacing.sm }}>
+          <AppButton
+            tokens={tokens}
+            variant="secondary"
+            label={t('feedListingOpen')}
+            onPress={() => setListingOpen((open) => !open)}
+          />
+          {listingOpen ? (
+            <ListingComposer
+              tokens={tokens}
+              title={listingTitle}
+              body={listingBody}
+              condition={listingCondition}
+              defect={listingDefect}
+              safetyAck={listingSafety}
+              onTitle={setListingTitle}
+              onBody={setListingBody}
+              onCondition={setListingCondition}
+              onDefect={setListingDefect}
+              onSafety={() => setListingSafety((value) => !value)}
+              onPublish={() => void publishListing()}
+            />
+          ) : null}
+          {listings.length === 0 ? (
+            <AppText tokens={tokens} tone="muted" size="sm">
+              {t('feedListingEmpty')}
+            </AppText>
+          ) : (
+            listings.map((item) => (
+              <View
+                key={item.id}
+                style={{
+                  gap: spacing.xs,
+                  padding: spacing.md,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: tokens.border,
+                  backgroundColor: tokens.surface,
+                }}
+              >
+                <AppText tokens={tokens} weight="semibold">
+                  {item.title}
+                </AppText>
+                <AppText tokens={tokens} size="sm">
+                  {t(
+                    item.condition === 'unused'
+                      ? 'feedConditionUnused'
+                      : item.condition === 'like_new'
+                        ? 'feedConditionLikeNew'
+                        : item.condition === 'lightly_used'
+                          ? 'feedConditionLight'
+                          : 'feedConditionWorn',
+                  )}
+                </AppText>
+                <AppText tokens={tokens} size="sm" tone="muted">
+                  {item.text}
+                </AppText>
+                {item.defectNote ? (
+                  <AppText tokens={tokens} size="sm">
+                    {item.defectNote}
+                  </AppText>
+                ) : null}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  <AppButton
+                    tokens={tokens}
+                    variant="ghost"
+                    label={t('feedReport')}
+                    onPress={() => {
+                      setReportTargetType('listing');
+                      setReportScreen({ targetType: 'listing', targetId: item.id, authorId: item.author.id });
+                    }}
+                  />
+                  <AppButton
+                    tokens={tokens}
+                    variant="ghost"
+                    label={t('feedListingMessage')}
+                    onPress={() => setActiveListingId(item.id)}
+                  />
+                  <AppButton
+                    tokens={tokens}
+                    variant="ghost"
+                    label={t('feedBlock')}
+                    onPress={() => {
+                      setBlockConfirmed(false);
+                      setBlockScreen({ userId: item.author.id, username: item.author.username });
+                    }}
+                  />
+                </View>
+              </View>
+            ))
+          )}
+          {activeListingId ? (
+            <ListingMessageComposer
+              tokens={tokens}
+              draft={messageDraft}
+              safetyAck={messageSafety}
+              onDraft={setMessageDraft}
+              onSafety={() => setMessageSafety((value) => !value)}
+              onSend={() => void sendListingMessage()}
+            />
+          ) : null}
+          {reportScreen ? (
+            <ReportScreen
+              tokens={tokens}
+              targetType={reportTargetType}
+              onTargetType={setReportTargetType}
+              onCategory={(category) => void submitReport(category)}
+            />
+          ) : null}
+          {blockScreen ? (
+            <BlockScreen
+              tokens={tokens}
+              username={blockScreen.username}
+              confirmed={blockConfirmed}
+              onConfirm={() => setBlockConfirmed((value) => !value)}
+              onBlock={() => void confirmBlock()}
+              onMute={() => void confirmMute()}
+            />
+          ) : null}
+        </View>
+
         {message ? (
           <AppText tokens={tokens} style={{ marginHorizontal: spacing.lg }}>
             {message}
@@ -330,14 +494,28 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
       </View>
     ),
     [
+      activeListingId,
+      blockConfirmed,
+      blockScreen,
       body,
       chip,
       composeOpen,
       consent,
       kind,
+      listingBody,
+      listingCondition,
+      listingDefect,
+      listingOpen,
+      listingSafety,
+      listingTitle,
+      listings,
       message,
+      messageDraft,
+      messageSafety,
       profile?.role,
       queue,
+      reportScreen,
+      reportTargetType,
       setFeedChip,
       stories,
       t,
@@ -432,6 +610,128 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
       return;
     }
     await load();
+  }
+
+  async function publishListing() {
+    setMessage(null);
+    if (!authenticated) {
+      setMessage(t('feedNeedAuth'));
+      return;
+    }
+    if (!listingCondition) {
+      setMessage(t('feedListingNeedCondition'));
+      return;
+    }
+    if (!listingSafety) {
+      setMessage(t('feedListingNeedSafety'));
+      return;
+    }
+    const response = await apiFetch('/feed/listings', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        title: listingTitle.trim() || t('feedListingTitle'),
+        text: listingBody.trim() || t('feedListingBody'),
+        condition: listingCondition,
+        defectNote: listingDefect.trim() || undefined,
+        safetyAcknowledged: true,
+      }),
+    });
+    if (!response.ok) {
+      setMessage(t('feedPublishFailed'));
+      return;
+    }
+    const payload = (await response.json()) as { id?: string };
+    setListingTitle('');
+    setListingBody('');
+    setListingCondition(null);
+    setListingDefect('');
+    setListingSafety(false);
+    setListingOpen(false);
+    if (payload.id) setActiveListingId(payload.id);
+    await load();
+  }
+
+  async function sendListingMessage() {
+    setMessage(null);
+    if (!authenticated) {
+      setMessage(t('feedNeedAuth'));
+      return;
+    }
+    const listing = listings.find((item) => item.id === activeListingId);
+    if (!listing || !messageSafety) {
+      setMessage(t('feedListingNeedSafety'));
+      return;
+    }
+    const response = await apiFetch('/feed/messages', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        toUserId: listing.author.id,
+        text: messageDraft.trim(),
+        listingId: listing.id,
+        safetyAcknowledged: true,
+      }),
+    });
+    if (!response.ok) {
+      setMessage(t('feedPublishFailed'));
+      return;
+    }
+    setMessageDraft('');
+    setMessageSafety(false);
+  }
+
+  async function submitReport(category: string) {
+    if (!reportScreen) return;
+    let targetId = reportScreen.targetId;
+    if (reportTargetType === 'profile') targetId = reportScreen.authorId;
+    if (reportTargetType === 'listing' && reportScreen.targetType !== 'listing') {
+      targetId = listings[0]?.id ?? '';
+    }
+    if (reportTargetType === 'comment') {
+      targetId =
+        reportScreen.targetType === 'comment'
+          ? reportScreen.targetId
+          : (Object.values(openComments).flat()[0]?.id ?? '');
+    }
+    if (reportTargetType === 'post' && reportScreen.targetType !== 'post') {
+      targetId = posts[0]?.id ?? '';
+    }
+    if (!targetId) {
+      setMessage(t('feedPublishFailed'));
+      return;
+    }
+    const ok = await act('/feed/reports', {
+      schema_version: 1,
+      targetType: reportTargetType,
+      targetId,
+      category,
+    });
+    setMessage(ok ? t('feedReported') : t('feedReportDup'));
+    setReportScreen(null);
+    if (ok) await load();
+  }
+
+  async function confirmBlock() {
+    if (!blockScreen || !blockConfirmed) return;
+    const ok = await act('/feed/blocks', { schema_version: 1, userId: blockScreen.userId });
+    if (ok) {
+      setMessage(t('feedBlocked'));
+      setBlockScreen(null);
+      setBlockConfirmed(false);
+      await load();
+    }
+  }
+
+  async function confirmMute() {
+    if (!blockScreen || !blockConfirmed) return;
+    const ok = await act('/feed/mutes', { schema_version: 1, userId: blockScreen.userId });
+    if (ok) {
+      setMessage(t('feedMuted'));
+      setBlockScreen(null);
+      setBlockConfirmed(false);
+      await load();
+    }
   }
 
   async function decide(id: string, decision: 'approve' | 'remove' | 'warn' | 'restrict') {
@@ -543,7 +843,9 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
           onToggleComments={() => {
             void apiFetch(`/feed/posts/${item.id}/comments`).then(async (response) => {
               if (!response.ok) return;
-              const payload = (await response.json()) as { comments?: Array<{ id: string; text: string }> };
+              const payload = (await response.json()) as {
+                comments?: Array<{ id: string; text: string; author?: { id: string } }>;
+              };
               setOpenComments((current) => ({ ...current, [item.id]: payload.comments ?? [] }));
             });
           }}
@@ -561,7 +863,20 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
               void load();
             })
           }
-          onReport={() => setReportFor((current) => (current === item.id ? null : item.id))}
+          onReport={() => {
+            setReportFor((current) => (current === item.id ? null : item.id));
+            setReportTargetType('post');
+            setReportScreen({ targetType: 'post', targetId: item.id, authorId: item.author.id });
+          }}
+          onReportComment={(commentId) => {
+            const comment = openComments[item.id]?.find((row) => row.id === commentId);
+            setReportTargetType('comment');
+            setReportScreen({
+              targetType: 'comment',
+              targetId: commentId,
+              authorId: comment?.author?.id ?? item.author.id,
+            });
+          }}
           onReportCategory={(category) =>
             void act('/feed/reports', {
               schema_version: 1,
@@ -574,22 +889,14 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
               if (ok) await load();
             })
           }
-          onBlock={() =>
-            void act('/feed/blocks', { schema_version: 1, userId: item.author.id }).then(async (ok) => {
-              if (ok) {
-                setMessage(t('feedBlocked'));
-                await load();
-              }
-            })
-          }
-          onMute={() =>
-            void act('/feed/mutes', { schema_version: 1, userId: item.author.id }).then(async (ok) => {
-              if (ok) {
-                setMessage(t('feedMuted'));
-                await load();
-              }
-            })
-          }
+          onBlock={() => {
+            setBlockConfirmed(false);
+            setBlockScreen({ userId: item.author.id, username: item.author.username });
+          }}
+          onMute={() => {
+            setBlockConfirmed(false);
+            setBlockScreen({ userId: item.author.id, username: item.author.username });
+          }}
         />
       )}
     />
@@ -613,6 +920,7 @@ function FeedCard({
   onDraft,
   onSendComment,
   onReport,
+  onReportComment,
   onReportCategory,
   onBlock,
   onMute,
@@ -621,7 +929,7 @@ function FeedCard({
   post: FeedPostView;
   revealed: boolean;
   mediaUri?: string;
-  comments?: Array<{ id: string; text: string }>;
+  comments?: Array<{ id: string; text: string; author?: { id: string } }>;
   draft: string;
   reportOpen: boolean;
   onFollow: () => void;
@@ -633,6 +941,7 @@ function FeedCard({
   onDraft: (value: string) => void;
   onSendComment: () => void;
   onReport: () => void;
+  onReportComment: (commentId: string) => void;
   onReportCategory: (category: string) => void;
   onBlock: () => void;
   onMute: () => void;
@@ -777,9 +1086,17 @@ function FeedCard({
         {comments ? (
           <View style={{ gap: spacing.sm }}>
             {comments.map((comment) => (
-              <AppText key={comment.id} tokens={tokens} size="sm">
-                {comment.text}
-              </AppText>
+              <View key={comment.id} style={{ gap: spacing.xs }}>
+                <AppText tokens={tokens} size="sm">
+                  {comment.text}
+                </AppText>
+                <AppButton
+                  tokens={tokens}
+                  variant="ghost"
+                  label={t('feedReport')}
+                  onPress={() => onReportComment(comment.id)}
+                />
+              </View>
             ))}
             <TextInput
               accessibilityLabel={t('feedCommentHint')}

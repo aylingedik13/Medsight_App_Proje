@@ -6,6 +6,8 @@ import {
   caseShareAllowed,
   chipMatchesKind,
   feedCreatePostSchema,
+  feedListingSchema,
+  feedMessageSchema,
   feedReportSchema,
   isHiddenFromViewer,
   isVideoMime,
@@ -108,5 +110,48 @@ describe('Faz 14 akış kuralları', () => {
         category: 'unknown',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('Faz 15 ilan ve güvenlik kuralları', () => {
+  it('ilan serbest durum metnini reddeder', () => {
+    expect(
+      feedListingSchema.safeParse({
+        schema_version: 1,
+        title: 'Kitap',
+        text: 'Anatomi atlası',
+        condition: 'az kullanılmış',
+        safetyAcknowledged: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      feedListingSchema.safeParse({
+        schema_version: 1,
+        title: 'Kitap',
+        text: 'Anatomi atlası',
+        condition: 'worn',
+        safetyAcknowledged: true,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('ilan mesajı güvenlik onayı olmadan geçmez', () => {
+    expect(
+      feedMessageSchema.safeParse({
+        schema_version: 1,
+        toUserId: 'user-bbbb',
+        text: 'İlan duruyor mu?',
+        listingId: 'listing-01',
+      }).success,
+    ).toBe(false);
+    expect(
+      feedMessageSchema.safeParse({
+        schema_version: 1,
+        toUserId: 'user-bbbb',
+        text: 'İlan duruyor mu?',
+        listingId: 'listing-01',
+        safetyAcknowledged: true,
+      }).success,
+    ).toBe(true);
   });
 });

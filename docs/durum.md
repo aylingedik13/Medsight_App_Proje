@@ -1,5 +1,7 @@
 # Durum
 
+Faz 15 içerik paylaşımı ve moderasyon akışı kuruldu: standart ilan durumu, teslimat güvenlik listesi, tek dokunuşla şikâyet ve engelleme ekranları, profil şikâyetinde içerik gizleme ve kayıtlı uyarı. İlan ve alıcı-satıcı mesajı güvenlik onayı olmadan gitmez.
+
 Faz 14 sosyal akış kuruldu: çipli akış, 24 saatlik hikâyeler, beğeni, yorum, kaydetme, takip, şikâyet, engelleme, sessize alma ve moderasyon kuyruğu. Her kartta eğitim notu vardır. Metin, görsel, yorum ve düzenleme PII kapısından geçer. İlk sürümde yalnızca görsel paylaşılır.
 
 Faz 13 2D-to-3D deneysel akışı kuruldu: tahta fotoğrafı, görsel veya PDF kuyrukta kabartma sahneye çevrilir; oran ve güven skoru gösterilir; sonuç “Yaklaşık görselleştirme” etiketlidir ve anatomik referans değildir. PII/yüz kapısı, iptal, zaman aşımı ve günlük kota vardır.
@@ -26,4 +28,4 @@ Yerelde doğrulananlar: paylaşılan paket arama kuralları, API arama testleri 
 
 Henüz bu makinede doğrulanamayanlar: gerçek iOS/Android cihaz, EAS preview, GitHub CI, canlı LLM, gerçek DOI/OAI çözümlemesi, canlı Brave Search anahtarı ve sağlayıcı paneli tavanı.
 
-`packages/core` içindeki Faz 00-13 kural taslakları duruyor. Bunlar gerçek kullanıcı verisi için yeterli değildir. Faz 14 akış kuralları `packages/shared` içindedir.
+`packages/core` içindeki Faz 00-13 kural taslakları duruyor. Bunlar gerçek kullanıcı verisi için yeterli değildir. Faz 14 ve 15 akış kuralları `packages/shared` içindedir.

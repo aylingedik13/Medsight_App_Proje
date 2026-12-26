@@ -1072,6 +1072,50 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Galeriden paylaş')).toBeTruthy();
     expect(screen.getAllByText('Şikâyet et').length).toBeGreaterThan(0);
     expect(screen.getByText('Hikâyeler')).toBeTruthy();
+    expect(screen.getByText('İlan ver')).toBeTruthy();
+  });
+
+  it('ilan durumunda standart etiket ve güvenlik listesi görünür', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByText('İlan ver'));
+    expect(screen.getByText('Sıfır / hiç kullanılmamış')).toBeTruthy();
+    expect(screen.getByText('Yeni gibi')).toBeTruthy();
+    expect(screen.getByText('Az kullanılmış')).toBeTruthy();
+    expect(screen.getByText('Yıpranmış / işaretlenmiş')).toBeTruthy();
+    expect(screen.getByText('Kart veya IBAN paylaşmayın.')).toBeTruthy();
+    expect(screen.getByText('Ön ödeme ve kapora risklidir.')).toBeTruthy();
+    expect(screen.getByText('Yüz yüze teslimatta kampüs veya kamuya açık güvenli alan seçin.')).toBeTruthy();
+  });
+
+  it('şikâyet ve engelleme ekranları tek dokunuşla açılır', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getAllByText('Şikâyet et').length).toBeGreaterThan(0);
+    });
+    await fireEvent.press(screen.getAllByText('Şikâyet et')[0]!);
+    expect(screen.getByText('Şikâyet ekranı')).toBeTruthy();
+    expect(screen.getAllByText('Spam / Dolandırıcılık').length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getAllByText('Engelle')[0]!);
+    expect(screen.getByText('Engelleme ekranı')).toBeTruthy();
+    expect(screen.getByLabelText('Engellemenin geri alınamayacağını onaylıyorum.')).toBeTruthy();
+  });
+
+  it('karanlık temada ve %200 yazıda ilan ve şikâyet ekranları görünür kalır', async () => {
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, themeOverride: 'dark' });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByText('İlan ver'));
+    expect(screen.getByText('Sıfır / hiç kullanılmamış')).toBeTruthy();
+    expect(screen.getByText('Kart veya IBAN paylaşmayın.')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getAllByText('Şikâyet et').length).toBeGreaterThan(0);
+    });
+    await fireEvent.press(screen.getAllByText('Şikâyet et')[0]!);
+    expect(screen.getByText('Şikâyet ekranı')).toBeTruthy();
+    expect(screen.getByText('Gönderi')).toBeTruthy();
+    expect(screen.getByText('İlan')).toBeTruthy();
   });
 
   it('yüzde 200 yazıda akış çipleri görünür kalır', async () => {
