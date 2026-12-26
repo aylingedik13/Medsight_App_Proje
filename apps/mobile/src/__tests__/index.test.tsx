@@ -29,6 +29,8 @@ function resetStore() {
     screenStatus: 'ready',
     connection: 'online',
     sigiAdminUpload: true,
+    anatomySceneId: 'heart',
+    anatomyQuery: 'kalp',
     authenticated: true,
     profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
   });
@@ -1111,13 +1113,41 @@ describe('Faz 11 ders notları', () => {
           }),
         };
       }
+      if (url.includes('/study/summaries')) {
+        return { ok: true, status: 200, json: async () => ({ summaries: [] }) };
+      }
       return { ok: true, status: 200, json: async () => ({ notes: [], conflicts: [] }) };
     }) as unknown as typeof fetch;
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'lesson3d' });
     await render(<IndexScreen />);
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
-    expect(screen.getByText('3D sahne işaretleri eğitim kartına dönüşür; sahne görünümü sonraki fazdadır.')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Bunu bana test et'));
+    expect(screen.getByText('Doğrulanmış model')).toBeTruthy();
+    expect(screen.getByText('WebGL yok veya cihaz zayıf. 2D yedek görünüm açık.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Soru üret'));
     expect(await screen.findByText('Kartlar Notlarım’da hazır.')).toBeTruthy();
+  });
+
+  it('eşleşen model yoksa 3D açılmaz', async () => {
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'lesson3d',
+      anatomySceneId: null,
+      anatomyQuery: 'karaciğer',
+    });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Eşleşen doğrulanmış model yok. 3D açılmadı.')).toBeTruthy();
+  });
+
+  it('sahne yokken boş durum gösterir', async () => {
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'lesson3d',
+      anatomySceneId: null,
+      anatomyQuery: '',
+    });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Açık sahne yok. Doğrulanmış bir model seçin.')).toBeTruthy();
   });
 });

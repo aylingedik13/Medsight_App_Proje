@@ -424,3 +424,31 @@ export type {
   StudySummaryItem,
   StudyTermRequest,
 } from './study.ts';
+export {
+  ANATOMY_MODEL_MAX_BYTES,
+  ANATOMY_SCHEMA_VERSION,
+  anatomyLayerIds,
+  anatomyMatchReasons,
+  anatomyMatchSchema,
+  anatomySaveSchema,
+  applyAnatomySave,
+  canOpen3d,
+  defaultSceneState,
+  detailLabels,
+  detailLevel,
+  getVerifiedModel,
+  listVerifiedModels,
+  matchVerifiedModel,
+  nextLayerOpacity,
+  sceneForTopic,
+} from './anatomy.ts';
+export type {
+  AnatomyLayer,
+  AnatomyLayerId,
+  AnatomyMatchInput,
+  AnatomyMatchReason,
+  AnatomyModel,
+  AnatomyPin,
+  AnatomySaveInput,
+  AnatomySceneState,
+} from './anatomy.ts';

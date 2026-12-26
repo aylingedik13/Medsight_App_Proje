@@ -28,6 +28,8 @@ import { registerBranchRoutes } from './branches/routes.ts';
 import { createBranchService, type BranchService } from './branches/service.ts';
 import { registerStudyRoutes } from './study/routes.ts';
 import { createStudyService, type StudyService } from './study/service.ts';
+import { registerAnatomyRoutes } from './anatomy/routes.ts';
+import { createAnatomyService, type AnatomyService } from './anatomy/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -40,6 +42,7 @@ export type AppDeps = HealthDeps & {
   branches?: BranchService;
   sigi?: SigiService;
   study?: StudyService;
+  anatomy?: AnatomyService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -126,6 +129,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     study.deleteByOwner(userId);
   };
   await registerStudyRoutes(app, study);
+  const anatomy = deps.anatomy ?? createAnatomyService(identity);
+  const purgeStudy = purgePersonal.run;
+  purgePersonal.run = (userId) => {
+    purgeStudy?.(userId);
+    anatomy.deleteByOwner(userId);
+  };
+  await registerAnatomyRoutes(app, anatomy);
 
   app.get('/admin/cost', async (request, reply) => {
     try {

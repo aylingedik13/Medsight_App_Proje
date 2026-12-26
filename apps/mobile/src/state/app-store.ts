@@ -24,6 +24,8 @@ type AppState = {
   screenStatus: ScreenStatus;
   connection: 'online' | 'offline';
   sigiAdminUpload: boolean;
+  anatomySceneId: string | null;
+  anatomyQuery: string;
   authenticated: boolean;
   profile: {
     displayName: string;
@@ -60,6 +62,7 @@ type AppState = {
   setScreenStatus: (status: ScreenStatus) => void;
   setConnection: (connection: 'online' | 'offline') => void;
   setSigiAdminUpload: (enabled: boolean) => void;
+  setAnatomyScene: (sceneId: string | null, query?: string) => void;
 };
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -75,6 +78,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   screenStatus: 'ready',
   connection: 'online',
   sigiAdminUpload: true,
+  anatomySceneId: 'heart',
+  anatomyQuery: 'kalp',
   authenticated: false,
   profile: null,
   setAuthenticated: (authenticated) => set({ authenticated }),
@@ -120,4 +125,5 @@ export const useAppStore = create<AppState>((set, get) => ({
   setScreenStatus: (screenStatus) => set({ screenStatus }),
   setConnection: (connection) => set({ connection }),
   setSigiAdminUpload: (sigiAdminUpload) => set({ sigiAdminUpload }),
+  setAnatomyScene: (anatomySceneId, anatomyQuery = '') => set({ anatomySceneId, anatomyQuery }),
 }));

@@ -1,6 +1,8 @@
 # Durum
 
-Faz 11 akıllı not ve slayt özeti kuruldu: PDF/slayt seçici, kuyrukta iptal edilebilir özet, sayfa referanslı kontrol kartları, kilit kavramlar, terim seçimi ve Notlarım’dan aralıklı tekrar. Ders dosyası kişisel kalır. 3D sahne görünümü sonraki fazdadır.
+Faz 12 3D anatomi stüdyosu kuruldu: lisanslı kalp şeması, katman ve opaklık, iğne notları, sahne kaydı, konu eşlemesi ve 2D yedek görünüm. Eşleşen doğrulanmış model yoksa 3D açılmaz. Sigi yanlış yanıtta ilgili sahneyi açar.
+
+Faz 11 akıllı not ve slayt özeti kuruldu: PDF/slayt seçici, kuyrukta iptal edilebilir özet, sayfa referanslı kontrol kartları, kilit kavramlar, terim seçimi ve Notlarım’dan aralıklı tekrar. Ders dosyası kişisel kalır.
 
 Faz 10 arama modu kuruldu: havuz, bilimsel arama ve onaylı web araması; etiketli yanıt; sorgu temizliği; kota ve döngü sınırı. Web araması varsayılan kapalıdır; yerelde mock’tur.
 

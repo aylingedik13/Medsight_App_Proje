@@ -1,5 +1,6 @@
 import {
   CONTRIBUTION_CONSENT_TEXT,
+  matchVerifiedModel,
   radius,
   spacing,
   touchTarget,
@@ -59,6 +60,7 @@ const badgeKey: Record<SourceBadge, 'sigiBadgeSourced' | 'sigiBadgeScientific' |
 export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t, locale } = useCopy();
   const setRoute = useAppStore((state) => state.setRoute);
+  const setAnatomyScene = useAppStore((state) => state.setAnatomyScene);
   const connection = useAppStore((state) => state.connection);
   const profile = useAppStore((state) => state.profile);
   const adminUpload = useAppStore((state) => state.sigiAdminUpload);
@@ -263,6 +265,15 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
       },
     ]);
     setQuestion(null);
+    if (!body.correct) {
+      openAnatomyScene(question.prompt);
+    }
+  }
+
+  function openAnatomyScene(query: string) {
+    const match = matchVerifiedModel(query);
+    setAnatomyScene(match.model?.id ?? null, query);
+    setRoute('lesson3d');
   }
 
   async function submitCandidate() {
@@ -984,7 +995,12 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
 
       <View style={{ padding: spacing.md, gap: spacing.sm }}>
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-          <AppButton tokens={tokens} variant="secondary" label={t('sigiShow3d')} onPress={() => setMessage(t('sigiLater3d'))} />
+          <AppButton
+            tokens={tokens}
+            variant="secondary"
+            label={t('sigiShow3d')}
+            onPress={() => openAnatomyScene(draft.trim() || turns.filter((turn) => turn.role === 'user').at(-1)?.text || '')}
+          />
           <AppButton tokens={tokens} variant="secondary" label={t('sigiMakeQuestion')} onPress={() => void makeQuestion()} />
           <AppButton tokens={tokens} variant="secondary" label={t('sigiSummarize')} onPress={() => setRoute('lectureNotes')} />
         </View>

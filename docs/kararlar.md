@@ -76,3 +76,7 @@
 | 2026-12-26 | 11 | Ders dosyası kişisel kalır ve havuza kendiliğinden girmez. PII varsa özet üretilmez. Parolalı, çok büyük veya metinsiz PDF reddedilir | Telif ve gizlilik fail-closed; sohbetten havuz onayı Faz 06/08’de durur |
 | 2026-12-26 | 11 | Hızlı kontrol kartları ve kilit kavramlar Notlarım’dan açılır. Aralıklı tekrar “bugün N kart” bildirimi kapatılabilir. 3D sahne işaretleri kart olur; sahnenin kendisi Faz 12’dedir | Yalnızca açık fazın kapsamı |
 | 2026-12-26 | 11 | Gerçek cihaz ve EAS bu makinede doğrulanmaz. Aydınlık/karanlık ve %200 yazı yerleşimi token’larla kurulur | Faz 11 mobil adımı |
+| 2026-12-26 | 12 | 3D stüdyo yalnızca lisanslı doğrulanmış glTF şemasını açar. Eşleşme yoksa sahne açılmaz; fotoğraftan uydurma mesh üretilmez | Telif ve uydurma 3D yasağı |
+| 2026-12-26 | 12 | WebGL yokken veya zayıf cihazda 2D yedek görünüm kullanılır. three/expo-gl gerçek cihazda 30 fps ölçülmeden varsayılan yapılmaz | Performans hedefi ve bu makinede cihaz yok |
+| 2026-12-26 | 12 | Kalp modeli MEDSIGHT eğitim şemasıdır, lisans CC0-1.0. Katman, opaklık, iğne ve sahne kaydı sahibine aittir | Lisans kaydı kuralı |
+| 2026-12-26 | 12 | Sigi yanlış yanıtta konu eşleşirse ilgili sahneyi açar. Slayt özeti, kart ve terim seçimi Faz 11 hattını kullanır; her madde sayfaya bağlıdır | Faz 12 kapsamı mevcut özet hattını yeniden kullanır |
