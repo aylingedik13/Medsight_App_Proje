@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "sources": [
+    { "host": "example.edu", "tier": "akademik", "name": "MEDSIGHT test katalog" },
+    { "host": "dergipark.org.tr", "tier": "akademik", "name": "DergiPark" },
+    { "host": "www.ncbi.nlm.nih.gov", "tier": "akademik", "name": "PubMed Central" },
+    { "host": "pmc.ncbi.nlm.nih.gov", "tier": "akademik", "name": "PubMed Central OA" },
+    { "host": "europepmc.org", "tier": "akademik", "name": "Europe PMC" },
+    { "host": "www.who.int", "tier": "resmi_kurum", "name": "WHO" },
+    { "host": "www.cdc.gov", "tier": "resmi_kurum", "name": "CDC" },
+    { "host": "www.nih.gov", "tier": "resmi_kurum", "name": "NIH" },
+    { "host": "www.saglik.gov.tr", "tier": "resmi_kurum", "name": "T.C. Sağlık Bakanlığı" },
+    { "host": "openstax.org", "tier": "akademik", "name": "OpenStax" },
+    { "host": "forum.example.net", "tier": "diger", "name": "Doğrulanmamış diğer" }
+  ],
+  "paywallHosts": ["sciencedirect.com", "springer.com", "onlinelibrary.wiley.com", "nejm.org"]
+}

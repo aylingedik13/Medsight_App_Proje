@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "topics": [
+    {
+      "id": "anatomi",
+      "nameTr": "Anatomi",
+      "nameEn": "Anatomy",
+      "keywords": ["anatomi", "anatomy"],
+      "children": [
+        { "id": "anatomi-kalp", "nameTr": "Kalp", "nameEn": "Heart", "keywords": ["kalp", "heart", "odacık", "chamber", "atriyum", "ventrikül"] },
+        { "id": "anatomi-pleksus", "nameTr": "Brakiyal pleksus", "nameEn": "Brachial plexus", "keywords": ["brakiyal", "pleksus", "brachial", "plexus"] },
+        { "id": "anatomi-akciger", "nameTr": "Akciğer", "nameEn": "Lung", "keywords": ["akciğer", "lung", "alveol"] }
+      ]
+    },
+    {
+      "id": "fizyoloji",
+      "nameTr": "Fizyoloji",
+      "nameEn": "Physiology",
+      "keywords": ["fizyoloji", "physiology"],
+      "children": [
+        { "id": "fizyoloji-dolasim", "nameTr": "Dolaşım", "nameEn": "Circulation", "keywords": ["dolaşım", "circulation", "kardiyak"] },
+        { "id": "fizyoloji-solunum", "nameTr": "Solunum", "nameEn": "Respiration", "keywords": ["solunum", "respiration"] }
+      ]
+    },
+    {
+      "id": "histoloji",
+      "nameTr": "Histoloji",
+      "nameEn": "Histology",
+      "keywords": ["histoloji", "histology"],
+      "children": [
+        { "id": "histoloji-epitel", "nameTr": "Epitel", "nameEn": "Epithelium", "keywords": ["epitel", "epithelium"] }
+      ]
+    },
+    {
+      "id": "biyokimya",
+      "nameTr": "Biyokimya",
+      "nameEn": "Biochemistry",
+      "keywords": ["biyokimya", "biochemistry"],
+      "children": [
+        { "id": "biyokimya-enzim", "nameTr": "Enzimler", "nameEn": "Enzymes", "keywords": ["enzim", "enzyme"] }
+      ]
+    },
+    {
+      "id": "farmakoloji",
+      "nameTr": "Farmakoloji",
+      "nameEn": "Pharmacology",
+      "keywords": ["farmakoloji", "pharmacology"],
+      "children": [
+        { "id": "farmakoloji-reseptor", "nameTr": "Reseptörler", "nameEn": "Receptors", "keywords": ["reseptör", "receptor"] }
+      ]
+    },
+    {
+      "id": "patoloji",
+      "nameTr": "Patoloji",
+      "nameEn": "Pathology",
+      "keywords": ["patoloji", "pathology"],
+      "children": [
+        { "id": "patoloji-inflamasyon", "nameTr": "İnflamasyon", "nameEn": "Inflammation", "keywords": ["inflamasyon", "inflammation"] }
+      ]
+    },
+    {
+      "id": "mikrobiyoloji",
+      "nameTr": "Mikrobiyoloji",
+      "nameEn": "Microbiology",
+      "keywords": ["mikrobiyoloji", "microbiology"],
+      "children": [
+        { "id": "mikrobiyoloji-bakteri", "nameTr": "Bakteriler", "nameEn": "Bacteria", "keywords": ["bakteri", "bacteria"] }
+      ]
+    },
+    {
+      "id": "dahiliye",
+      "nameTr": "Dahiliye",
+      "nameEn": "Internal medicine",
+      "keywords": ["dahiliye", "internal medicine"],
+      "children": [
+        { "id": "dahiliye-hipertansiyon", "nameTr": "Hipertansiyon", "nameEn": "Hypertension", "keywords": ["hipertansiyon", "hypertension"] }
+      ]
+    }
+  ]
+}

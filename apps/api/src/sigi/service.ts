@@ -22,8 +22,20 @@ import {
   poolFromChatSchema,
   poolFromShareSchema,
   poolIngestSchema,
+  BULK_BUDGET_USD,
+  BULK_RECORD_COST_USD,
+  FIRST_INGEST_LIMIT,
+  SAMPLE_EVERY,
+  checkTermErrors,
+  classifyBulkLicense,
+  detectLanguage,
+  evalSet,
+  matchAllowlist,
+  mockEmbed,
+  scoreEvalAnswer,
   seedRagChunks,
   SIGI_CLINICAL_BOUNDARY_MESSAGE,
+  topicCoverage,
   SIGI_DAILY_LIMIT_FREE,
   SIGI_DAILY_LIMIT_MESSAGE,
   SIGI_EDUCATION_WARNING,
@@ -66,9 +78,10 @@ import {
   searchCatalog,
   searchableRecords,
   seedCatalog,
-  toCitation,
+  toCitationForLocale,
   type CatalogRecord,
 } from './catalog.ts';
+import { harvestNamedSources, mockFetchUrl, mockFirstIngestRecords, type HarvestRecord } from './harvest.ts';
 import { createChunkIndex } from './chunks.ts';
 import { createMockDoiAdapter, type DoiAdapter } from './doi.ts';
 import { refreshReferenceData, runHourlySourceCheck } from './hourly.ts';
@@ -155,6 +168,7 @@ export function createSigiService(deps: {
   const questions = new Map<string, StoredQuestion>();
   const personalFiles = new Map<string, { ownerId: string; text: string; title: string }>();
   const jobs = new Map<string, BulkJob>();
+  const jobItems = new Map<string, HarvestRecord[]>();
   const contributions = new Map<
     string,
     {
@@ -212,6 +226,7 @@ export function createSigiService(deps: {
       kaynak_url: record.url,
       lisans_notu: record.license,
       icerik,
+      dil: record.language,
     }));
     index.replaceDocument(record.id, next);
   }
@@ -308,6 +323,8 @@ export function createSigiService(deps: {
           ? contribution.branch
           : 'nursing',
         metadataOnly: false,
+        language: 'tr',
+        trustTier: 'diger',
         updatedAt: now(),
       };
       records.push(record);
@@ -415,6 +432,8 @@ export function createSigiService(deps: {
       year?: number | undefined;
       fileBase64?: string | undefined;
       mime?: string | undefined;
+      language?: 'tr' | 'en' | undefined;
+      trustTier?: 'resmi_kurum' | 'akademik' | 'diger' | undefined;
     },
     origin: PoolOrigin,
     options: { autoApprove: boolean; scope: PoolScope },
@@ -507,6 +526,8 @@ export function createSigiService(deps: {
       sourceKind: parsed.sourceKind ?? (parsed.filename?.toLowerCase().endsWith('.pdf') ? 'pdf' : 'makale_url'),
       branch: parsed.branch ?? 'nursing',
       metadataOnly: verified.metadataOnly,
+      language: parsed.language ?? detectLanguage(`${parsed.title} ${verified.cleanedText}`),
+      trustTier: parsed.trustTier ?? matchAllowlist(parsed.sourceUrl)?.tier ?? 'diger',
       updatedAt: now(),
     };
     records.push(record);
@@ -533,7 +554,167 @@ export function createSigiService(deps: {
     };
   }
 
-  function verifyCitations(citations: Citation[], userId: string): Citation[] {
+  async function collectHarvest(
+    userId: string,
+    parsed: {
+      urls: string[];
+      oai?: { set?: string | undefined; from?: string | undefined; until?: string | undefined } | undefined;
+      harvest?: Array<'oai' | 'pmc' | 'europepmc' | 'who' | 'cdc' | 'nih' | 'saglik' | 'openstax'> | undefined;
+      limit?: number | undefined;
+    },
+  ): Promise<HarvestRecord[]> {
+    const items: HarvestRecord[] = [];
+    if (parsed.oai || parsed.harvest?.includes('oai')) {
+      await deps.cost.runPaidCall({
+        userId,
+        actorPseudonym: pseudonymFor(userId),
+        kind: 'web_search',
+        amountUsd: 0,
+        allowWhenPaidDisabled: true,
+        execute: async () => {
+          for (const record of harvestOaiRecords(await oai.listRecords(parsed.oai ?? {}))) {
+            items.push({
+              title: record.title,
+              url: record.url,
+              ...(record.doi ? { doi: record.doi } : {}),
+              license: record.license,
+              journal: record.journal,
+              year: record.year,
+              date: record.date,
+              ...(record.fullText ? { fullText: record.fullText } : {}),
+              language: detectLanguage(`${record.title} ${record.fullText ?? ''}`),
+              trustTier: 'akademik',
+            });
+          }
+        },
+      });
+    }
+    const named = (parsed.harvest ?? []).filter((name) => name !== 'oai');
+    if (named.length > 0) {
+      items.push(...harvestNamedSources(named, parsed.limit ?? FIRST_INGEST_LIMIT));
+    }
+    for (const url of parsed.urls) {
+      items.push(mockFetchUrl(url));
+    }
+    if (items.length === 0 && parsed.limit) {
+      items.push(...mockFirstIngestRecords(parsed.limit));
+    }
+    const cap = parsed.limit ?? FIRST_INGEST_LIMIT;
+    return items.slice(0, Math.min(cap, items.length));
+  }
+
+  async function runBulkJob(userId: string, job: BulkJob, items: HarvestRecord[], branch: RagBranch): Promise<BulkJob> {
+    job.status = 'running';
+    const budget = job.budgetUsd ?? BULK_BUDGET_USD;
+    const processed = new Set(job.processedUrls ?? []);
+    let approved = 0;
+    for (const item of items) {
+      if (processed.has(item.url)) continue;
+      if ((job.spentUsd ?? 0) + BULK_RECORD_COST_USD > budget) {
+        job.status = 'stopped';
+        job.notice = 'Bütçe aşıldı; toplu alım durdu';
+        return job;
+      }
+      try {
+        if (item.fail) {
+          throw new SigiError('Kaynak alınamadı', 422);
+        }
+        if (!item.url.startsWith('https://')) {
+          throw new SigiError('Kaynak bağlantısı https olmalıdır', 422);
+        }
+        const allowed = matchAllowlist(item.url);
+        if (!allowed) {
+          throw new SigiError('Kaynak izin listesinde yok', 422);
+        }
+        const license = classifyBulkLicense({
+          license: item.license,
+          sourceUrl: item.url,
+          paywalled: item.paywalled,
+        });
+        if (license.decision === 'hold') {
+          await intakeCandidate(
+            userId,
+            {
+              title: item.title,
+              text: item.title,
+              sourceUrl: item.url,
+              license: '',
+              doi: item.doi,
+              pmid: item.pmid,
+              journal: item.journal,
+              year: item.year,
+              sourceKind: 'makale_url',
+              branch,
+              language: item.language,
+              trustTier: allowed.tier,
+            },
+            'admin',
+            { autoApprove: false, scope: 'genel' },
+          );
+          job.licenseHold = [...(job.licenseHold ?? []), { url: item.url, reason: license.reason }];
+          job.done += 1;
+          processed.add(item.url);
+          job.processedUrls = [...processed];
+          continue;
+        }
+        if (license.decision === 'reject') {
+          throw new SigiError(license.reason, 422);
+        }
+        await deps.cost.runPaidCall({
+          userId,
+          actorPseudonym: pseudonymFor(userId),
+          kind: 'embedding',
+          amountUsd: 0,
+          allowWhenPaidDisabled: true,
+          execute: async () => {
+            mockEmbed(`${item.title} ${item.fullText ?? ''}`);
+          },
+        });
+        const result = await intakeCandidate(
+          userId,
+          {
+            title: item.title,
+            text: license.decision === 'metadata_only' ? item.title : (item.fullText ?? item.title),
+            sourceUrl: item.url,
+            license: license.decision === 'metadata_only' ? '' : item.license,
+            doi: item.doi,
+            pmid: item.pmid,
+            journal: item.journal,
+            year: item.year,
+            sourceKind: 'makale_url',
+            branch,
+            language: item.language,
+            trustTier: allowed.tier,
+          },
+          'admin',
+          { autoApprove: license.decision === 'full', scope: 'genel' },
+        );
+        job.spentUsd = Number(((job.spentUsd ?? 0) + BULK_RECORD_COST_USD).toFixed(4));
+        if (result.status === 'onayli') {
+          approved += 1;
+          if (approved % SAMPLE_EVERY === 0) {
+            job.sampleIds = [...(job.sampleIds ?? []), result.id];
+          }
+        }
+        job.done += 1;
+        processed.add(item.url);
+        job.processedUrls = [...processed];
+      } catch (error) {
+        job.failed += 1;
+        job.done += 1;
+        job.errors.push({
+          url: item.url,
+          reason: error instanceof Error ? error.message : 'Kaynak alınamadı',
+        });
+        processed.add(item.url);
+        job.processedUrls = [...processed];
+      }
+    }
+    job.status = 'done';
+    return job;
+  }
+
+  function verifyCitations(citations: Citation[], userId: string, locale: 'tr' | 'en' = 'tr'): Citation[] {
     const verified: Citation[] = [];
     for (const citation of citations) {
       const parsed = citationSchema.safeParse(citation);
@@ -542,7 +723,7 @@ export function createSigiService(deps: {
       if (!record || record.retracted || record.flagged) continue;
       if (record.scope === 'genel' && record.status !== 'onayli') continue;
       if (record.scope === 'kisisel' && record.ownerId !== userId) continue;
-      verified.push(toCitation(record));
+      verified.push(toCitationForLocale(record, locale));
     }
     return verified;
   }
@@ -679,7 +860,11 @@ export function createSigiService(deps: {
 
     const sections: SigiSection[] = [];
     if (poolHits.length > 0) {
-      const citations = verifyCitations(poolHits.map(toCitation), user.id);
+      const citations = verifyCitations(
+        poolHits.map((record) => toCitationForLocale(record, parsed.locale)),
+        user.id,
+        parsed.locale,
+      );
       if (citations.length > 0) {
         const grounded = groundSourcedText(modelText, chunks);
         if (grounded.sourced) {
@@ -700,7 +885,11 @@ export function createSigiService(deps: {
       }
     }
     if (scientificHits.length > 0 && parsed.scientificSearch) {
-      const citations = verifyCitations(scientificHits.map(toCitation), user.id);
+          const citations = verifyCitations(
+            scientificHits.map((record) => toCitationForLocale(record, parsed.locale)),
+            user.id,
+            parsed.locale,
+          );
       if (citations.length > 0 && !sections.some((section) => section.badge === 'scientific')) {
         sections.push({
           badge: 'scientific',
@@ -797,7 +986,7 @@ export function createSigiService(deps: {
             : `${source.title} kaydına göre doğru seçenek hangisidir?`,
         choices: [source.excerpt, 'Bu ifade kaynakta yoktur.', 'Kaynak bu konuyu reddeder.'],
         correctIndex: 0,
-        citation: toCitation(source),
+        citation: toCitationForLocale(source, 'tr'),
         explanation: source.excerpt,
       };
       questions.set(question.id, question);
@@ -995,6 +1184,8 @@ export function createSigiService(deps: {
         sourceKind: parsed.sourceKind,
         branch: 'nursing',
         metadataOnly: false,
+        language: 'tr',
+        trustTier: 'diger',
         updatedAt: now(),
       };
       records.push(record);
@@ -1004,96 +1195,126 @@ export function createSigiService(deps: {
     async startBulkIngest(accessToken: string | undefined, body: unknown) {
       const user = requireAdmin(accessToken);
       const parsed = bulkIngestSchema.parse(body);
-      const harvested: Array<{
-        title: string;
-        url: string;
-        doi?: string;
-        license: string;
-        journal: string;
-        year: number;
-        date: string;
-        fullText?: string;
-      }> = [];
-      if (parsed.oai) {
-        await deps.cost.runPaidCall({
-          userId: user.id,
-          actorPseudonym: pseudonymFor(user.id),
-          kind: 'web_search',
-          amountUsd: 0,
-          allowWhenPaidDisabled: true,
-          execute: async () => {
-            harvested.push(...harvestOaiRecords(await oai.listRecords(parsed.oai ?? {})));
-          },
-        });
+      if (!parsed.dryRun && !parsed.confirm && !parsed.resumeJobId) {
+        throw new SigiError('Onaysız toplu alım başlamaz', 409);
       }
-      const urls = [
-        ...parsed.urls,
-        ...harvested.map((item) => item.url),
-      ];
-      const job: BulkJob = {
-        schema_version: SIGI_SCHEMA_VERSION,
-        id: randomUUID(),
-        status: parsed.dryRun ? 'done' : 'queued',
-        total: urls.length,
-        done: 0,
-        failed: 0,
-        estimatedUsd: Number((urls.length * 0.002).toFixed(4)),
-        dryRun: parsed.dryRun,
-        errors: [],
-      };
+      if (parsed.confirm && !parsed.approvedDryRunId && !parsed.resumeJobId) {
+        throw new SigiError('Onaysız toplu alım başlamaz', 409);
+      }
+
+      let items: HarvestRecord[] = [];
+      let job: BulkJob;
+      if (parsed.resumeJobId) {
+        const existing = jobs.get(parsed.resumeJobId);
+        const stored = jobItems.get(parsed.resumeJobId);
+        if (!existing || !stored) throw new SigiError('Toplu iş bulunamadı', 404);
+        job = existing;
+        items = stored;
+      } else if (parsed.confirm && parsed.approvedDryRunId) {
+        const dry = jobs.get(parsed.approvedDryRunId);
+        const stored = jobItems.get(parsed.approvedDryRunId);
+        if (!dry || !dry.dryRun || !stored) {
+          throw new SigiError('Onaysız toplu alım başlamaz', 409);
+        }
+        items = stored;
+        job = {
+          ...dry,
+          id: randomUUID(),
+          status: 'queued',
+          dryRun: false,
+          done: 0,
+          failed: 0,
+          errors: [],
+          licenseHold: [],
+          sampleIds: [],
+          processedUrls: [],
+          spentUsd: 0,
+        };
+      } else {
+        items = await collectHarvest(user.id, parsed);
+        const budgetUsd = parsed.budgetUsd ?? BULK_BUDGET_USD;
+        job = {
+          schema_version: SIGI_SCHEMA_VERSION,
+          id: randomUUID(),
+          status: parsed.dryRun ? 'awaiting_approval' : 'queued',
+          total: items.length,
+          done: 0,
+          failed: 0,
+          estimatedUsd: Number((items.length * BULK_RECORD_COST_USD).toFixed(4)),
+          dryRun: parsed.dryRun,
+          errors: [],
+          spentUsd: 0,
+          budgetUsd,
+          licenseHold: [],
+          sampleIds: [],
+          processedUrls: [],
+        };
+      }
       jobs.set(job.id, job);
+      jobItems.set(job.id, items);
       deps.audit?.append({
         actorPseudonym: pseudonymFor(user.id),
         action: 'pool.bulk',
-        detail: `${job.id}:${urls.length}:${parsed.dryRun ? 'dry' : 'run'}`,
+        detail: `${job.id}:${items.length}:${job.dryRun ? 'dry' : 'run'}`,
       });
-      if (parsed.dryRun) {
+      if (job.dryRun) {
         return job;
       }
-      job.status = 'running';
-      for (const url of urls) {
-        try {
-          if (!url.startsWith('https://')) {
-            throw new SigiError('Kaynak bağlantısı https olmalıdır', 422);
-          }
-          const meta = harvested.find((item) => item.url === url);
-          await intakeCandidate(
-            user.id,
-            {
-              title: meta?.title ?? url,
-              text: meta
-                ? meta.license.trim()
-                  ? (meta.fullText ?? `${meta.title}. ${meta.journal}`)
-                  : ''
-                : `Kaynak: ${url}`,
-              sourceUrl: url,
-              license: meta ? meta.license : 'cc-by',
-              doi: meta?.doi,
-              journal: meta?.journal,
-              year: meta?.year,
-              sourceKind: 'makale_url',
-            },
-            'admin',
-            { autoApprove: true, scope: 'genel' },
-          );
-          job.done += 1;
-        } catch (error) {
-          job.failed += 1;
-          job.done += 1;
-          job.errors.push({
-            url,
-            reason: error instanceof Error ? error.message : 'Kaynak alınamadı',
-          });
-        }
-      }
-      job.status = 'done';
-      return job;
+      return runBulkJob(user.id, job, items, parsed.branch);
     },
     getBulkJob(accessToken: string | undefined, jobId: string) {
       requireAdmin(accessToken);
       const job = jobs.get(jobId);
       if (!job) throw new SigiError('Toplu iş bulunamadı', 404);
       return job;
+    },
+    topicTree(accessToken: string | undefined) {
+      requireAdmin(accessToken);
+      return { schema_version: SIGI_SCHEMA_VERSION, topics: topicCoverage(records) };
+    },
+    bulkReport(accessToken: string | undefined) {
+      requireAdmin(accessToken);
+      const today = new Date(now()).toISOString().slice(0, 10);
+      const list = [...jobs.values()];
+      return {
+        schema_version: SIGI_SCHEMA_VERSION,
+        date: today,
+        jobs: list.length,
+        done: list.reduce((sum, job) => sum + job.done, 0),
+        failed: list.reduce((sum, job) => sum + job.failed, 0),
+        spentUsd: Number(list.reduce((sum, job) => sum + (job.spentUsd ?? 0), 0).toFixed(4)),
+        budgetUsd: BULK_BUDGET_USD,
+      };
+    },
+    runEval(accessToken: string | undefined) {
+      const user = requireAdmin(accessToken);
+      let passed = 0;
+      let firstPassed = 0;
+      let firstTotal = 0;
+      const termIssues: string[] = [];
+      for (const question of evalSet.questions) {
+        const hits = searchCatalog(records, question.prompt, SIGI_MAX_POOL_CHUNKS, user.id);
+        const sourced = hits.length > 0;
+        const text = hits.map((record) => record.excerpt).join(' ');
+        if (scoreEvalAnswer({ question, sourced, text })) passed += 1;
+        if (question.topicId.startsWith(evalSet.firstBranch)) {
+          firstTotal += 1;
+          if (scoreEvalAnswer({ question, sourced, text })) firstPassed += 1;
+        }
+        const english = hits.find((record) => record.language === 'en') ?? records.find((record) => record.language === 'en' && record.status === 'onayli');
+        if (english && question.locale === 'tr') {
+          termIssues.push(...checkTermErrors(text, english.excerpt, question.locale));
+        }
+      }
+      return {
+        schema_version: SIGI_SCHEMA_VERSION,
+        total: evalSet.questions.length,
+        passed,
+        accuracy: passed / evalSet.questions.length,
+        targetAccuracy: evalSet.targetAccuracy,
+        firstBranchAccuracy: firstTotal === 0 ? 0 : firstPassed / firstTotal,
+        termIssues: [...new Set(termIssues)],
+      };
     },
     listPersonalFiles(accessToken: string | undefined) {
       const { user } = deps.identity.requireUser(accessToken);

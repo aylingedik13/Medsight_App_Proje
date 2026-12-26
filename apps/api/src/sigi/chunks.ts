@@ -1,4 +1,4 @@
-import { ragSearchAllowed, type RagChunk } from '@medsight/shared';
+import { multilingualMatch, ragSearchAllowed, type RagChunk } from '@medsight/shared';
 
 export function createChunkIndex(initial: RagChunk[] = []) {
   const chunks: RagChunk[] = [...initial];
@@ -28,8 +28,8 @@ export function createChunkIndex(initial: RagChunk[] = []) {
       return chunks
         .filter((chunk) => ragSearchAllowed(chunk, userId))
         .filter((chunk) => {
-          const hay = chunk.icerik.toLocaleLowerCase('tr');
-          return needle.split(' ').some((part) => part.length > 2 && hay.includes(part));
+          const hay = chunk.icerik;
+          return multilingualMatch(query, hay) || needle.split(' ').some((part) => part.length > 2 && hay.toLocaleLowerCase('tr').includes(part));
         })
         .slice(0, limit);
     },

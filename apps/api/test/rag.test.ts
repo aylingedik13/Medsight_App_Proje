@@ -245,11 +245,18 @@ describe('Faz 07 ortak havuz', () => {
     const urls = Array.from({ length: 5 }, (_, index) =>
       index === 2 ? 'http://example.edu/broken' : `https://example.edu/item-${index}`,
     );
+    const dry = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/bulk',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { schema_version: 1, urls, dryRun: true },
+    });
+    expect(dry.statusCode).toBe(202);
     const job = await app.inject({
       method: 'POST',
       url: '/sigi/pool/bulk',
       headers: { authorization: `Bearer ${adminToken}` },
-      payload: { schema_version: 1, urls, dryRun: false },
+      payload: { schema_version: 1, confirm: true, approvedDryRunId: dry.json().id, dryRun: false },
     });
     expect(job.statusCode).toBe(202);
     expect(job.json().status).toBe('done');
@@ -429,11 +436,22 @@ describe('Faz 07 ortak havuz', () => {
   it('OAI-PMH toplu alım lisans kurallarına uyar ve ilerleme döner', async () => {
     const { app, token, identity, userId } = await setup();
     const adminToken = await makeAdmin(app, identity, token, userId);
+    const dry = await app.inject({
+      method: 'POST',
+      url: '/sigi/pool/bulk',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { schema_version: 1, urls: [], oai: { set: 'medsight', from: '2020-01-01', until: '2020-12-31' }, dryRun: true },
+    });
     const job = await app.inject({
       method: 'POST',
       url: '/sigi/pool/bulk',
       headers: { authorization: `Bearer ${adminToken}` },
-      payload: { schema_version: 1, urls: [], oai: { set: 'medsight', from: '2020-01-01', until: '2020-12-31' }, dryRun: false },
+      payload: {
+        schema_version: 1,
+        confirm: true,
+        approvedDryRunId: dry.json().id,
+        dryRun: false,
+      },
     });
     expect(job.statusCode).toBe(202);
     expect(job.json().status).toBe('done');

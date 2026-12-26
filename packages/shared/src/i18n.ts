@@ -313,6 +313,13 @@ const dictionaries = {
     contribLimit: 'Aynı dosyayı tekrar tekrar öneremezsiniz.',
     contribEmpty: 'Henüz havuz katkınız yok.',
     doiLabel: 'DOI',
+    sigiBulkConfirm: 'Kuru çalıştırmayı onayla ve başlat',
+    sigiBulkNeedDryRun: 'Toplu alım kuru çalıştırma ve onay olmadan başlamaz.',
+    sigiTopicTree: 'Konu ağacı',
+    sigiEvalRun: 'Sınama setini çalıştır',
+    sigiSourceLanguage: 'Kaynak dili',
+    sigiTranslationSummary: 'Çeviri özeti',
+    sigiBulkStopped: 'Bütçe aşıldı; toplu alım durdu',
   },
   en: {
     appName: 'MEDSIGHT',
@@ -628,6 +635,13 @@ const dictionaries = {
     contribLimit: 'You cannot suggest the same file again and again.',
     contribEmpty: 'You have no pool contributions yet.',
     doiLabel: 'DOI',
+    sigiBulkConfirm: 'Confirm dry run and start',
+    sigiBulkNeedDryRun: 'Bulk ingest does not start without a dry run and approval.',
+    sigiTopicTree: 'Topic tree',
+    sigiEvalRun: 'Run the evaluation set',
+    sigiSourceLanguage: 'Source language',
+    sigiTranslationSummary: 'Translation summary',
+    sigiBulkStopped: 'Budget exceeded; bulk ingest stopped',
   },
 } as const;
 

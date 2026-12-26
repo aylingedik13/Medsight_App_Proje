@@ -148,6 +148,8 @@ model PoolRecord {
   journal       String   @default("")
   year          Int      @default(2020)
   metadataOnly  Boolean  @default(false) @map("metadata_only")
+  language      String   @default("tr")
+  trustTier     String   @default("akademik") @map("trust_tier")
   updatedAt     DateTime @map("updated_at")
 
   @@map("pool_records")
@@ -165,6 +167,7 @@ model PoolChunk {
   sourceUrl     String  @map("source_url")
   licenseNote   String  @map("license_note")
   content       String
+  language      String  @default("tr")
 
   @@id([documentId, chunkId])
   @@index([scope, status])
@@ -204,6 +207,10 @@ model BulkIngestJob {
   estimatedUsd Float    @map("estimated_usd")
   dryRun       Boolean  @map("dry_run")
   errors       String
+  spentUsd     Float    @default(0) @map("spent_usd")
+  budgetUsd    Float    @default(30) @map("budget_usd")
+  licenseHold  String   @default("[]") @map("license_hold")
+  processedUrls String  @default("[]") @map("processed_urls")
   createdAt    DateTime @default(now()) @map("created_at")
 
   @@map("bulk_ingest_jobs")

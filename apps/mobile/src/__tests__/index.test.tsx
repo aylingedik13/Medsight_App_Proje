@@ -767,6 +767,141 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
 
+  it('yönetici Sigi panelinde kuru çalıştırma, konu ağacı ve sınama seti görünür', async () => {
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'sigi',
+      sigiAdminUpload: true,
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByLabelText('Dosya yükle'));
+    await waitFor(() => {
+      expect(screen.getByText('Önce tahmini maliyeti göster')).toBeTruthy();
+    });
+    expect(screen.getByText('Kuru çalıştırmayı onayla ve başlat')).toBeTruthy();
+    expect(screen.getByText('Konu ağacı')).toBeTruthy();
+    expect(screen.getByText('Sınama setini çalıştır')).toBeTruthy();
+  });
+
+  it('yönetici olmayan kullanıcı toplu alım düğmelerini görmez', async () => {
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'sigi',
+      sigiAdminUpload: true,
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing', role: 'user' },
+    });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByLabelText('Dosya ekle'));
+    await waitFor(() => {
+      expect(screen.getAllByLabelText('Kaynak bağlantısı').length).toBeGreaterThan(1);
+    });
+    expect(screen.queryByText('Önce tahmini maliyeti göster')).toBeNull();
+    expect(screen.queryByText('Konu ağacı')).toBeNull();
+    expect(screen.queryByText('Sınama setini çalıştır')).toBeNull();
+  });
+
+  it('kuru çalıştırma olmadan toplu alım onaylanmaz', async () => {
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'sigi',
+      sigiAdminUpload: true,
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByLabelText('Dosya yükle'));
+    await waitFor(() => {
+      expect(screen.getByText('Kuru çalıştırmayı onayla ve başlat')).toBeTruthy();
+    });
+    await fireEvent.press(screen.getByLabelText('Kuru çalıştırmayı onayla ve başlat'));
+    await waitFor(() => {
+      expect(screen.getByText('Toplu alım kuru çalıştırma ve onay olmadan başlamaz.')).toBeTruthy();
+    });
+  });
+
+  it('konu ağacı yüklenemezse hata gösterir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/sigi/pool/topics')) {
+        return { ok: false, status: 500, json: async () => ({ error: 'fail' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ used: 0, limit: 20, contributions: [] }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'sigi',
+      sigiAdminUpload: true,
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByLabelText('Dosya yükle'));
+    await waitFor(() => {
+      expect(screen.getByText('Konu ağacı')).toBeTruthy();
+    });
+    await fireEvent.press(screen.getByLabelText('Konu ağacı'));
+    await waitFor(() => {
+      expect(screen.getByText(t('tr', 'errorBody'))).toBeTruthy();
+    });
+  });
+
+  it('Sigi yanıtında kaynak dili ve çeviri etiketi görünür', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/sigi/chat')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            kind: 'answer',
+            sections: [
+              {
+                badge: 'sourced',
+                text: 'Kalp dört odacıktan oluşur.',
+                citations: [
+                  {
+                    schema_version: 1,
+                    id: 'cite-en',
+                    title: 'Heart chambers',
+                    journal: 'OpenStax',
+                    year: 2022,
+                    license: 'cc-by',
+                    poolLabel: 'ortak havuz',
+                    language: 'en',
+                    translationLabel: 'Çeviri özeti',
+                  },
+                ],
+              },
+            ],
+            educationWarning: 'Eğitim amaçlıdır; tanı veya tedavi değildir.',
+            simulationStopped: false,
+            quotaUsed: 1,
+            quotaLimit: 20,
+            cached: false,
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ used: 0, limit: 20, contributions: [] }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'sigi' });
+    await render(<IndexScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Sigi'ye sor"), 'Kalbin odacıkları nelerdir?');
+    await fireEvent.press(screen.getByLabelText('Gönder'));
+    await waitFor(() => {
+      expect(screen.getByText(/Çeviri özeti/)).toBeTruthy();
+    });
+    expect(screen.getByText(/ · en · /)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Kaynak künyesi'));
+    await waitFor(() => {
+      expect(screen.getByText('Kaynak dili: en')).toBeTruthy();
+    });
+    expect(screen.getAllByText('Çeviri özeti').length).toBeGreaterThan(0);
+  });
+
   it('%200 yazı boyutunda profil eylemleri görünür kalır', async () => {
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
     useAppStore.setState({

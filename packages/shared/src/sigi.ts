@@ -40,6 +40,8 @@ export const citationSchema = z.object({
   url: z.string().url().optional(),
   license: z.string().min(1),
   poolLabel: z.string().min(1),
+  language: z.enum(['tr', 'en']).optional(),
+  translationLabel: z.string().min(1).optional(),
 });
 export type Citation = z.infer<typeof citationSchema>;
 

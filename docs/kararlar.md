@@ -60,3 +60,9 @@
 | 2026-12-25 | 08 | `/havuza-oner` rıza ister; `/havuz-isle` yalnızca 2FA’lı yöneticidedir. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 08 sohbet komutları |
 | 2026-12-26 | 02 | Kimlik deposu varsayılanı Postgres’tir. `ADMIN_EMAIL` ile eşleşen hesap 2FA kurulunca yönetici olur; e-posta koda yazılmaz ve loglanmaz | Hesaplar süreç yeniden başlayınca kaybolmasın; ilk yönetici ortamdan gelsin |
 | 2026-12-26 | 07 | Geçici yönetici yükleme: ilk kullanıcı (sahip) için açık; kapatma kararı sonra. Bayrak: SIGI_ADMIN_POOL_UPLOAD. | İlk sahip kurulumu |
+| 2026-12-26 | 09 | Toplu alım kuru çalıştırma ve açık onay olmadan başlamaz; bütçe tavanı 30 USD, kayıt başı tahmini 0,002 USD | Maliyet kuralı ve sürpriz fatura yasağı |
+| 2026-12-26 | 09 | PMC, Europe PMC, WHO, CDC, NIH ve DergiPark yerelde mock katalogdur; canlı ağ sağlayıcı seçilene kadar kapalı | teknoloji.md mock kuralı |
+| 2026-12-26 | 09 | Lisansı belirsiz kayıt havuza girmez, ayrı listede durur. NC lisans reddedilir. Paywall yalnızca üst veri ve bağlantı bırakır | Ticari kullanım açık; fail-closed lisans |
+| 2026-12-26 | 09 | Çok dilli arama yerel eşanlam ve mock embedding ile yapılır; Türkçe soruya İngilizce kaynak `Çeviri özeti` etiketiyle gelir | Canlı embedding sağlayıcısı yok |
+| 2026-12-26 | 09 | İlk toplu alım hemşirelik ve en fazla 200 kayıttır; otomatik teyitten geçen `onayli` olur, her 10. kayıt örneklenir | Küçük başla, sonra genişlet |
+| 2026-12-26 | 09 | Gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 09 mobil adımı |

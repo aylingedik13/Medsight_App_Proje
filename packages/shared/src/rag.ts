@@ -35,6 +35,7 @@ export const ragChunkSchema = z.object({
   kaynak_url: z.string().min(1),
   lisans_notu: z.string(),
   icerik: z.string().min(1),
+  dil: z.enum(['tr', 'en']).optional().default('tr'),
 });
 export type RagChunk = z.infer<typeof ragChunkSchema>;
 
@@ -79,14 +80,24 @@ export const bulkIngestSchema = z.object({
       until: z.string().trim().min(4).max(32).optional(),
     })
     .optional(),
+  harvest: z
+    .array(z.enum(['oai', 'pmc', 'europepmc', 'who', 'cdc', 'nih', 'saglik', 'openstax']))
+    .max(8)
+    .optional(),
   dryRun: z.boolean().optional().default(false),
+  confirm: z.boolean().optional().default(false),
+  approvedDryRunId: z.string().min(1).optional(),
+  resumeJobId: z.string().min(1).optional(),
+  budgetUsd: z.number().positive().max(30).optional(),
+  branch: z.enum(ragBranches).optional().default('nursing'),
+  limit: z.number().int().positive().max(BULK_INGEST_MAX).optional(),
 });
 export type BulkIngestInput = z.infer<typeof bulkIngestSchema>;
 
 export const bulkJobSchema = z.object({
   schema_version: schemaVersionSchema,
   id: z.string().min(1),
-  status: z.enum(['queued', 'running', 'done']),
+  status: z.enum(['queued', 'running', 'done', 'awaiting_approval', 'stopped']),
   total: z.number().int().nonnegative(),
   done: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
@@ -98,6 +109,20 @@ export const bulkJobSchema = z.object({
       reason: z.string().min(1),
     }),
   ),
+  spentUsd: z.number().nonnegative().optional().default(0),
+  budgetUsd: z.number().positive().optional(),
+  licenseHold: z
+    .array(
+      z.object({
+        url: z.string().min(1),
+        reason: z.string().min(1),
+      }),
+    )
+    .optional()
+    .default([]),
+  sampleIds: z.array(z.string().min(1)).optional().default([]),
+  processedUrls: z.array(z.string().min(1)).optional().default([]),
+  notice: z.string().optional(),
 });
 export type BulkJob = z.infer<typeof bulkJobSchema>;
 
@@ -437,6 +462,7 @@ export function seedRagChunks(
         kaynak_url: document.url,
         lisans_notu: document.license,
         icerik,
+        dil: 'tr',
       });
     });
   }

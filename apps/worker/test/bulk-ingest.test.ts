@@ -24,4 +24,20 @@ describe('toplu havuz alımı', () => {
     expect(result.done).toBe(500);
     expect(result.failed).toBe(1);
   });
+
+  it('kesilirse kaldığı yerden devam eder', () => {
+    const urls = ['https://example.edu/a', 'https://example.edu/b', 'https://example.edu/c'];
+    const first = runBulkIngest(urls.slice(0, 1), () => ({ ok: true }));
+    const resumed = runBulkIngest(urls, () => ({ ok: true }), { checkpoint: first });
+    expect(resumed.processedUrls).toEqual(urls);
+    expect(resumed.done).toBe(3);
+  });
+
+  it('bütçe aşılınca iş durur', () => {
+    const urls = ['https://example.edu/a', 'https://example.edu/b', 'https://example.edu/c'];
+    const result = runBulkIngest(urls, () => ({ ok: true }), { budgetUsd: 0.003, costPerItem: 0.002 });
+    expect(result.stopped).toBe(true);
+    expect(result.notice).toMatch(/Bütçe aşıldı/);
+    expect(result.done).toBe(1);
+  });
 });

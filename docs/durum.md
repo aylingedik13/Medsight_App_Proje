@@ -1,5 +1,7 @@
 # Durum
 
+Faz 09 toplu veri yükleme kuruldu: konu ağacı, 50 soruluk sınama seti, izin listesi, kuru çalıştırma ve onay, bütçe tavanı, lisans bekletme listesi, çok dilli kaynak ve çeviri etiketi. Canlı PMC/OAI ağı mock’tur.
+
 Faz 08 kullanıcı katkısı kuruldu: rıza ekranı, kişisel kopyanın yerinde kalması, karantina kopyası, ayıklama hattı, bilgi kartları, geri çekme ve `/havuza-oner` / `/havuz-isle` komutları. Asistan hiçbir kaydı `onayli` yapamaz.
 
 Faz 07 ortak bilgi havuzu kuruldu: yönetici PDF/bağlantı yüklemesi teyitten geçerse onaylı genel parçalara ayrılır, standart kullanıcı adayı incelemede kalır, kişisel dosya yalnızca sahibine döner, PII ve NC lisans reddedilir, toplu OAI-PMH/bağlantı işi hata yalıtımlıdır, maliyet panosu web yöneticisindedir.

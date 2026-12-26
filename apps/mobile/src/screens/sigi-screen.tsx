@@ -26,6 +26,8 @@ type Citation = {
   pmid?: string;
   url?: string;
   poolLabel: string;
+  language?: 'tr' | 'en';
+  translationLabel?: string;
 };
 
 type Section = {
@@ -88,9 +90,18 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
   const [contributions, setContributions] = useState<ContributionView[]>([]);
   const [withdrawId, setWithdrawId] = useState<string | null>(null);
   const [bulkLinks, setBulkLinks] = useState('');
-  const [bulkJob, setBulkJob] = useState<{ done: number; total: number; failed: number; estimatedUsd: number } | null>(
-    null,
-  );
+  const [bulkJob, setBulkJob] = useState<{
+    id?: string;
+    done: number;
+    total: number;
+    failed: number;
+    estimatedUsd: number;
+    dryRun?: boolean;
+    status?: string;
+    notice?: string;
+  } | null>(null);
+  const [topicSummary, setTopicSummary] = useState<string | null>(null);
+  const [evalSummary, setEvalSummary] = useState<string | null>(null);
   const isAdmin = profile?.role === 'admin';
 
   useEffect(() => {
@@ -298,26 +309,53 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
     setMessage(t('contribWithdrawn'));
   }
 
-  async function startBulk(dryRun: boolean, oai = false) {
+  async function startBulk(dryRun: boolean, oai = false, confirm = false) {
     const urls = bulkLinks
       .split('\n')
       .map((item) => item.trim())
       .filter((item) => item.length > 0);
+    if (confirm && (!bulkJob?.id || !bulkJob.dryRun)) {
+      setMessage(t('sigiBulkNeedDryRun'));
+      return;
+    }
     const response = await apiFetch('/sigi/pool/bulk', {
       method: 'POST',
       body: JSON.stringify({
         schema_version: 1,
         urls,
         dryRun,
+        confirm,
+        ...(confirm && bulkJob?.id ? { approvedDryRunId: bulkJob.id } : {}),
         ...(oai ? { oai: { set: 'medsight' } } : {}),
       }),
     });
     const body: unknown = await response.json();
     if (!response.ok || !isBulkJob(body)) {
-      setMessage(t('sigiIngestRejected'));
+      setMessage(response.status === 409 ? t('sigiBulkNeedDryRun') : t('sigiIngestRejected'));
       return;
     }
     setBulkJob(body);
+  }
+
+  async function loadTopics() {
+    const response = await apiFetch('/sigi/pool/topics');
+    const body: unknown = await response.json();
+    if (!response.ok || !body || typeof body !== 'object' || !('topics' in body) || !Array.isArray(body.topics)) {
+      setMessage(t('errorBody'));
+      return;
+    }
+    const first = body.topics[0] as { nameTr?: string; sourceCount?: number; coverage?: string };
+    setTopicSummary(`${first.nameTr ?? ''} · ${first.sourceCount ?? 0} · ${first.coverage ?? ''}`);
+  }
+
+  async function runEval() {
+    const response = await apiFetch('/sigi/pool/eval', { method: 'POST', body: JSON.stringify({ schema_version: 1 }) });
+    const body: unknown = await response.json();
+    if (!response.ok || !body || typeof body !== 'object' || !('accuracy' in body)) {
+      setMessage(t('errorBody'));
+      return;
+    }
+    setEvalSummary(String((body as { accuracy: number }).accuracy));
   }
 
   async function proposeFromChat() {
@@ -431,40 +469,49 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
               }}
             />
             <AppButton tokens={tokens} label={t('sigiAddToPool')} onPress={() => void submitCandidate()} />
-            <AppText tokens={tokens} weight="semibold">
-              {t('sigiBulkTitle')}
-            </AppText>
-            <AppText tokens={tokens} size="sm">
-              {t('sigiBulkHint')}
-            </AppText>
-            <TextInput
-              accessibilityLabel={t('sigiBulkTitle')}
-              value={bulkLinks}
-              onChangeText={setBulkLinks}
-              placeholder="https://"
-              placeholderTextColor={tokens.muted}
-              multiline
-              style={{
-                minHeight: touchTarget * 2,
-                borderWidth: 1,
-                borderColor: tokens.border,
-                borderRadius: radius.md,
-                color: tokens.text,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
-              }}
-            />
-            <AppButton tokens={tokens} variant="secondary" label={t('sigiBulkDryRun')} onPress={() => void startBulk(true)} />
-            <AppButton tokens={tokens} label={t('sigiBulkStart')} onPress={() => void startBulk(false)} />
-            <AppButton tokens={tokens} variant="secondary" label={t('sigiOaiHarvest')} onPress={() => void startBulk(false, true)} />
-            {bulkJob ? (
-              <AppText tokens={tokens}>
-                {t('sigiBulkProgress')
-                  .replace('{done}', String(bulkJob.done))
-                  .replace('{total}', String(bulkJob.total))
-                  .replace('{failed}', String(bulkJob.failed))}
-                {` · ${bulkJob.estimatedUsd} USD`}
-              </AppText>
+            {isAdmin && adminUpload ? (
+              <>
+                <AppText tokens={tokens} weight="semibold">
+                  {t('sigiBulkTitle')}
+                </AppText>
+                <AppText tokens={tokens} size="sm">
+                  {t('sigiBulkHint')}
+                </AppText>
+                <TextInput
+                  accessibilityLabel={t('sigiBulkTitle')}
+                  value={bulkLinks}
+                  onChangeText={setBulkLinks}
+                  placeholder="https://"
+                  placeholderTextColor={tokens.muted}
+                  multiline
+                  style={{
+                    minHeight: touchTarget * 2,
+                    borderWidth: 1,
+                    borderColor: tokens.border,
+                    borderRadius: radius.md,
+                    color: tokens.text,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.sm,
+                  }}
+                />
+                <AppButton tokens={tokens} variant="secondary" label={t('sigiBulkDryRun')} onPress={() => void startBulk(true)} />
+                <AppButton tokens={tokens} label={t('sigiBulkConfirm')} onPress={() => void startBulk(false, false, true)} />
+                <AppButton tokens={tokens} variant="secondary" label={t('sigiOaiHarvest')} onPress={() => void startBulk(true, true)} />
+                <AppButton tokens={tokens} variant="secondary" label={t('sigiTopicTree')} onPress={() => void loadTopics()} />
+                <AppButton tokens={tokens} variant="secondary" label={t('sigiEvalRun')} onPress={() => void runEval()} />
+                {topicSummary ? <AppText tokens={tokens}>{topicSummary}</AppText> : null}
+                {evalSummary ? <AppText tokens={tokens}>{evalSummary}</AppText> : null}
+                {bulkJob ? (
+                  <AppText tokens={tokens}>
+                    {t('sigiBulkProgress')
+                      .replace('{done}', String(bulkJob.done))
+                      .replace('{total}', String(bulkJob.total))
+                      .replace('{failed}', String(bulkJob.failed))}
+                    {` · ${bulkJob.estimatedUsd} USD`}
+                  </AppText>
+                ) : null}
+                {bulkJob?.notice ? <AppText tokens={tokens}>{bulkJob.notice}</AppText> : null}
+              </>
             ) : null}
             {candidate ? (
               <View style={{ gap: spacing.sm }}>
@@ -593,6 +640,8 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
                     >
                       <AppText tokens={tokens} size="sm">
                         [1] {item.title} · {item.journal} · {item.year} · {item.poolLabel}
+                        {item.language ? ` · ${item.language}` : ''}
+                        {item.translationLabel ? ` · ${item.translationLabel}` : ''}
                       </AppText>
                     </Pressable>
                   ))}
@@ -827,6 +876,16 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
           </AppText>
           {citation.doi ? <AppText tokens={tokens} size="sm">DOI {citation.doi}</AppText> : null}
           {citation.pmid ? <AppText tokens={tokens} size="sm">PMID {citation.pmid}</AppText> : null}
+          {citation.language ? (
+            <AppText tokens={tokens} size="sm">
+              {t('sigiSourceLanguage')}: {citation.language}
+            </AppText>
+          ) : null}
+          {citation.translationLabel ? (
+            <AppText tokens={tokens} size="sm">
+              {citation.translationLabel}
+            </AppText>
+          ) : null}
           <AppButton tokens={tokens} variant="secondary" label={t('close')} onPress={() => setCitation(null)} />
         </View>
       ) : null}
@@ -926,7 +985,16 @@ function isGrade(value: unknown): value is {
   return Boolean(value && typeof value === 'object' && 'correct' in value && 'citation' in value);
 }
 
-function isBulkJob(value: unknown): value is { done: number; total: number; failed: number; estimatedUsd: number } {
+function isBulkJob(value: unknown): value is {
+  id?: string;
+  done: number;
+  total: number;
+  failed: number;
+  estimatedUsd: number;
+  dryRun?: boolean;
+  status?: string;
+  notice?: string;
+} {
   return Boolean(
     value &&
       typeof value === 'object' &&

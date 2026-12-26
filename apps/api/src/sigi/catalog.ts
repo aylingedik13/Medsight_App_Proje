@@ -7,7 +7,7 @@ import type {
   RagBranch,
   SourceKind,
 } from '@medsight/shared';
-import { SIGI_SCHEMA_VERSION } from '@medsight/shared';
+import { multilingualMatch, SIGI_SCHEMA_VERSION } from '@medsight/shared';
 
 export type CatalogRecord = {
   id: string;
@@ -34,6 +34,8 @@ export type CatalogRecord = {
   sourceKind: SourceKind;
   branch: RagBranch;
   metadataOnly: boolean;
+  language: 'tr' | 'en';
+  trustTier: 'resmi_kurum' | 'akademik' | 'diger';
   updatedAt: number;
 };
 
@@ -49,7 +51,16 @@ export function toCitation(record: CatalogRecord): Citation {
     url: record.url,
     license: record.license,
     poolLabel: 'Ortak havuz',
+    language: record.language,
   };
+}
+
+export function toCitationForLocale(record: CatalogRecord, locale: 'tr' | 'en'): Citation {
+  const citation = toCitation(record);
+  if (locale !== record.language) {
+    citation.translationLabel = locale === 'tr' ? 'Çeviri özeti' : 'Translation summary';
+  }
+  return citation;
 }
 
 export function seedCatalog(now = Date.now()): CatalogRecord[] {
@@ -80,6 +91,8 @@ export function seedCatalog(now = Date.now()): CatalogRecord[] {
       sourceKind: 'bilgi_karti',
       branch: 'nursing',
       metadataOnly: false,
+      language: 'tr',
+      trustTier: 'akademik',
       updatedAt: now,
     },
     {
@@ -107,6 +120,8 @@ export function seedCatalog(now = Date.now()): CatalogRecord[] {
       sourceKind: 'bilgi_karti',
       branch: 'nursing',
       metadataOnly: false,
+      language: 'tr',
+      trustTier: 'akademik',
       updatedAt: now,
     },
     {
@@ -134,6 +149,8 @@ export function seedCatalog(now = Date.now()): CatalogRecord[] {
       sourceKind: 'bilgi_karti',
       branch: 'nursing',
       metadataOnly: false,
+      language: 'tr',
+      trustTier: 'akademik',
       updatedAt: now,
     },
   ];
@@ -155,8 +172,8 @@ export function searchCatalog(records: CatalogRecord[], query: string, limit: nu
   const needle = query.toLocaleLowerCase('tr');
   return searchableRecords(records, userId)
     .filter((record) => {
-      const hay = `${record.title} ${record.excerpt} ${record.topic}`.toLocaleLowerCase('tr');
-      return needle.split(' ').some((part) => part.length > 2 && hay.includes(part));
+      const hay = `${record.title} ${record.excerpt} ${record.topic}`;
+      return multilingualMatch(query, hay) || needle.split(' ').some((part) => part.length > 2 && hay.toLocaleLowerCase('tr').includes(part));
     })
     .slice(0, limit);
 }

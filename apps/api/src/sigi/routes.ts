@@ -131,6 +131,33 @@ export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService
     }
   });
 
+  app.get('/sigi/pool/topics', async (request, reply) => {
+    try {
+      return sigi.topicTree(bearer(request));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.get('/sigi/pool/bulk-report', async (request, reply) => {
+    try {
+      return sigi.bulkReport(bearer(request));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/sigi/pool/eval', async (request, reply) => {
+    try {
+      return sigi.runEval(bearer(request));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
   app.get('/sigi/pool/mine', async (request, reply) => {
     try {
       return sigi.listMine(bearer(request));
