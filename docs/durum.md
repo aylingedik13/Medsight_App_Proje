@@ -1,5 +1,7 @@
 # Durum
 
+Faz 11 akıllı not ve slayt özeti kuruldu: PDF/slayt seçici, kuyrukta iptal edilebilir özet, sayfa referanslı kontrol kartları, kilit kavramlar, terim seçimi ve Notlarım’dan aralıklı tekrar. Ders dosyası kişisel kalır. 3D sahne görünümü sonraki fazdadır.
+
 Faz 10 arama modu kuruldu: havuz, bilimsel arama ve onaylı web araması; etiketli yanıt; sorgu temizliği; kota ve döngü sınırı. Web araması varsayılan kapalıdır; yerelde mock’tur.
 
 Faz 09 toplu veri yükleme kuruldu: konu ağacı, 50 soruluk sınama seti, izin listesi, kuru çalıştırma ve onay, bütçe tavanı, lisans bekletme listesi, çok dilli kaynak ve çeviri etiketi. Canlı PMC/OAI ağı mock’tur.

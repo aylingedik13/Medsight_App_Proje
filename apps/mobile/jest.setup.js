@@ -43,6 +43,10 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: async () => ({ canceled: true, assets: [] }),
+}));
+
 jest.mock('expo-screen-capture', () => ({
   preventScreenCaptureAsync: async () => undefined,
   allowScreenCaptureAsync: async () => undefined,

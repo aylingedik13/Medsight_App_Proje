@@ -14,6 +14,7 @@ import { createNotesMemoryStore } from './notes/memory-store.ts';
 import { createNotesService } from './notes/service.ts';
 import { createMockLlmAdapter } from './sigi/llm.ts';
 import { createSigiService } from './sigi/service.ts';
+import { createStudyService } from './study/service.ts';
 
 function isPersistentStore(store: IdentityStore | PersistentIdentityStore): store is PersistentIdentityStore {
   return 'flush' in store;
@@ -71,8 +72,10 @@ async function main(): Promise<void> {
     searchProDaily: env.SEARCH_PRO_WEB_DAILY,
     audit,
   });
+  const study = createStudyService({ identity, cost });
   purgePersonal.run = (userId) => {
     sigi.deletePersonalByOwner(userId);
+    study.deleteByOwner(userId);
   };
   const app = await buildApp({
     pingDatabase: () => pingDatabase(pool),
@@ -80,6 +83,7 @@ async function main(): Promise<void> {
     identity,
     notes,
     sigi,
+    study,
     audit,
     authSecret: env.AUTH_SECRET,
     cost,

@@ -1,12 +1,19 @@
 import { radius, spacing, usesSplitStudyLayout, type ThemeTokens } from '@medsight/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 
+import { apiFetch } from '@/auth/session';
+import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
 import { getNotesVault } from '@/vault/runtime';
+
+type SummaryCache = {
+  items?: Array<{ text: string }>;
+  concepts?: string[];
+};
 
 export function StudyScreen({ tokens, kind }: { tokens: ThemeTokens; kind: 'notes' | 'scene' }) {
   const { t } = useCopy();
@@ -16,6 +23,15 @@ export function StudyScreen({ tokens, kind }: { tokens: ThemeTokens; kind: 'note
   const connection = useAppStore((state) => state.connection);
   const split = usesSplitStudyLayout(width);
   const [cachedBody, setCachedBody] = useState<string | null>(null);
+  const [quizMessage, setQuizMessage] = useState<string | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,7 +47,7 @@ export function StudyScreen({ tokens, kind }: { tokens: ThemeTokens; kind: 'note
         });
       }
       const cached = await vault.readCache(kind === 'notes' ? 'lecture-sample' : 'summary-sample');
-      if (!cancelled) {
+      if (!cancelled && mounted.current) {
         setCachedBody(cached?.body ?? null);
       }
     }
@@ -40,6 +56,48 @@ export function StudyScreen({ tokens, kind }: { tokens: ThemeTokens; kind: 'note
       cancelled = true;
     };
   }, [connection, kind]);
+
+  async function quizFromScene() {
+    setQuizMessage(null);
+    if (connection === 'offline') {
+      setQuizMessage(t('offlineBanner'));
+      return;
+    }
+    try {
+      const vault = await getNotesVault();
+      const summaryCache = await vault.readCache('study-summary');
+      let noteText = cachedBody ?? t('studySceneLater');
+      let sceneMarkers = [t('studyScene')];
+      if (summaryCache?.body) {
+        try {
+          const parsed = JSON.parse(summaryCache.body) as SummaryCache;
+          const itemText = parsed.items?.map((item) => item.text).join(' ').trim();
+          if (itemText) noteText = itemText;
+          if (parsed.concepts && parsed.concepts.length > 0) {
+            sceneMarkers = parsed.concepts;
+          }
+        } catch {
+          noteText = cachedBody ?? t('studySceneLater');
+        }
+      }
+      const response = await apiFetch('/study/quiz', {
+        method: 'POST',
+        body: JSON.stringify({
+          schema_version: 1,
+          noteText,
+          sceneMarkers,
+        }),
+      });
+      if (!mounted.current) return;
+      if (!response.ok) {
+        setQuizMessage(t('studyFailed'));
+        return;
+      }
+      setQuizMessage(t('studyQuizDone'));
+    } catch {
+      if (mounted.current) setQuizMessage(t('studyFailed'));
+    }
+  }
 
   if (status !== 'ready' && status !== 'offline') {
     return <ScreenState tokens={tokens} status={status} onRetry={() => setScreenStatus('ready')} />;
@@ -85,8 +143,14 @@ export function StudyScreen({ tokens, kind }: { tokens: ThemeTokens; kind: 'note
         {t('studyScene')}
       </AppText>
       <AppText tokens={tokens} size="sm" style={{ color: tokens.sensitiveText }}>
-        {t('laterPhase')}
+        {t('studySceneLater')}
       </AppText>
+      <AppButton tokens={tokens} label={t('studyQuiz')} onPress={() => void quizFromScene()} />
+      {quizMessage ? (
+        <AppText tokens={tokens} size="sm" style={{ color: tokens.sensitiveText }} accessibilityLiveRegion="polite">
+          {quizMessage}
+        </AppText>
+      ) : null}
     </View>
   );
 
@@ -94,6 +158,9 @@ export function StudyScreen({ tokens, kind }: { tokens: ThemeTokens; kind: 'note
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
       <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
         {kind === 'notes' ? t('lectureNotes') : t('lesson3d')}
+      </AppText>
+      <AppText tokens={tokens} size="sm" weight="semibold">
+        {t('educationWarning')}
       </AppText>
       {split ? (
         <>
@@ -110,6 +177,11 @@ export function StudyScreen({ tokens, kind }: { tokens: ThemeTokens; kind: 'note
       ) : (
         scene
       )}
+      {connection === 'offline' ? (
+        <AppText tokens={tokens} size="sm" tone="muted">
+          {t('readOnlyCache')}
+        </AppText>
+      ) : null}
     </ScrollView>
   );
 }

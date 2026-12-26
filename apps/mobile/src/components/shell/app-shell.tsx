@@ -10,6 +10,7 @@ import { OfflineBanner } from '@/components/shell/offline-banner';
 import { SidePanel } from '@/components/shell/side-panel';
 import { TopBar } from '@/components/shell/top-bar';
 import { HomeScreen } from '@/screens/home-screen';
+import { LectureNotesScreen } from '@/screens/lecture-notes-screen';
 import { NotesScreen } from '@/screens/notes-screen';
 import { PlaceholderScreen } from '@/screens/placeholder-screen';
 import { PoolScreen } from '@/screens/pool-screen';
@@ -75,7 +76,7 @@ export function AppShell() {
   }, [setConnection]);
 
   let body = <HomeScreen tokens={tokens} />;
-  if (route === 'lectureNotes') body = <StudyScreen tokens={tokens} kind="notes" />;
+  if (route === 'lectureNotes') body = <LectureNotesScreen tokens={tokens} />;
   else if (route === 'lesson3d') body = <StudyScreen tokens={tokens} kind="scene" />;
   else if (route === 'profile') body = <ProfileScreen tokens={tokens} />;
   else if (route === 'settings') body = <SettingsScreen tokens={tokens} />;
@@ -91,7 +92,7 @@ export function AppShell() {
       <View style={{ flex: 1, flexDirection: mode === 'side-panel' ? 'row' : 'column' }}>
         {mode === 'side-panel' ? <SidePanel tokens={tokens} /> : null}
         <View style={{ flex: 1 }}>
-          {route === 'myNotes' || route === 'sigi' ? null : <TopBar tokens={tokens} />}
+          {route === 'myNotes' || route === 'sigi' || route === 'lectureNotes' ? null : <TopBar tokens={tokens} />}
           {connection === 'offline' ? (
             <OfflineBanner tokens={tokens} onRetry={() => void probeConnection()} />
           ) : null}

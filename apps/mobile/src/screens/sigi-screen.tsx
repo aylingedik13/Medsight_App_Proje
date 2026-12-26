@@ -986,7 +986,7 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
           <AppButton tokens={tokens} variant="secondary" label={t('sigiShow3d')} onPress={() => setMessage(t('sigiLater3d'))} />
           <AppButton tokens={tokens} variant="secondary" label={t('sigiMakeQuestion')} onPress={() => void makeQuestion()} />
-          <AppButton tokens={tokens} variant="secondary" label={t('sigiSummarize')} onPress={() => setMessage(t('sigiLaterSummary'))} />
+          <AppButton tokens={tokens} variant="secondary" label={t('sigiSummarize')} onPress={() => setRoute('lectureNotes')} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <Pressable

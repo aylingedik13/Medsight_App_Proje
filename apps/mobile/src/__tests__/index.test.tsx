@@ -991,3 +991,133 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getAllByLabelText('Profil').length).toBeGreaterThan(0);
   });
 });
+
+describe('Faz 11 ders notları', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  beforeEach(() => {
+    resetStore();
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+  });
+
+  it('boş durumda yükleme ve eğitim uyarısını gösterir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/study/summaries')) {
+        return { ok: true, status: 200, json: async () => ({ summaries: [] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'lectureNotes' });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Ders Notları')).toBeTruthy();
+    expect(screen.getAllByText('PDF veya slayt yükle').length).toBeGreaterThan(0);
+    expect(screen.getByText('Henüz slayt özeti yok. PDF veya slayt yükleyin.')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
+  it('kontrol kartı, kavram ve bugünkü hatırlatıcıyı gösterir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/study/summaries')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            summaries: [
+              {
+                schema_version: 1,
+                id: 'sum-1',
+                title: 'Kalp',
+                pageCount: 2,
+                examFocused: true,
+                items: [{ kind: 'kritik', text: 'Kapakların yönü sınavda sorulur.', page: 1 }],
+                cards: [{ id: 'card-1', format: 'soru_cevap', prompt: 'Kapakların yönü nedir?', answer: 'Tek yönlüdür.', page: 1 }],
+                concepts: ['Kapak'],
+                educationWarning: 'MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.',
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes('/study/review-today')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            dueCount: 1,
+            reminderEnabled: true,
+            cards: [{ id: 'card-1', prompt: 'Kapakların yönü nedir?', answer: 'Tek yönlüdür.' }],
+          }),
+        };
+      }
+      if (url.includes('/study/term')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ found: true, explanation: 'Kapak, kanın tek yönde akmasını sağlayan yapıdır.' }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ notes: [], conflicts: [] }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'lectureNotes' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Hızlı kontrol kartları (1)')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Cevabı göster'));
+    expect(screen.getByText('Tek yönlüdür.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Kapak'));
+    expect(await screen.findByText('Kapak, kanın tek yönde akmasını sağlayan yapıdır.')).toBeTruthy();
+  });
+
+  it('Notlarım bugünkü kart hatırlatıcısını kapatır', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/study/review-today')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            dueCount: 1,
+            reminderEnabled: true,
+            cards: [{ id: 'card-1', prompt: 'Kapakların yönü nedir?', answer: 'Tek yönlüdür.' }],
+          }),
+        };
+      }
+      if (url.includes('/study/reminder')) {
+        return { ok: true, status: 200, json: async () => ({ reminderEnabled: false }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ notes: [], conflicts: [] }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'myNotes' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Bugün kart: 1')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Hatırlatıcıyı kapat'));
+    await waitFor(() => {
+      expect(screen.queryByText('Hatırlatıcıyı kapat')).toBeNull();
+    });
+  });
+
+  it('3D sahne işaretlerinden test kartı üretir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/study/quiz')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            cards: [{ id: 'marker-1', prompt: '3D sahne nedir?', answer: 'Eğitim işaretidir.' }],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ notes: [], conflicts: [] }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'lesson3d' });
+    await render(<IndexScreen />);
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+    expect(screen.getByText('3D sahne işaretleri eğitim kartına dönüşür; sahne görünümü sonraki fazdadır.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Bunu bana test et'));
+    expect(await screen.findByText('Kartlar Notlarım’da hazır.')).toBeTruthy();
+  });
+});

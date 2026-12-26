@@ -72,3 +72,7 @@
 | 2026-12-26 | 10 | Arama sorgusundan TCKN, telefon, e-posta ve hasta adı çıkarılır; kimlik bilgisi sağlayıcıya gitmez. Forum, reklam ve satış sayfası elenir | PII ve güven katmanı |
 | 2026-12-26 | 10 | Web’de bulunan kaynak rıza ile Faz 08 incelemesine gider; otomatik `onayli` yoktur. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 10 havuz önerisi |
 | 2026-12-26 | 10 | Canlı web arama sağlayıcısı Brave Search; Google Custom Search yeni müşteriye kapalı ve 1 Ocak 2027'de kapanıyor. Web araması varsayılan kapalı, açılınca onay ister. Ücretsiz günlük web kotası 0, Pro 10 (geçici). | Faz 10 arama sağlayıcısı ve kota |
+| 2026-12-26 | 11 | Slayt özeti yerelde kural hattıdır; model çağrısı maliyet sarmalayıcısından geçer ve ücret 0’dır. Canlı LLM açılmadan özet üretilir | Ücretli özellik varsayılan kapalı; özet kuyrukta iptal edilebilir |
+| 2026-12-26 | 11 | Ders dosyası kişisel kalır ve havuza kendiliğinden girmez. PII varsa özet üretilmez. Parolalı, çok büyük veya metinsiz PDF reddedilir | Telif ve gizlilik fail-closed; sohbetten havuz onayı Faz 06/08’de durur |
+| 2026-12-26 | 11 | Hızlı kontrol kartları ve kilit kavramlar Notlarım’dan açılır. Aralıklı tekrar “bugün N kart” bildirimi kapatılabilir. 3D sahne işaretleri kart olur; sahnenin kendisi Faz 12’dedir | Yalnızca açık fazın kapsamı |
+| 2026-12-26 | 11 | Gerçek cihaz ve EAS bu makinede doğrulanmaz. Aydınlık/karanlık ve %200 yazı yerleşimi token’larla kurulur | Faz 11 mobil adımı |

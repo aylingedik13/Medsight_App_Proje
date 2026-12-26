@@ -26,6 +26,8 @@ import { registerSigiRoutes } from './sigi/routes.ts';
 import { createSigiService, type SigiService } from './sigi/service.ts';
 import { registerBranchRoutes } from './branches/routes.ts';
 import { createBranchService, type BranchService } from './branches/service.ts';
+import { registerStudyRoutes } from './study/routes.ts';
+import { createStudyService, type StudyService } from './study/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -37,6 +39,7 @@ export type AppDeps = HealthDeps & {
   notes?: NotesService;
   branches?: BranchService;
   sigi?: SigiService;
+  study?: StudyService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -116,6 +119,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
   };
   await registerSigiRoutes(app, sigi);
+  const study = deps.study ?? createStudyService({ identity, cost });
+  const previousPurge = purgePersonal.run;
+  purgePersonal.run = (userId) => {
+    previousPurge?.(userId);
+    study.deleteByOwner(userId);
+  };
+  await registerStudyRoutes(app, study);
 
   app.get('/admin/cost', async (request, reply) => {
     try {

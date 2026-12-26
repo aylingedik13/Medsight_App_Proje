@@ -254,3 +254,29 @@ model BranchSuggestion {
 
   @@map("branch_suggestions")
 }
+
+model StudySummary {
+  id           String   @id
+  ownerId      String   @map("owner_id")
+  title        String
+  pageCount    Int      @map("page_count")
+  body         String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([ownerId])
+  @@map("study_summaries")
+}
+
+model StudyCard {
+  id           String   @id
+  ownerId      String   @map("owner_id")
+  summaryId    String   @map("summary_id")
+  prompt       String
+  answer       String
+  page         Int
+  intervalDays Int      @map("interval_days")
+  dueAt        DateTime @map("due_at")
+
+  @@index([ownerId])
+  @@map("study_cards")
+}

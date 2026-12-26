@@ -6,9 +6,10 @@ import {
   type ThemeTokens,
   type VaultNote,
 } from '@medsight/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
+import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { Glyph } from '@/components/ui/glyph';
@@ -39,13 +40,21 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
   const [message, setMessage] = useState<string | null>(null);
   const [showUpload, setShowUpload] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [dueCount, setDueCount] = useState(0);
+  const [reminderEnabled, setReminderEnabled] = useState(true);
+  const [studyCards, setStudyCards] = useState<Array<{ id: string; prompt: string; answer: string }>>([]);
+  const [openStudyCard, setOpenStudyCard] = useState<string | null>(null);
+  const mounted = useRef(true);
 
   const load = useCallback(async () => {
     try {
       const vault = await getNotesVault();
-      setNotes(await vault.list(query));
+      const next = await vault.list(query);
+      if (!mounted.current) return;
+      setNotes(next);
       setLocked(false);
     } catch (error) {
+      if (!mounted.current) return;
       if (error instanceof VaultKeyLossError) {
         setLocked(true);
         setNotes([]);
@@ -55,13 +64,37 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
     }
   }, [query, t]);
 
+  const loadStudy = useCallback(async () => {
+    if (connection === 'offline') return;
+    try {
+      const response = await apiFetch('/study/review-today');
+      if (!response.ok) return;
+      const body: unknown = await response.json();
+      if (!body || typeof body !== 'object') return;
+      const review = body as {
+        dueCount?: number;
+        reminderEnabled?: boolean;
+        cards?: Array<{ id: string; prompt: string; answer: string }>;
+      };
+      if (!mounted.current) return;
+      setDueCount(review.dueCount ?? 0);
+      setReminderEnabled(review.reminderEnabled ?? true);
+      setStudyCards(review.cards ?? []);
+    } catch {
+      if (mounted.current) setDueCount(0);
+    }
+  }, [connection]);
+
   useEffect(() => {
+    mounted.current = true;
     void enableScreenshotGuard();
     void load();
+    void loadStudy();
     return () => {
+      mounted.current = false;
       void disableScreenshotGuard();
     };
-  }, [load]);
+  }, [load, loadStudy]);
 
   const pinned = useMemo(() => notes.filter((note) => note.pinned), [notes]);
   const rest = useMemo(() => notes.filter((note) => !note.pinned), [notes]);
@@ -119,6 +152,22 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
     }
   }
 
+  async function quizNote(note: VaultNote) {
+    try {
+      const response = await apiFetch('/study/quiz', {
+        method: 'POST',
+        body: JSON.stringify({ schema_version: 1, noteText: note.body }),
+      });
+      if (!response.ok) {
+        setMessage(t('studyFailed'));
+        return;
+      }
+      await loadStudy();
+    } catch {
+      setMessage(t('studyFailed'));
+    }
+  }
+
   if (showUpload) {
     return <UploadScreen tokens={tokens} />;
   }
@@ -159,6 +208,97 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
         <AppText tokens={tokens} size="sm" weight="semibold">
           {t('educationWarning')}
         </AppText>
+        {reminderEnabled && dueCount > 0 ? (
+          <View
+            style={{
+              backgroundColor: tokens.accentSoft,
+              borderRadius: radius.lg,
+              padding: spacing.md,
+              gap: spacing.sm,
+            }}
+          >
+            <AppText tokens={tokens} weight="semibold">
+              {t('studyDueToday')}: {dueCount}
+            </AppText>
+            <AppButton
+              tokens={tokens}
+              variant="secondary"
+              label={t('studyReminderOff')}
+              onPress={() => {
+                void apiFetch('/study/reminder', {
+                  method: 'POST',
+                  body: JSON.stringify({ schema_version: 1, enabled: false }),
+                }).then(() => {
+                  if (mounted.current) setReminderEnabled(false);
+                });
+              }}
+            />
+          </View>
+        ) : null}
+        {!reminderEnabled ? (
+          <AppButton
+            tokens={tokens}
+            variant="ghost"
+            label={t('studyReminderOn')}
+            onPress={() => {
+              void apiFetch('/study/reminder', {
+                method: 'POST',
+                body: JSON.stringify({ schema_version: 1, enabled: true }),
+              }).then(() => {
+                if (!mounted.current) return;
+                setReminderEnabled(true);
+                void loadStudy();
+              });
+            }}
+          />
+        ) : null}
+        {studyCards.map((card) => (
+          <View
+            key={card.id}
+            style={{
+              backgroundColor: tokens.surface,
+              borderRadius: radius.lg,
+              padding: spacing.md,
+              gap: spacing.sm,
+              borderWidth: 1,
+              borderColor: tokens.border,
+            }}
+          >
+            <AppText tokens={tokens} weight="semibold">
+              {card.prompt}
+            </AppText>
+            {openStudyCard === card.id ? <AppText tokens={tokens}>{card.answer}</AppText> : null}
+            <AppButton
+              tokens={tokens}
+              variant="secondary"
+              label={openStudyCard === card.id ? t('studyHideAnswer') : t('studyShowAnswer')}
+              onPress={() => setOpenStudyCard((current) => (current === card.id ? null : card.id))}
+            />
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <AppButton
+                tokens={tokens}
+                label={t('studyRemembered')}
+                onPress={() => {
+                  void apiFetch(`/study/cards/${card.id}/review`, {
+                    method: 'POST',
+                    body: JSON.stringify({ schema_version: 1, remembered: true }),
+                  }).then(() => loadStudy());
+                }}
+              />
+              <AppButton
+                tokens={tokens}
+                variant="secondary"
+                label={t('studyForgot')}
+                onPress={() => {
+                  void apiFetch(`/study/cards/${card.id}/review`, {
+                    method: 'POST',
+                    body: JSON.stringify({ schema_version: 1, remembered: false }),
+                  }).then(() => loadStudy());
+                }}
+              />
+            </View>
+          </View>
+        ))}
         <View
           style={{
             backgroundColor: tokens.accentSoft,
@@ -253,13 +393,15 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
             {t('emptyNotes')}
           </AppText>
         ) : (
-          pinned.map((note) => <NoteCard key={note.id} tokens={tokens} note={note} />)
+          pinned.map((note) => (
+            <NoteCard key={note.id} tokens={tokens} note={note} onQuiz={() => void quizNote(note)} />
+          ))
         )}
         <AppText tokens={tokens} weight="bold">
           {t('allNotes')}
         </AppText>
         {rest.map((note) => (
-          <NoteCard key={note.id} tokens={tokens} note={note} />
+          <NoteCard key={note.id} tokens={tokens} note={note} onQuiz={() => void quizNote(note)} />
         ))}
         <AppButton tokens={tokens} variant="ghost" label={t('uploadFile')} onPress={() => setShowUpload(true)} />
       </ScrollView>
@@ -287,7 +429,15 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
   );
 }
 
-function NoteCard({ tokens, note }: { tokens: ThemeTokens; note: VaultNote }) {
+function NoteCard({
+  tokens,
+  note,
+  onQuiz,
+}: {
+  tokens: ThemeTokens;
+  note: VaultNote;
+  onQuiz: () => void;
+}) {
   const { t } = useCopy();
   const preview = note.body.split(/\r?\n/).find((line) => line.trim().length > 0) ?? t('notePreviewFallback');
   return (
@@ -325,6 +475,7 @@ function NoteCard({ tokens, note }: { tokens: ThemeTokens; note: VaultNote }) {
           </View>
         ))}
       </View>
+      <AppButton tokens={tokens} variant="secondary" label={t('studyQuiz')} onPress={onQuiz} />
     </View>
   );
 }
