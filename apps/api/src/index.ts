@@ -66,6 +66,9 @@ async function main(): Promise<void> {
     llm: createMockLlmAdapter(),
     dailyLimit: env.SIGI_DAILY_LIMIT,
     adminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
+    webSearchEnabled: env.WEB_SEARCH_ENABLED,
+    searchFreeDaily: env.SEARCH_FREE_WEB_DAILY,
+    searchProDaily: env.SEARCH_PRO_WEB_DAILY,
     audit,
   });
   purgePersonal.run = (userId) => {

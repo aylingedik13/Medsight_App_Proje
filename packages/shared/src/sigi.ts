@@ -42,6 +42,8 @@ export const citationSchema = z.object({
   poolLabel: z.string().min(1),
   language: z.enum(['tr', 'en']).optional(),
   translationLabel: z.string().min(1).optional(),
+  trustTier: z.enum(['resmi_kurum', 'akademik', 'diger']).optional(),
+  unverifiedLabel: z.string().min(1).optional(),
 });
 export type Citation = z.infer<typeof citationSchema>;
 
@@ -58,6 +60,8 @@ export const sigiChatRequestSchema = z.object({
   message: z.string().trim().min(1).max(2000),
   locale: z.enum(['tr', 'en']).optional().default('tr'),
   scientificSearch: z.boolean().optional().default(false),
+  webSearch: z.boolean().optional().default(false),
+  webSearchConfirmed: z.boolean().optional().default(false),
   personalFileId: z.string().min(1).optional(),
   stream: z.boolean().optional().default(false),
 });
@@ -65,7 +69,7 @@ export type SigiChatRequest = z.infer<typeof sigiChatRequestSchema>;
 
 export const sigiChatResponseSchema = z.object({
   schema_version: schemaVersionSchema,
-  kind: z.enum(['answer', 'emergency', 'limit', 'unavailable', 'clinical_boundary']),
+  kind: z.enum(['answer', 'emergency', 'limit', 'unavailable', 'clinical_boundary', 'web_confirm', 'search_limit']),
   sections: z.array(sigiSectionSchema),
   educationWarning: z.string().min(1),
   emergencyNumber: z.string().optional(),
@@ -73,6 +77,8 @@ export const sigiChatResponseSchema = z.object({
   quotaUsed: z.number().int().nonnegative(),
   quotaLimit: z.number().int().positive(),
   cached: z.boolean(),
+  searchNotice: z.string().min(1).optional(),
+  webConfirmRequired: z.boolean().optional(),
 });
 export type SigiChatResponse = z.infer<typeof sigiChatResponseSchema>;
 
@@ -214,8 +220,10 @@ export function faqCacheKey(input: {
   locale: string;
   message: string;
   scientificSearch: boolean;
+  webSearch?: boolean;
 }): string {
-  return `${input.locale}|${input.scientificSearch ? 'sci' : 'pool'}|${normalizeSigiText(input.message)}`;
+  const mode = input.webSearch ? 'web' : input.scientificSearch ? 'sci' : 'pool';
+  return `${input.locale}|${mode}|${normalizeSigiText(input.message)}`;
 }
 
 export function clipResponse(text: string, max = SIGI_MAX_RESPONSE_CHARS): string {

@@ -53,6 +53,14 @@ export const envSchema = z
     OAI_PROVIDER: z.enum(['mock']).optional().default('mock'),
     SIGI_DAILY_LIMIT: positiveNumberFromEnv.optional(),
     SIGI_ADMIN_POOL_UPLOAD: booleanFromEnv.optional().default(true),
+    SEARCH_PROVIDER: z.enum(['mock']).optional().default('mock'),
+    WEB_SEARCH_ENABLED: booleanFromEnv.optional().default(false),
+    SEARCH_FREE_WEB_DAILY: z
+      .string()
+      .optional()
+      .transform((value) => (value === undefined || value === '' ? 0 : Number(value)))
+      .refine((value) => Number.isInteger(value) && value >= 0, { message: 'SEARCH_FREE_WEB_DAILY geçersiz' }),
+    SEARCH_PRO_WEB_DAILY: positiveNumberFromEnv.optional(),
   })
   .superRefine((value, ctx) => {
     if (value.LLM_API_KEY_DEV === value.LLM_API_KEY_PROD) {

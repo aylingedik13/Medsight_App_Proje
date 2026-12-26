@@ -66,3 +66,9 @@
 | 2026-12-26 | 09 | Çok dilli arama yerel eşanlam ve mock embedding ile yapılır; Türkçe soruya İngilizce kaynak `Çeviri özeti` etiketiyle gelir | Canlı embedding sağlayıcısı yok |
 | 2026-12-26 | 09 | İlk toplu alım hemşirelik ve en fazla 200 kayıttır; otomatik teyitten geçen `onayli` olur, her 10. kayıt örneklenir | Küçük başla, sonra genişlet |
 | 2026-12-26 | 09 | Gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 09 mobil adımı |
+| 2026-12-26 | 10 | Web arama sağlayıcısı Brave Search API’dir. Google Custom Search yeni müşteriye kapalı ve 1 Ocak 2027’de kapanır; Bing Web Search API emekli. Canlı çağrı `SEARCH_PROVIDER=mock` iken kapalıdır | Faz 10 sağlayıcı seçimi; yerelde mock kuralı |
+| 2026-12-26 | 10 | Arama sırası havuz, bilimsel arama, web. Bilimsel arama ücretsiz ve otomatik; web önce onay ister. Ücretsiz günlük web kotası 0, Pro 10 (Pro kotası hâlâ açık konu) | Maliyet kuralı ve varsayılan kapalı ücretli özellik |
+| 2026-12-26 | 10 | Brave ham sonuçları yalnızca kısa ömürlü bellek önbelleğinde tutulur; kalıcı SERP deposu yoktur. Canlı anahtar ve panel tavanı olmadan web araması açılmaz | Sağlayıcı koşulları ve maliyet kuralı |
+| 2026-12-26 | 10 | Arama sorgusundan TCKN, telefon, e-posta ve hasta adı çıkarılır; kimlik bilgisi sağlayıcıya gitmez. Forum, reklam ve satış sayfası elenir | PII ve güven katmanı |
+| 2026-12-26 | 10 | Web’de bulunan kaynak rıza ile Faz 08 incelemesine gider; otomatik `onayli` yoktur. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Faz 10 havuz önerisi |
+| 2026-12-26 | 10 | Canlı web arama sağlayıcısı Brave Search; Google Custom Search yeni müşteriye kapalı ve 1 Ocak 2027'de kapanıyor. Web araması varsayılan kapalı, açılınca onay ister. Ücretsiz günlük web kotası 0, Pro 10 (geçici). | Faz 10 arama sağlayıcısı ve kota |

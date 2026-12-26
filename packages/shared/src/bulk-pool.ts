@@ -120,9 +120,13 @@ export const evalSet = evalSetFileSchema.parse(evalFile);
 
 const SYNONYMS: Record<string, string[]> = {
   kalp: ['heart', 'cardiac'],
+  kalbin: ['kalp', 'heart', 'cardiac'],
+  kalbi: ['kalp', 'heart', 'cardiac'],
   heart: ['kalp', 'cardiac'],
   odacik: ['chamber', 'chambers', 'odacık', 'odacıkları'],
   odacık: ['chamber', 'chambers', 'odacik'],
+  odaciklari: ['chamber', 'chambers', 'odacık', 'odacıkları'],
+  odacıkları: ['chamber', 'chambers', 'odacik'],
   chamber: ['odacık', 'odacik', 'odacıkları'],
   chambers: ['odacık', 'odacıkları', 'odacik'],
   atriyum: ['atrium', 'atria'],

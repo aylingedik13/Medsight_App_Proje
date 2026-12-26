@@ -25,9 +25,12 @@ type Citation = {
   doi?: string;
   pmid?: string;
   url?: string;
+  license?: string;
   poolLabel: string;
   language?: 'tr' | 'en';
   translationLabel?: string;
+  trustTier?: 'resmi_kurum' | 'akademik' | 'diger';
+  unverifiedLabel?: string;
 };
 
 type Section = {
@@ -43,6 +46,7 @@ type ChatTurn = {
   sections?: Section[];
   educationWarning?: string;
   emergencyNumber?: string;
+  searchNotice?: string;
 };
 
 const badgeKey: Record<SourceBadge, 'sigiBadgeSourced' | 'sigiBadgeScientific' | 'sigiBadgeWeb' | 'sigiBadgeGeneral'> = {
@@ -102,6 +106,8 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
   } | null>(null);
   const [topicSummary, setTopicSummary] = useState<string | null>(null);
   const [evalSummary, setEvalSummary] = useState<string | null>(null);
+  const [webConfirm, setWebConfirm] = useState(false);
+  const [searchProposeOpen, setSearchProposeOpen] = useState(false);
   const isAdmin = profile?.role === 'admin';
 
   useEffect(() => {
@@ -131,7 +137,7 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
     };
   }, [locale]);
 
-  async function ask(scientificSearch = false) {
+  async function ask(mode: 'pool' | 'scientific' | 'web' = 'pool', confirmed = false) {
     const messageText = draft.trim();
     if (!messageText || busy) return;
     setBusy(true);
@@ -139,16 +145,29 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
     try {
       const response = await apiFetch('/sigi/chat', {
         method: 'POST',
-        body: JSON.stringify({ schema_version: 1, message: messageText, scientificSearch }),
+        body: JSON.stringify({
+          schema_version: 1,
+          message: messageText,
+          scientificSearch: mode === 'scientific',
+          webSearch: mode === 'web',
+          webSearchConfirmed: mode === 'web' && confirmed,
+        }),
       });
       const body: unknown = await response.json();
       if (!response.ok || !isChat(body)) {
         setMessage(connection === 'offline' ? t('sigiWeakNetwork') : t('errorBody'));
         return;
       }
+      if (body.webConfirmRequired) {
+        setWebConfirm(true);
+        setMessage(t('sigiWebConfirm'));
+        return;
+      }
+      setWebConfirm(false);
       setDraft('');
       setFirstUse(false);
       setQuota({ used: body.quotaUsed, limit: body.quotaLimit });
+      const notice = localizeSearchNotice(body.searchNotice, t);
       setTurns((items) => [
         ...items,
         {
@@ -156,8 +175,10 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
           sections: body.sections,
           educationWarning: body.educationWarning,
           emergencyNumber: body.emergencyNumber,
+          searchNotice: notice,
         },
       ]);
+      if (notice) setMessage(notice);
       if (body.kind === 'emergency' && body.emergencyNumber) {
         await Linking.openURL(`tel:${body.emergencyNumber}`);
       }
@@ -166,6 +187,43 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function proposeSearchHit() {
+    if (!citation || !consentChecked) {
+      setMessage(t('contribConsentRequired'));
+      return;
+    }
+    if (!citation.url) {
+      setMessage(t('sigiIngestRejected'));
+      return;
+    }
+    const response = await apiFetch('/sigi/search/propose', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        consent: true,
+        consentText: CONTRIBUTION_CONSENT_TEXT,
+        title: citation.title,
+        sourceUrl: citation.url,
+        excerpt: citation.title,
+        license: citation.license ?? '',
+        doi: citation.doi,
+        pmid: citation.pmid,
+      }),
+    });
+    const body: unknown = await response.json();
+    if (!response.ok) {
+      setMessage(t('sigiIngestRejected'));
+      return;
+    }
+    if (body && typeof body === 'object' && 'status' in body && body.status === 'onayli') {
+      setMessage(t('sigiIngestRejected'));
+      return;
+    }
+    setSearchProposeOpen(false);
+    setConsentChecked(false);
+    setMessage(t('sigiPoolPending'));
   }
 
   async function makeQuestion() {
@@ -642,11 +700,17 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
                         [1] {item.title} · {item.journal} · {item.year} · {item.poolLabel}
                         {item.language ? ` · ${item.language}` : ''}
                         {item.translationLabel ? ` · ${item.translationLabel}` : ''}
+                        {item.unverifiedLabel ? ` · ${item.unverifiedLabel}` : ''}
                       </AppText>
                     </Pressable>
                   ))}
                 </View>
               ))}
+              {turn.searchNotice ? (
+                <AppText tokens={tokens} size="sm">
+                  {turn.searchNotice}
+                </AppText>
+              ) : null}
               {turn.emergencyNumber ? (
                 <AppButton
                   tokens={tokens}
@@ -886,6 +950,34 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
               {citation.translationLabel}
             </AppText>
           ) : null}
+          {citation.trustTier ? (
+            <AppText tokens={tokens} size="sm">
+              {citation.trustTier === 'resmi_kurum'
+                ? t('sigiTrustOfficial')
+                : citation.trustTier === 'akademik'
+                  ? t('sigiTrustAcademic')
+                  : t('sigiTrustOther')}
+              {citation.unverifiedLabel ? ` · ${citation.unverifiedLabel}` : ''}
+            </AppText>
+          ) : null}
+          <AppButton tokens={tokens} variant="secondary" label={t('sigiProposeSource')} onPress={() => setSearchProposeOpen(true)} />
+          {searchProposeOpen ? (
+            <View style={{ gap: spacing.sm }}>
+              <AppText tokens={tokens}>{t('contribConsentText')}</AppText>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: consentChecked }}
+                accessibilityLabel={t('contribConsentText')}
+                onPress={() => setConsentChecked((value) => !value)}
+                style={{ minHeight: touchTarget, justifyContent: 'center' }}
+              >
+                <AppText tokens={tokens}>
+                  {consentChecked ? '☑' : '☐'} {t('contribConsentText')}
+                </AppText>
+              </Pressable>
+              <AppButton tokens={tokens} label={t('contribConsentConfirm')} onPress={() => void proposeSearchHit()} />
+            </View>
+          ) : null}
           <AppButton tokens={tokens} variant="secondary" label={t('close')} onPress={() => setCitation(null)} />
         </View>
       ) : null}
@@ -933,7 +1025,7 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('sigiSend')}
-            onPress={() => void ask(false)}
+            onPress={() => void ask('pool')}
             style={{
               minWidth: touchTarget,
               minHeight: touchTarget,
@@ -949,12 +1041,29 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
           </Pressable>
         </View>
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-          <AppButton tokens={tokens} variant="secondary" label={t('sigiSearchScientific')} onPress={() => void ask(true)} />
-          <AppButton tokens={tokens} variant="ghost" label={t('sigiSearchWebPro')} onPress={() => setMessage(t('paidCapReached'))} />
+          <AppButton tokens={tokens} variant="secondary" label={t('sigiSearchScientific')} onPress={() => void ask('scientific')} />
+          <AppButton tokens={tokens} variant="ghost" label={t('sigiSearchWebPro')} onPress={() => void ask('web')} />
+          {webConfirm ? (
+            <AppButton tokens={tokens} label={t('sigiWebConfirmYes')} onPress={() => void ask('web', true)} />
+          ) : null}
         </View>
       </View>
     </View>
   );
+}
+
+function localizeSearchNotice(
+  notice: string | undefined,
+  t: (key: 'sigiWebConfirm' | 'sigiWebClosed' | 'sigiWebProOnly' | 'sigiSearchQuota' | 'sigiSearchDown' | 'sigiSearchLoop') => string,
+): string | undefined {
+  if (!notice) return undefined;
+  if (notice.includes('onay')) return t('sigiWebConfirm');
+  if (notice.includes('kapalı')) return t('sigiWebClosed');
+  if (notice.includes('Pro hesap')) return t('sigiWebProOnly');
+  if (notice.includes('hakkınız doldu')) return t('sigiSearchQuota');
+  if (notice.includes('yanıt vermedi')) return t('sigiSearchDown');
+  if (notice.includes('Döngü')) return t('sigiSearchLoop');
+  return notice;
 }
 
 function isQuota(value: unknown): value is { used: number; limit: number } {
@@ -968,6 +1077,8 @@ function isChat(value: unknown): value is {
   emergencyNumber?: string;
   quotaUsed: number;
   quotaLimit: number;
+  searchNotice?: string;
+  webConfirmRequired?: boolean;
 } {
   return Boolean(value && typeof value === 'object' && 'sections' in value && 'quotaUsed' in value);
 }

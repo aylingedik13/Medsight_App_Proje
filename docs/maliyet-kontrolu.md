@@ -6,7 +6,7 @@ Amaç: sürpriz fatura olmaması.
 Yapay zekâ modeli (çoğu zaman en büyük), web araması, embedding (toplu yükleme), depolama ve sunucu, OCR, SMS (OTP), mağaza komisyonu.
 
 ## Örnek hesap (yalnızca fikir vermek için)
-Web araması sorgu başına yaklaşık 0,005 dolar varsayıldığında (eski Google fiyatı; sağlayıcı seçilince güncellenir): 5.000 sorgu ayda yaklaşık 25 dolar, 50.000 sorgu yaklaşık 250 dolar.
+Web araması sorgu başına yaklaşık 0,005 dolar (Brave Search API: 1.000 istek 5 dolar): 5.000 sorgu ayda yaklaşık 25 dolar, 50.000 sorgu yaklaşık 250 dolar. Canlı anahtar açılmadan önce Brave panelinde harcama tavanı ve uyarı ayarlanır.
 
 ## Korumalar
 1. Ücretsiz kullanıcıda web araması kapalı veya günde 1-2 sorgu; havuz ve bilimsel arama serbest.

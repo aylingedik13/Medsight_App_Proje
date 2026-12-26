@@ -649,7 +649,81 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
     expect(screen.getByLabelText("Sigi'ye sor")).toBeTruthy();
     expect(screen.getByLabelText('Kişisel dosya yükle')).toBeTruthy();
+    expect(screen.getByLabelText('Bilimsel kaynaklarda ara')).toBeTruthy();
+    expect(screen.getByLabelText("Web'de ara · Pro")).toBeTruthy();
     expect(screen.queryByText('Yönetici modu açık')).toBeNull();
+  });
+
+  it('Sigi web araması onay ister ve etiketli yanıt gösterir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/sigi/chat')) {
+        const payload = JSON.parse(String(init?.body ?? '{}')) as { webSearchConfirmed?: boolean };
+        if (!payload.webSearchConfirmed) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              schema_version: 1,
+              kind: 'web_confirm',
+              sections: [],
+              educationWarning: 'Eğitim amaçlıdır; tanı veya tedavi değildir.',
+              simulationStopped: false,
+              quotaUsed: 0,
+              quotaLimit: 20,
+              cached: false,
+              webConfirmRequired: true,
+              searchNotice: 'Web araması ücretlidir. Devam etmek için onay gerekir.',
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            kind: 'answer',
+            sections: [
+              {
+                badge: 'web',
+                text: 'Kalp kan pompalar.',
+                citations: [
+                  {
+                    schema_version: 1,
+                    id: 'web-who',
+                    title: 'WHO heart',
+                    journal: 'WHO',
+                    year: 2023,
+                    license: 'cc-by',
+                    poolLabel: "Web'den",
+                    url: 'https://www.who.int/health-topics/cardiovascular-diseases',
+                    trustTier: 'resmi_kurum',
+                  },
+                ],
+              },
+            ],
+            educationWarning: 'Eğitim amaçlıdır; tanı veya tedavi değildir.',
+            simulationStopped: false,
+            quotaUsed: 1,
+            quotaLimit: 20,
+            cached: false,
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ used: 0, limit: 20, contributions: [] }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'sigi' });
+    await render(<IndexScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Sigi'ye sor"), 'Kalbin odacıkları nelerdir?');
+    await fireEvent.press(screen.getByLabelText("Web'de ara · Pro"));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Web aramasını onayla')).toBeTruthy();
+    });
+    await fireEvent.press(screen.getByLabelText('Web aramasını onayla'));
+    await waitFor(() => {
+      expect(screen.getByText("Web'den")).toBeTruthy();
+    });
+    expect(screen.getByText(/WHO heart/)).toBeTruthy();
   });
 
   it('kişisel dosyada rıza olmadan havuza öneri gitmez', async () => {

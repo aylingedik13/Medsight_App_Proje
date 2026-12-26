@@ -4,6 +4,7 @@ import {
   chunkText,
   citationSchema,
   clipResponse,
+  CONTRIBUTION_CONSENT_TEXT,
   CONTRIBUTION_DAILY_LIMIT,
   CONTRIBUTION_REPEAT_LIMIT_MESSAGE,
   containsUnsourcedClinicalDetail,
@@ -12,6 +13,7 @@ import {
   contributionWithdrawSchema,
   decodeUploadText,
   detectEmergency,
+  detectLanguage,
   extractContribution,
   faqCacheKey,
   GENERAL_KNOWLEDGE_NOTE,
@@ -28,7 +30,23 @@ import {
   SAMPLE_EVERY,
   checkTermErrors,
   classifyBulkLicense,
-  detectLanguage,
+  clipSearchExcerpt,
+  isBlockedSearchHost,
+  isScientificSearchHost,
+  isSearchLoop,
+  sanitizeSearchQuery,
+  SEARCH_CACHE_TTL_MS,
+  SEARCH_FREE_WEB_DAILY,
+  SEARCH_LOOP_WINDOW_MS,
+  SEARCH_PRO_WEB_DAILY,
+  SEARCH_RATE_PER_MINUTE,
+  SEARCH_SCIENTIFIC_DAILY,
+  WEB_SEARCH_COST_USD,
+  searchProposeSchema,
+  translationLabel,
+  unverifiedLabel,
+  wantsWebSearch,
+  type SearchHit,
   evalSet,
   matchAllowlist,
   mockEmbed,
@@ -84,6 +102,8 @@ import {
 import { harvestNamedSources, mockFetchUrl, mockFirstIngestRecords, type HarvestRecord } from './harvest.ts';
 import { createChunkIndex } from './chunks.ts';
 import { createMockDoiAdapter, type DoiAdapter } from './doi.ts';
+import { createMockScientificAdapter, type ScientificSearchAdapter } from './scientific.ts';
+import { createMockWebSearchAdapter, type WebSearchAdapter } from './web-search.ts';
 import { refreshReferenceData, runHourlySourceCheck } from './hourly.ts';
 import type { LlmAdapter } from './llm.ts';
 import { createMockOaiAdapter, harvestOaiRecords, type OaiAdapter } from './oai.ts';
@@ -125,11 +145,11 @@ function emptyResponse(
     kind,
     sections: extra?.sections ?? [],
     educationWarning: SIGI_EDUCATION_WARNING,
-    emergencyNumber: extra?.emergencyNumber,
     simulationStopped: extra?.simulationStopped ?? false,
     quotaUsed,
     quotaLimit,
     cached: false,
+    ...extra,
   };
 }
 
@@ -142,6 +162,11 @@ export function createSigiService(deps: {
   audit?: AuditLog | undefined;
   doi?: DoiAdapter;
   oai?: OaiAdapter;
+  scientific?: ScientificSearchAdapter;
+  web?: WebSearchAdapter;
+  webSearchEnabled?: boolean | undefined;
+  searchFreeDaily?: number | undefined;
+  searchProDaily?: number | undefined;
   now?: () => number;
 }) {
   const now = deps.now ?? Date.now;
@@ -149,6 +174,17 @@ export function createSigiService(deps: {
   const adminPoolUpload = deps.adminPoolUpload ?? true;
   const doi = deps.doi ?? createMockDoiAdapter();
   const oai = deps.oai ?? createMockOaiAdapter();
+  const scientific = deps.scientific ?? createMockScientificAdapter();
+  const web = deps.web ?? createMockWebSearchAdapter();
+  const webSearchEnabled = deps.webSearchEnabled ?? false;
+  const searchFreeDaily = deps.searchFreeDaily ?? SEARCH_FREE_WEB_DAILY;
+  const searchProDaily = deps.searchProDaily ?? SEARCH_PRO_WEB_DAILY;
+  const searchLoops = new Map<string, number[]>();
+  const searchRate = new Map<string, number[]>();
+  const scientificDaily = new Map<string, number>();
+  const webDaily = new Map<string, number>();
+  const webCache = new Map<string, { at: number; hits: SearchHit[] }>();
+  const searchRecords: CatalogRecord[] = [];
   const records = seedCatalog(now());
   const index = createChunkIndex(
     seedRagChunks(
@@ -192,6 +228,98 @@ export function createSigiService(deps: {
     }
   >();
   const proposalCounts = new Map<string, number>();
+
+  const WEB_CONFIRM_MESSAGE = 'Web araması ücretlidir. Devam etmek için onay gerekir.';
+  const WEB_CLOSED_MESSAGE = 'Web araması kapalı. Havuz ve bilimsel arama kullanılabilir.';
+  const WEB_PRO_MESSAGE = 'Web araması Pro hesaplarda veya günlük sınırla açılır.';
+  const SEARCH_QUOTA_MESSAGE = 'Bugünkü arama hakkınız doldu. Havuz yanıtı kullanılabilir.';
+  const SEARCH_DOWN_MESSAGE = 'Arama sağlayıcısı yanıt vermedi. Havuz ve genel bilgiyle devam edildi.';
+  const SEARCH_LOOP_MESSAGE = 'Aynı arama art arda tekrarlandı. Döngü durduruldu.';
+
+  function rememberHit(hit: SearchHit): void {
+    if (searchRecords.some((record) => record.id === hit.id)) return;
+    searchRecords.push({
+      id: hit.id,
+      schemaVersion: SIGI_SCHEMA_VERSION,
+      title: hit.title,
+      journal: hit.journal,
+      year: hit.year,
+      doi: hit.doi ?? '',
+      pmid: hit.pmid ?? '',
+      url: hit.url,
+      license: hit.license,
+      excerpt: hit.excerpt,
+      topic: hit.title.toLocaleLowerCase('tr'),
+      status: 'inceleme_bekliyor',
+      scope: 'genel',
+      origin: 'chat',
+      ownerId: null,
+      retracted: false,
+      linkOk: hit.linkOk,
+      flagged: false,
+      qualityFlags: [],
+      reviewNote: null,
+      lastCheckedAt: now(),
+      sourceKind: 'makale_url',
+      branch: 'nursing',
+      metadataOnly: true,
+      language: hit.language,
+      trustTier: hit.trustTier,
+      updatedAt: now(),
+    });
+  }
+
+  function citationFromHit(hit: SearchHit, locale: 'tr' | 'en', poolLabel: string): Citation {
+    rememberHit(hit);
+    const label = translationLabel(locale, hit.language);
+    return {
+      schema_version: SIGI_SCHEMA_VERSION,
+      id: hit.id,
+      title: hit.title,
+      journal: hit.journal,
+      year: hit.year,
+      url: hit.url,
+      license: hit.license,
+      poolLabel,
+      language: hit.language,
+      ...(label ? { translationLabel: label } : {}),
+      trustTier: hit.trustTier,
+      ...(hit.unverified ? { unverifiedLabel: unverifiedLabel(locale) } : {}),
+      ...(hit.doi ? { doi: hit.doi } : {}),
+      ...(hit.pmid ? { pmid: hit.pmid } : {}),
+    };
+  }
+
+  function searchRateLimited(userId: string): boolean {
+    const at = now();
+    const recent = (searchRate.get(userId) ?? []).filter((stamp) => at - stamp < 60_000);
+    if (recent.length >= SEARCH_RATE_PER_MINUTE) {
+      searchRate.set(userId, recent);
+      return true;
+    }
+    recent.push(at);
+    searchRate.set(userId, recent);
+    return false;
+  }
+
+  function usableHits(hits: SearchHit[], scientificOnly: boolean): SearchHit[] {
+    return hits
+      .filter((hit) => hit.linkOk && !isBlockedSearchHost(hit.url) && (!scientificOnly || isScientificSearchHost(hit.url)))
+      .map((hit) => ({ ...hit, excerpt: clipSearchExcerpt(hit.excerpt) }))
+      .filter((hit) => hit.excerpt.length > 0);
+  }
+
+  function searchLooping(userId: string, query: string): boolean {
+    const key = `${userId}:${query}`;
+    const at = now();
+    const recent = (searchLoops.get(key) ?? []).filter((stamp) => at - stamp <= SEARCH_LOOP_WINDOW_MS);
+    if (isSearchLoop([...recent, at], at) && recent.length >= 2) {
+      searchLoops.set(key, [...recent, at]);
+      return true;
+    }
+    searchLoops.set(key, [...recent, at]);
+    return false;
+  }
 
   function decodeBase64(value: string): string {
     return Buffer.from(value, 'base64').toString('utf8');
@@ -801,29 +929,139 @@ export function createSigiService(deps: {
       throw new SigiError('Kişisel dosya bulunamadı', 404);
     }
 
+    const askedWeb = parsed.webSearch || wantsWebSearch(parsed.message);
+    const sanitized = sanitizeSearchQuery(parsed.message);
+    const searchQuery = sanitized.query;
+    const explicitSearch = parsed.scientificSearch || (askedWeb && parsed.webSearchConfirmed);
+    if (explicitSearch && searchQuery && searchLooping(user.id, searchQuery)) {
+      return emptyResponse('search_limit', used, dailyLimit, {
+        searchNotice: SEARCH_LOOP_MESSAGE,
+        sections: [
+          {
+            badge: 'general',
+            text: SEARCH_LOOP_MESSAGE,
+            citations: [],
+            generalNote: GENERAL_KNOWLEDGE_NOTE,
+          },
+        ],
+      });
+    }
+
     const cacheKey = faqCacheKey({
       locale: parsed.locale,
       message: parsed.message,
       scientificSearch: parsed.scientificSearch,
+      webSearch: askedWeb && parsed.webSearchConfirmed,
     });
-    if (!personal) {
+    const cacheWebAnswer = askedWeb && parsed.webSearchConfirmed;
+    if (!personal && !cacheWebAnswer) {
       const hit = cache.get(cacheKey);
       if (hit && !hit.personal) {
         return { ...hit.response, cached: true, quotaUsed: used, quotaLimit: dailyLimit };
       }
     }
 
-    const poolHits = searchCatalog(records, parsed.message, SIGI_MAX_POOL_CHUNKS, user.id);
+    if (askedWeb && !parsed.webSearchConfirmed) {
+      return emptyResponse('web_confirm', used, dailyLimit, {
+        webConfirmRequired: true,
+        searchNotice: WEB_CONFIRM_MESSAGE,
+        sections: [
+          {
+            badge: 'general',
+            text: WEB_CONFIRM_MESSAGE,
+            citations: [],
+            generalNote: GENERAL_KNOWLEDGE_NOTE,
+          },
+        ],
+      });
+    }
+
+    const poolHits = searchCatalog(records, searchQuery || parsed.message, SIGI_MAX_POOL_CHUNKS, user.id);
     const allowedIds = new Set(searchableRecords(records, user.id).map((record) => record.id));
     const chunkHits = index
-      .search(parsed.message, user.id, SIGI_MAX_POOL_CHUNKS)
+      .search(searchQuery || parsed.message, user.id, SIGI_MAX_POOL_CHUNKS)
       .filter((chunk) => allowedIds.has(chunk.document_id));
-    const scientificHits = parsed.scientificSearch
-      ? searchCatalog(records, parsed.message, SIGI_MAX_POOL_CHUNKS, user.id)
-      : [];
+    let searchNotice: string | undefined;
+    if (explicitSearch && searchRateLimited(user.id)) {
+      return emptyResponse('search_limit', used, dailyLimit, {
+        searchNotice: SEARCH_QUOTA_MESSAGE,
+        sections: [
+          {
+            badge: 'general',
+            text: SEARCH_QUOTA_MESSAGE,
+            citations: [],
+            generalNote: GENERAL_KNOWLEDGE_NOTE,
+          },
+        ],
+      });
+    }
+
+    let scientificHits: SearchHit[] = [];
+    const runScientific = Boolean(searchQuery) && (parsed.scientificSearch || poolHits.length === 0 || askedWeb);
+    if (runScientific) {
+      const day = `${user.id}:${dayKey(now())}`;
+      const usedScientific = scientificDaily.get(day) ?? 0;
+      if (usedScientific >= SEARCH_SCIENTIFIC_DAILY) {
+        searchNotice = SEARCH_QUOTA_MESSAGE;
+      } else {
+        scientificDaily.set(day, usedScientific + 1);
+        try {
+          scientificHits = usableHits(await scientific.search(searchQuery), true);
+        } catch {
+          searchNotice = SEARCH_DOWN_MESSAGE;
+        }
+      }
+    }
+
+    let webHits: SearchHit[] = [];
+    if (askedWeb && parsed.webSearchConfirmed) {
+      if (!webSearchEnabled) {
+        searchNotice = WEB_CLOSED_MESSAGE;
+      } else if (!searchQuery) {
+        searchNotice = SEARCH_QUOTA_MESSAGE;
+      } else {
+        const isPro = deps.cost.isPro(user.id);
+        const webLimit = isPro ? searchProDaily : searchFreeDaily;
+        const day = `${user.id}:${dayKey(now())}`;
+        const usedWeb = webDaily.get(day) ?? 0;
+        if (webLimit <= 0 || usedWeb >= webLimit) {
+          searchNotice = isPro ? SEARCH_QUOTA_MESSAGE : WEB_PRO_MESSAGE;
+        } else {
+          const cachedWeb = webCache.get(searchQuery);
+          if (cachedWeb && now() - cachedWeb.at <= SEARCH_CACHE_TTL_MS) {
+            webHits = cachedWeb.hits;
+          } else {
+            try {
+              webHits = usableHits(
+                await deps.cost.runPaidCall({
+                  userId: user.id,
+                  actorPseudonym: pseudonymFor(user.id),
+                  kind: 'web_search',
+                  amountUsd: WEB_SEARCH_COST_USD,
+                  allowWhenPaidDisabled: true,
+                  execute: () => web.search(searchQuery),
+                }),
+                false,
+              );
+              webDaily.set(day, usedWeb + 1);
+              webCache.set(searchQuery, { at: now(), hits: webHits });
+            } catch (error) {
+              if (error instanceof PaidCallError) {
+                searchNotice = SEARCH_QUOTA_MESSAGE;
+              } else {
+                searchNotice = SEARCH_DOWN_MESSAGE;
+              }
+            }
+          }
+        }
+      }
+    }
+
     const chunks = [
       ...chunkHits.map((chunk) => stripHiddenInstructions(chunk.icerik)),
       ...poolHits.map((record) => stripHiddenInstructions(record.excerpt)),
+      ...scientificHits.map((hit) => hit.excerpt),
+      ...webHits.map((hit) => hit.excerpt),
       ...(personal ? [stripHiddenInstructions(personal.text)] : []),
     ].slice(0, SIGI_MAX_POOL_CHUNKS);
 
@@ -869,7 +1107,7 @@ export function createSigiService(deps: {
         const grounded = groundSourcedText(modelText, chunks);
         if (grounded.sourced) {
           sections.push({
-            badge: parsed.scientificSearch ? 'scientific' : 'sourced',
+            badge: 'sourced',
             text: clipResponse(grounded.sourced),
             citations,
           });
@@ -884,19 +1122,19 @@ export function createSigiService(deps: {
         }
       }
     }
-    if (scientificHits.length > 0 && parsed.scientificSearch) {
-          const citations = verifyCitations(
-            scientificHits.map((record) => toCitationForLocale(record, parsed.locale)),
-            user.id,
-            parsed.locale,
-          );
-      if (citations.length > 0 && !sections.some((section) => section.badge === 'scientific')) {
-        sections.push({
-          badge: 'scientific',
-          text: clipResponse(scientificHits.map((record) => record.excerpt).join(' ')),
-          citations,
-        });
-      }
+    if (scientificHits.length > 0) {
+      sections.push({
+        badge: 'scientific',
+        text: clipResponse(scientificHits.map((hit) => hit.excerpt).join(' ')),
+        citations: scientificHits.map((hit) => citationFromHit(hit, parsed.locale, 'Bilimsel arama')),
+      });
+    }
+    if (webHits.length > 0) {
+      sections.push({
+        badge: 'web',
+        text: clipResponse(webHits.map((hit) => hit.excerpt).join(' ')),
+        citations: webHits.map((hit) => citationFromHit(hit, parsed.locale, "Web'den")),
+      });
     }
     if (sections.length === 0) {
       const generalText = containsUnsourcedClinicalDetail(`${parsed.message} ${modelText}`)
@@ -925,7 +1163,7 @@ export function createSigiService(deps: {
     }
 
     const invented = sections.flatMap((section) => section.citations).filter((citation) => {
-      return !findByCitation(records, citation);
+      return !findByCitation([...records, ...searchRecords], citation);
     });
     if (invented.length > 0) {
       throw new SigiError('Doğrulanmamış atıf reddedildi', 500);
@@ -941,11 +1179,12 @@ export function createSigiService(deps: {
       quotaUsed: nextUsed,
       quotaLimit: dailyLimit,
       cached: false,
+      ...(searchNotice ? { searchNotice } : {}),
     };
 
-    if (!personal) {
+    if (!personal && !cacheWebAnswer) {
       cache.set(cacheKey, { ownerId: null, personal: false, response });
-    } else {
+    } else if (personal) {
       cache.set(`personal:${user.id}:${cacheKey}`, { ownerId: user.id, personal: true, response });
     }
     return response;
@@ -1324,6 +1563,34 @@ export function createSigiService(deps: {
           .filter(([, file]) => file.ownerId === user.id)
           .map(([id, file]) => ({ id, title: file.title })),
       };
+    },
+    proposeSearchSource(accessToken: string | undefined, body: unknown) {
+      const { user } = deps.identity.requireUser(accessToken);
+      const parsed = searchProposeSchema.parse(body);
+      if (parsed.consentText !== CONTRIBUTION_CONSENT_TEXT) {
+        throw new SigiError('Rıza metni eksik', 400);
+      }
+      const fileId = randomUUID();
+      personalFiles.set(fileId, {
+        ownerId: user.id,
+        title: parsed.title,
+        text: parsed.excerpt,
+      });
+      const created = this.proposeContribution(accessToken, {
+        schema_version: SIGI_SCHEMA_VERSION,
+        personalFileId: fileId,
+        consent: true,
+        consentText: CONTRIBUTION_CONSENT_TEXT,
+        sourceUrl: parsed.sourceUrl,
+        license: parsed.license,
+        title: parsed.title,
+        ...(parsed.doi ? { doi: parsed.doi } : {}),
+        ...(parsed.pmid ? { pmid: parsed.pmid } : {}),
+      });
+      if (created.status === 'onayli') {
+        throw new SigiError('Web kaydı otomatik onaylanamaz', 500);
+      }
+      return created;
     },
     proposeContribution(accessToken: string | undefined, body: unknown) {
       const { user } = deps.identity.requireUser(accessToken);

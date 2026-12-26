@@ -21,7 +21,7 @@
 | Diş hekimliği | Ortak havuz şemasında `dentistry` branşı geçiyor, ama planda dört branş var. | **Karar gerekiyor.** İlk sürümdeki branşlara dahil mi? |
 | DergiPark ve benzeri sitelerin kullanım koşulları | Makale lisansları dergiden dergiye değişir, üst veri alımı tam metin saklama izni anlamına gelmez. | Toplu alımdan önce her kaynağın kullanım koşulları ve lisansı kontrol edilir; hukukçu görüşü alınır. |
 | Ticari kullanım | Uygulama ücretli (Pro) olursa CC BY-NC gibi lisanslı kaynaklar kullanılamaz. | **Karar gerekiyor.** Pro planlı mı çıkılacak? Faz 09 lisans süzgeci buna göre. |
-| Arama sağlayıcısı | Google Custom Search yeni müşterilere kapalı. | Faz 10’da güncel bilgiyle sağlayıcı seçilir. |
+| Arama sağlayıcısı | Google Custom Search yeni müşterilere kapalı; 1 Ocak 2027’de kapanır. | Brave Search API seçildi; canlı anahtar ve panel tavanı olmadan mock kalır. Pro web kotası hâlâ açıktır. |
 | Yabancı kaynak lisansları | WHO, CDC, NIH ve benzeri kurumların içerik lisansları kaynak kaynağa değişir. | Her kaynak için lisans ayrıca doğrulanır. |
 | "Kataloglar" menüsü | Ne içerdiği tanımsız. | **Karar gerekiyor.** 3D model kataloğu mu, konu kataloğu mu? |
 | Sigi girişi | Referans tasarımda asistanın ekranı veya düğmesi yok. | **Karar gerekiyor.** Alt gezinmede mi, yüzen düğme mi, arama sekmesinin içinde mi? |

@@ -230,6 +230,15 @@ export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService
     }
   });
 
+  app.post('/sigi/search/propose', async (request, reply) => {
+    try {
+      return reply.code(201).send(sigi.proposeSearchSource(bearer(request), request.body));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
   app.post('/sigi/contributions', async (request, reply) => {
     try {
       return reply.code(201).send(sigi.proposeContribution(bearer(request), request.body));
