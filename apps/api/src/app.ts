@@ -34,6 +34,8 @@ import { registerReliefRoutes } from './relief/routes.ts';
 import { createReliefService, type ReliefService } from './relief/service.ts';
 import { registerFeedRoutes } from './feed/routes.ts';
 import { createFeedService, type FeedService } from './feed/service.ts';
+import { registerCaseRoutes } from './cases/routes.ts';
+import { createCaseService, type CaseService } from './cases/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -49,6 +51,7 @@ export type AppDeps = HealthDeps & {
   anatomy?: AnatomyService;
   relief?: ReliefService;
   feed?: FeedService;
+  cases?: CaseService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -221,6 +224,21 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     feed.deleteByOwner(userId);
   };
   await registerFeedRoutes(app, feed);
+  const cases =
+    deps.cases ??
+    createCaseService({
+      identity,
+      audit,
+      listPoolChunks: () => sigi.chunks(),
+      listNotes: (token) => notes.list(token).map((item) => ({ title: item.title })),
+      listCards: (token) => study.listCards(token).cards.map((item) => ({ prompt: item.prompt })),
+    });
+  const purgeFeed = purgePersonal.run;
+  purgePersonal.run = (userId) => {
+    purgeFeed?.(userId);
+    cases.deleteByOwner(userId);
+  };
+  await registerCaseRoutes(app, cases);
 
   app.get('/health', async (_request, reply) => {
     const result = await checkHealth(deps);

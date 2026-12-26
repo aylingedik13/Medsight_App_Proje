@@ -1,5 +1,7 @@
 # Durum
 
+Faz 16 vaka motoru kuruldu: sürümlü grafik, üç seviyeli kurgusal vaka, örnek çözüm, yıldız, paylaşım ve etiketli tartışma. Hemşirelik, eczacılık ve ebelik şablonları ile günlük çalışma özeti vardır. Taslak havuzdaki vaka raporundan üretilir, uzman onayı olmadan açılmaz.
+
 Faz 15 içerik paylaşımı ve moderasyon akışı kuruldu: standart ilan durumu, teslimat güvenlik listesi, tek dokunuşla şikâyet ve engelleme ekranları, profil şikâyetinde içerik gizleme ve kayıtlı uyarı. İlan ve alıcı-satıcı mesajı güvenlik onayı olmadan gitmez.
 
 Faz 14 sosyal akış kuruldu: çipli akış, 24 saatlik hikâyeler, beğeni, yorum, kaydetme, takip, şikâyet, engelleme, sessize alma ve moderasyon kuyruğu. Her kartta eğitim notu vardır. Metin, görsel, yorum ve düzenleme PII kapısından geçer. İlk sürümde yalnızca görsel paylaşılır.

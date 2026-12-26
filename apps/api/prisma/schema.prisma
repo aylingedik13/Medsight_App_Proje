@@ -280,3 +280,29 @@ model StudyCard {
   @@index([ownerId])
   @@map("study_cards")
 }
+
+model ClinicalCase {
+  id              String   @id
+  schemaVersion   Int      @map("schema_version")
+  currentVersion  Int      @map("current_version")
+  status          String
+  branch          String
+  title           String
+  body            String
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@map("clinical_cases")
+}
+
+model CaseSession {
+  id           String   @id
+  ownerId      String   @map("owner_id")
+  caseId       String   @map("case_id")
+  caseVersion  Int      @map("case_version")
+  nodeId       String   @map("node_id")
+  completed    Boolean
+  updatedAt    DateTime @map("updated_at")
+
+  @@index([ownerId])
+  @@map("case_sessions")
+}

@@ -94,3 +94,7 @@
 | 2026-12-26 | 15 | İlan oluşturma ve alıcı-satıcı mesajında kart/IBAN paylaşmama, ön ödeme uyarısı ve kamuya açık teslim yeri listesi gösterilir; onay olmadan işlem yapılmaz | Teslimat güvenliği |
 | 2026-12-26 | 15 | Şikâyet ve engelleme ayrı ekranlardadır. Profil şikâyeti PII veya eşik dolunca o hesabın gönderi, yorum ve ilanlarını gizler. Uyarı sayısı kayda geçer | Faz 15 şikâyet ve moderasyon |
 | 2026-12-26 | 15 | Docker yokken akış bellek deposundadır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 15 mobil adımı |
+| 2026-12-26 | 16 | Vaka grafiği sürümlüdür; oturum başladığı sürümde kalır. Çıkmaz düğüm ve döngü yayın öncesi reddedilir | Eski çözüm yeni grafa kaymasın |
+| 2026-12-26 | 16 | Vakalar kurgusaldır. Taslak `vaka_raporu` kaydından üretilir, kimlik ayrıntısı taşınmaz, uzman onayı olmadan açılmaz | Uydurma vaka ve kimlik sızıntısı yasağı |
+| 2026-12-26 | 16 | Tartışma yorumu etiket ister: Temel Bilim/Anatomi, Süreç ve Takip, Alternatif Yaklaşım, Kaynak/Literatür | Etiketli bakış açıları |
+| 2026-12-26 | 16 | Docker yokken vaka motoru bellek deposundadır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 16 mobil adımı |

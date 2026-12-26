@@ -1293,3 +1293,78 @@ describe('Faz 11 ders notları', () => {
     expect(screen.getByText('Henüz yaklaşık sahne yok. Tahta fotoğrafı çekerek başlayın.')).toBeTruthy();
   });
 });
+
+describe('Faz 16 vaka', () => {
+  beforeEach(() => {
+    resetStore();
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+  });
+
+  it('vaka listesi, boş özet ve eğitim uyarısını gösterir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/cases') || url.includes('/cases?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [{ id: 'case-nursing-chest', title: 'Göğüs ağrısı ile başvuru', summary: 'Kurgusal yetişkin', branch: 'nursing', version: 1 }],
+          }),
+        };
+      }
+      if (url.includes('/cases/resume')) {
+        return { ok: true, status: 200, json: async () => ({ session: null }) };
+      }
+      if (url.includes('/cases/summary')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            empty: true,
+            solvedCount: 0,
+            averageStars: null,
+            averageAccuracy: null,
+            topTopics: [],
+            repeatedNotes: [],
+            repeatedCards: [],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'cases' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Göğüs ağrısı ile başvuru')).toBeTruthy();
+    expect(screen.getByText('Bugün henüz vaka, not veya kart çalışması yok.')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
+  it('yarıda kalan vakayı sürdürme düğmesini gösterir', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/cases') || url.includes('/cases?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [{ id: 'case-nursing-chest', title: 'Göğüs ağrısı ile başvuru', summary: 'Kurgusal yetişkin', branch: 'nursing', version: 1 }],
+          }),
+        };
+      }
+      if (url.includes('/cases/resume')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ session: { id: 'sess-1', caseId: 'case-nursing-chest' } }),
+        };
+      }
+      if (url.includes('/cases/summary')) {
+        return { ok: true, status: 200, json: async () => ({ empty: true, solvedCount: 0, topTopics: [], repeatedNotes: [], repeatedCards: [] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'cases' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Yarıda kalan vakaya devam et')).toBeTruthy();
+  });
+});
