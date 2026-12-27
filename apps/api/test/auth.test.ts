@@ -256,7 +256,7 @@ describe('kimlik', () => {
   });
 
   it('yanlış 2FA kodu oturumu düşürmez ve kayda sır yazmaz', async () => {
-    let current = Date.parse('2026-12-27T12:00:00.000Z');
+    const current = Date.parse('2026-12-27T12:00:00.000Z');
     const { app, audit } = await setup(() => current);
     const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
     const token = registered.json().tokens.accessToken as string;
