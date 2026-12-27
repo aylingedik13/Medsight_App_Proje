@@ -1627,6 +1627,42 @@ describe('Faz 18 haber ve fırsat', () => {
       if (url.includes('/opportunities/') && url.includes('/calendar')) {
         return { ok: false, status: 422, json: async () => ({ error: 'Son başvuru tarihi geçmiş.' }) };
       }
+      if (url.includes('/scholarship-providers')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                schema_version: 1,
+                id: 'sample-provider-campus',
+                name: 'Örnek Kampüs Burs Masası',
+                summary: 'Bu kart örnek veridir. Gerçek bir kurumu temsil etmez.',
+                conditions: 'Başvuru koşulları kurumun örnek sayfasında yazar. Uygulama başvuru almaz.',
+                officialUrl: 'https://example.edu/sample/campus-scholarship',
+                verified: true,
+                sponsored: false,
+                labeledSponsored: false,
+                sample: true,
+                lastVerifiedAt: '2026-12-20T09:00:00.000Z',
+              },
+              {
+                schema_version: 1,
+                id: 'sample-provider-unverified',
+                name: 'Örnek Doğrulanmamış Masa',
+                summary: 'Doğrulanmadığı için görünmemeli.',
+                conditions: 'Koşul yok.',
+                officialUrl: 'https://example.edu/sample/unverified',
+                verified: false,
+                sponsored: false,
+                labeledSponsored: false,
+                sample: true,
+                lastVerifiedAt: '2026-12-01T09:00:00.000Z',
+              },
+            ],
+          }),
+        };
+      }
       if (url.includes('/opportunities')) {
         return {
           ok: true,
@@ -1692,6 +1728,38 @@ describe('Faz 18 haber ve fırsat', () => {
     expect(screen.getAllByText('Burs').length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('Bölümüm')).toBeNull();
     expect(screen.getByText('Son başvuru tarihi geçmiş.')).toBeTruthy();
+  });
+
+  it('fırsatlarımda örnek burs veren kartını uyarı ve doğrulama tarihiyle gösterir', async () => {
+    radarFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'opportunities' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Burs verenler')).toBeTruthy();
+    expect(screen.getByText('Örnek Kampüs Burs Masası')).toBeTruthy();
+    expect(screen.getByText('Örnek')).toBeTruthy();
+    expect(screen.getByText('Bilgi amaçlıdır, resmî siteden doğrula')).toBeTruthy();
+    expect(screen.getByText(/Son doğrulama:/)).toBeTruthy();
+    expect(screen.getByLabelText('Resmî sayfayı aç')).toBeTruthy();
+    expect(screen.queryByText('Örnek Doğrulanmamış Masa')).toBeNull();
+    expect(screen.queryByText('Bağış yap')).toBeNull();
+    expect(screen.queryByText('Ödeme yap')).toBeNull();
+    expect(screen.queryByLabelText('Öğrenci belgesi yükle')).toBeNull();
+  });
+
+  it('burs verenler yüklenemezse tekrar dene gösterir', async () => {
+    radarFetch();
+    const original = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/scholarship-providers')) {
+        return { ok: false, status: 500, json: async () => ({ error: 'fail' }) };
+      }
+      return original(input, init);
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'opportunities' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Hemşirelik yaz bursu')).toBeTruthy();
+    expect(await screen.findByText('İçerik yüklenemedi')).toBeTruthy();
+    expect(screen.getByLabelText('Tekrar dene')).toBeTruthy();
   });
 
   it('bildirim izni reddedilince haber listesi durur', async () => {

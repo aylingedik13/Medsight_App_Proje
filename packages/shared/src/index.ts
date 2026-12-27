@@ -808,3 +808,20 @@ export type {
   BillingStatusView,
   BillingStore,
 } from './billing.ts';
+export {
+  SCHOLARSHIP_OFFICIAL_HTTPS,
+  SCHOLARSHIP_SCHEMA_VERSION,
+  SCHOLARSHIP_UNLABELED_SPONSORED,
+  SCHOLARSHIP_UNVERIFIED,
+  canPublishScholarshipProvider,
+  publishScholarshipProviders,
+  scholarshipListQuerySchema,
+  scholarshipProviderSchema,
+  seedScholarshipProviders,
+  viewScholarshipProvider,
+} from './scholarship-providers.ts';
+export type {
+  ScholarshipListQuery,
+  ScholarshipProviderRecord,
+  ScholarshipProviderView,
+} from './scholarship-providers.ts';

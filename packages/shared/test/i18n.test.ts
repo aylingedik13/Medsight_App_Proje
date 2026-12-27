@@ -49,6 +49,13 @@ describe('i18n', () => {
     expect(formatLocaleDate('2026-12-27', 'en')).toMatch(/2026/);
   });
 
+  it('burs verenler uyarısı TR ve EN gelir', () => {
+    expect(t('tr', 'scholarshipInfoWarning')).toBe('Bilgi amaçlıdır, resmî siteden doğrula');
+    expect(t('en', 'scholarshipInfoWarning')).toBe('For information only; verify on the official site');
+    expect(t('tr', 'scholarshipSample')).toBe('Örnek');
+    expect(t('en', 'scholarshipProviders')).toBe('Scholarship providers');
+  });
+
   it('hukuki metin onaylı çeviri yoksa orijinal dili ve notu verir', () => {
     const fallback = resolveLegalTexts('es');
     expect(fallback.usedOriginal).toBe(true);

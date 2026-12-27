@@ -53,6 +53,8 @@ import { registerBillingRoutes } from './billing/routes.ts';
 import { createBillingService, type BillingService } from './billing/service.ts';
 import { registerLegalRoutes } from './legal/routes.ts';
 import { createLegalService, type LegalService } from './legal/service.ts';
+import { registerScholarshipRoutes } from './scholarships/routes.ts';
+import { createScholarshipService, type ScholarshipService } from './scholarships/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -76,6 +78,7 @@ export type AppDeps = HealthDeps & {
   billing?: BillingService;
   billingConfig?: BillingConfig;
   legal?: LegalService;
+  scholarships?: ScholarshipService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -303,6 +306,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     radar.deleteByOwner(userId);
   };
   await registerRadarRoutes(app, radar);
+  const scholarships = deps.scholarships ?? createScholarshipService({ identity });
+  await registerScholarshipRoutes(app, scholarships);
   const market =
     deps.market ??
     createMarketService({

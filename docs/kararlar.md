@@ -127,3 +127,4 @@
 | 2026-12-27 | 21 | Dil seçimi Ayarlar ve giriş/kayıt küresindedir. İlk açılış cihaz dilini kullanır; TR/EN dışı İngilizceye düşer. Yalnızca TR ve EN tam çalışır, planlanan diller Yakında kalır. Hukuki metin makine çevirisiyle yayınlanmaz | Faz 21 Ek 5 |
 | 2026-12-27 | 21 | Haber ve fırsat bildirimleri ayrı kanaldır. Tür yüklemede açık yazılır; sessiz saat ve günlük sınır iki kanalda da geçerlidir. Push bu fazda sahte kalır | Faz 21 Ek 4 |
 | 2026-12-27 | 21 | Tarayıcı CORS izinli yöntemlerine PUT eklenir. Mobil istemci GET, POST, PUT, PATCH ve DELETE kullanır; özel başlıklar `content-type`, `authorization`, `x-medsight-client` ve `x-device-id` olarak kalır | Web’de bildirim tercihleri PUT ile kaydolsun |
+| 2026-12-27 | 21 | Burs verenler Fırsatlarım içinde örnek kurum kartlarıdır. Yalnızca doğrulanmış https kayıt yayınlanır; başvuru, öğrenci verisi, bağış ve ödeme yoktur | Faz 21 Ek 1; uygulama yalnızca bilgilendirir |

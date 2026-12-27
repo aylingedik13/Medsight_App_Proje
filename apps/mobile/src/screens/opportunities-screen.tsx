@@ -1,4 +1,4 @@
-import { radius, spacing, type ThemeTokens } from '@medsight/shared';
+import { formatLocaleDate, radius, spacing, type ScholarshipProviderView, type ThemeTokens } from '@medsight/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Linking, View } from 'react-native';
 
@@ -37,6 +37,8 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
   const [cursor, setCursor] = useState<string | null>(null);
   const [calendarPermission, setCalendarPermission] = useState<RadarPermission>('unknown');
   const [message, setMessage] = useState<string | null>(null);
+  const [providerStatus, setProviderStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
+  const [providers, setProviders] = useState<ScholarshipProviderView[]>([]);
 
   const load = useCallback(
     async (nextCursor?: string | null) => {
@@ -70,9 +72,42 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
     [authenticated, connection, locale, t],
   );
 
+  const loadProviders = useCallback(async () => {
+    if (connection === 'offline') {
+      setProviderStatus('offline');
+      return;
+    }
+    if (!authenticated) {
+      setProviderStatus('error');
+      setMessage(t('scholarshipNeedLogin'));
+      return;
+    }
+    setProviderStatus('loading');
+    try {
+      const params = new URLSearchParams({ locale });
+      const response = await apiFetch(`/scholarship-providers?${params.toString()}`);
+      if (!response.ok) {
+        setProviderStatus('error');
+        return;
+      }
+      const body = (await response.json()) as { items?: ScholarshipProviderView[] };
+      const nextItems = (body.items ?? []).filter(
+        (item) => item.verified && item.officialUrl.startsWith('https://') && (!item.sponsored || item.labeledSponsored),
+      );
+      setProviders(nextItems);
+      setProviderStatus(nextItems.length === 0 ? 'empty' : 'ready');
+    } catch {
+      setProviderStatus('error');
+    }
+  }, [authenticated, connection, locale, t]);
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void loadProviders();
+  }, [loadProviders]);
 
   async function saveCalendarPermission(allow: boolean) {
     const next = nextPermission(calendarPermission, allow);
@@ -175,6 +210,66 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
             </View>
           ) : null}
           {message ? <AppText tokens={tokens}>{message}</AppText> : null}
+          <AppText tokens={tokens} size="lg" weight="semibold" accessibilityRole="header">
+            {t('scholarshipProviders')}
+          </AppText>
+          <AppText tokens={tokens} size="sm" tone="muted">
+            {t('scholarshipApplyNote')}
+          </AppText>
+          {providerStatus !== 'ready' ? (
+            <View style={{ minHeight: 160 }}>
+              <ScreenState tokens={tokens} status={providerStatus} onRetry={() => void loadProviders()} />
+            </View>
+          ) : (
+            providers.map((provider) => (
+              <View
+                key={provider.id}
+                style={{
+                  backgroundColor: tokens.surface,
+                  borderRadius: radius.lg,
+                  padding: spacing.md,
+                  gap: spacing.sm,
+                  borderWidth: 1,
+                  borderColor: tokens.border,
+                }}
+              >
+                <AppText tokens={tokens} weight="semibold">
+                  {provider.name}
+                </AppText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  {provider.sample ? <Pill tokens={tokens} label={t('scholarshipSample')} /> : null}
+                  {provider.sponsored && provider.labeledSponsored ? (
+                    <Pill tokens={tokens} label={t('radarSponsored')} tone="warning" />
+                  ) : (
+                    <Pill tokens={tokens} label={t('radarVerified')} tone="accent" />
+                  )}
+                </View>
+                <AppText tokens={tokens} size="sm">
+                  {provider.summary}
+                </AppText>
+                <AppText tokens={tokens} size="sm">
+                  {t('scholarshipConditions')}: {provider.conditions}
+                </AppText>
+                <View style={{ padding: spacing.sm, borderRadius: radius.md, backgroundColor: tokens.warningBg }}>
+                  <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.warningText }}>
+                    {t('scholarshipInfoWarning')}
+                  </AppText>
+                </View>
+                <AppText tokens={tokens} size="sm" tone="muted">
+                  {t('scholarshipLastVerified')}: {formatLocaleDate(provider.lastVerifiedAt, locale)}
+                </AppText>
+                <AppButton
+                  tokens={tokens}
+                  variant="secondary"
+                  label={t('scholarshipOpenOfficial')}
+                  onPress={() => {
+                    if (!provider.officialUrl.startsWith('https://')) return;
+                    void Linking.openURL(provider.officialUrl);
+                  }}
+                />
+              </View>
+            ))
+          )}
         </View>
       }
       ListEmptyComponent={
