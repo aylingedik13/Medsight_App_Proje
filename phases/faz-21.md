@@ -114,20 +114,20 @@ Açık kritik bulgu yoktur.
 
 ## Ek 5: Dil seçimi ve çok dilli yapı
 
-- [ ] Ekrandaki TR/EN düğmesini kaldır. Dil seçimini Ayarlar içine taşı ("Dil").
-- [ ] İlk açılışta telefonun diline bak, desteklenmiyorsa İngilizceye düş. Kullanıcı sonra değiştirebilsin, seçim kalıcı olsun.
+- [x] Ekrandaki TR/EN düğmesini kaldır. Dil seçimini Ayarlar içine taşı ("Dil").
+- [x] İlk açılışta telefonun diline bak, desteklenmiyorsa İngilizceye düş. Kullanıcı sonra değiştirebilsin, seçim kalıcı olsun.
 - [ ] Tüm metinler i18n dosyalarından gelsin. Yeni dil eklemek için yalnızca yeni dil dosyası yeterli olsun, koda dokunmak gerekmesin.
-- [ ] Çevrilmemiş metin için güvenli yedek: seçilen dilde yoksa İngilizce, o da yoksa Türkçe göster. Boş veya anahtar adı görünmesin.
-- [ ] Sağdan sola yazılan diller için yerleşim desteğini hazırla (eklenecek ilk RTL dile kadar kapalı kalabilir).
-- [ ] Tarih, sayı ve para birimi biçimleri seçilen dile ve bölgeye göre gösterilsin.
-- [ ] Sigi, kullanıcının seçtiği dilde cevap versin. Kaynak başka dildeyse cevabı kullanıcının dilinde özetlesin ve kaynağın dilini belirtsin.
-- [ ] Tıbbi terimlerin yanında gerektiğinde Latince veya orijinal adı gösterilsin.
-- [ ] Tam desteklenen diller (başlangıçta TR ve EN) ile "deneysel" etiketli diller ayrılsın. Deneysel dilde bir uyarı gösterilsin.
-- [ ] Hukuki metinler (gizlilik, rıza, kullanım şartları) ve "uzman onaylı" etiketli içerik makine çevirisiyle otomatik başka dile çevrilmesin. Yalnızca insan ve uzman onayından geçen çeviri gösterilsin, yoksa orijinal dil ve bir bilgi notu çıksın.
-- [ ] Testler: dil değişince metinler değişiyor, eksik çeviri yedeğe düşüyor, Sigi seçilen dilde cevap veriyor (sahte yanıtla).
-- [ ] Dil sırası notu: önce TR ve EN tam destek. İlk genişleme adayları: İspanyolca, Arapça, Fransızca, Portekizce. Sonra: Hintçe, Çince, Rusça, Almanca, Endonezce. Her yeni dilde çeviri kalitesi, tıbbi terim doğruluğu ve ülkenin veri ve sağlık içeriği kuralları ayrıca kontrol edilir. Bu fazda yalnızca altyapı kurulur, yeni dil eklenmez.
-- [ ] Giriş ve kayıt ekranında küçük bir dil seçici (küre simgesi) olsun, büyük TR/EN düğmesi olmasın. Giriş yapmadan dil değiştirilebilsin.
-- [ ] Ayarlar > Dil listesinde desteklenen diller seçilebilir olsun, planlanan diller "Yakında" etiketiyle pasif görünsün.
+- [x] Çevrilmemiş metin için güvenli yedek: seçilen dilde yoksa İngilizce, o da yoksa Türkçe göster. Boş veya anahtar adı görünmesin.
+- [x] Sağdan sola yazılan diller için yerleşim desteğini hazırla (eklenecek ilk RTL dile kadar kapalı kalabilir).
+- [x] Tarih, sayı ve para birimi biçimleri seçilen dile ve bölgeye göre gösterilsin.
+- [x] Sigi, kullanıcının seçtiği dilde cevap versin. Kaynak başka dildeyse cevabı kullanıcının dilinde özetlesin ve kaynağın dilini belirtsin.
+- [x] Tıbbi terimlerin yanında gerektiğinde Latince veya orijinal adı gösterilsin.
+- [x] Tam desteklenen diller (başlangıçta TR ve EN) ile "deneysel" etiketli diller ayrılsın. Deneysel dilde bir uyarı gösterilsin.
+- [x] Hukuki metinler (gizlilik, rıza, kullanım şartları) ve "uzman onaylı" etiketli içerik makine çevirisiyle otomatik başka dile çevrilmesin. Yalnızca insan ve uzman onayından geçen çeviri gösterilsin, yoksa orijinal dil ve bir bilgi notu çıksın.
+- [x] Testler: dil değişince metinler değişiyor, eksik çeviri yedeğe düşüyor, Sigi seçilen dilde cevap veriyor (sahte yanıtla).
+- [x] Dil sırası notu: önce TR ve EN tam destek. İlk genişleme adayları: İspanyolca, Arapça, Fransızca, Portekizce. Sonra: Hintçe, Çince, Rusça, Almanca, Endonezce. Her yeni dilde çeviri kalitesi, tıbbi terim doğruluğu ve ülkenin veri ve sağlık içeriği kuralları ayrıca kontrol edilir. Bu fazda yalnızca altyapı kurulur, yeni dil eklenmez.
+- [x] Giriş ve kayıt ekranında küçük bir dil seçici (küre simgesi) olsun, büyük TR/EN düğmesi olmasın. Giriş yapmadan dil değiştirilebilsin.
+- [x] Ayarlar > Dil listesinde desteklenen diller seçilebilir olsun, planlanan diller "Yakında" etiketiyle pasif görünsün.
 
 ## Ek 6: Ayarlar ekranı düzeni
 

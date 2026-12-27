@@ -18,6 +18,7 @@ export {
   legalDocumentIds,
   legalStatusSchema,
   legalTexts,
+  resolveLegalTexts,
 } from './legal.ts';
 export type { LegalConsentInput, LegalDocumentId, LegalStatus } from './legal.ts';
 export { articleFilterIds, articleItemSchema, articleListSchema } from './articles.ts';
@@ -51,8 +52,21 @@ export { EnvValidationError, envSchema, loadEnv } from './env.ts';
 export type { AppEnv } from './env.ts';
 export { checkHealth, healthResponseSchema } from './health.ts';
 export type { HealthDeps, HealthResponse } from './health.ts';
-export { resolveLocale, t } from './i18n.ts';
-export type { Locale, MessageKey } from './i18n.ts';
+export {
+  detectPreferredLocale,
+  formatLocaleCurrency,
+  formatLocaleDate,
+  formatLocaleNumber,
+  isRtlLocale,
+  isSupportedLocale,
+  languageCatalog,
+  localeTag,
+  plannedLocales,
+  resolveLocale,
+  supportedLocales,
+  t,
+} from './i18n.ts';
+export type { Locale, MessageKey, PlannedLocale } from './i18n.ts';
 export {
   TABLET_SPLIT_BREAKPOINT,
   WIDE_BREAKPOINT,
@@ -236,6 +250,7 @@ export {
   SIGI_MAX_RESPONSE_CHARS,
   SIGI_NO_SOURCE_MESSAGE,
   SIGI_SCHEMA_VERSION,
+  sigiMessages,
   sigiAnswerRequestSchema,
   sigiChatRequestSchema,
   sigiChatResponseSchema,

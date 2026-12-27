@@ -7,15 +7,22 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { applyLayoutDirection } from '@/i18n/apply-layout-direction';
+import { useAppStore } from '@/state/app-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const { name } = useAppTheme();
+  const locale = useAppStore((state) => state.locale);
   const [loaded] = useFonts({
     'IBMPlexSans-Regular': plexSans,
   });
+
+  useEffect(() => {
+    applyLayoutDirection(locale);
+  }, [locale]);
 
   useEffect(() => {
     if (loaded) {

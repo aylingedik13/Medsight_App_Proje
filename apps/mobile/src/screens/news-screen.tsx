@@ -40,7 +40,7 @@ const filterKey: Record<NewsFilterId, 'newsFilterAll' | 'newsFilterDomestic' | '
 };
 
 export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
-  const { t } = useCopy();
+  const { t, locale } = useCopy();
   const connection = useAppStore((state) => state.connection);
   const authenticated = useAppStore((state) => state.authenticated);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
@@ -66,7 +66,7 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
       }
       if (!nextCursor) setStatus('loading');
       try {
-        const params = new URLSearchParams({ filter, timeZone: 'Europe/Istanbul' });
+        const params = new URLSearchParams({ filter, timeZone: 'Europe/Istanbul', locale });
         if (source) params.set('source', source);
         if (nextCursor) params.set('cursor', nextCursor);
         const response = await apiFetch(`/news?${params.toString()}`);
@@ -84,7 +84,7 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
         setStatus('error');
       }
     },
-    [authenticated, connection, filter, source, t],
+    [authenticated, connection, filter, locale, source, t],
   );
 
   useEffect(() => {

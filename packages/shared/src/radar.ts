@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localeTag } from './i18n.ts';
 
 export const RADAR_SCHEMA_VERSION = 1 as const;
 export const RADAR_PAGE_SIZE = 10;
@@ -53,12 +54,14 @@ export const newsListQuerySchema = z.object({
   source: z.string().optional(),
   cursor: z.string().optional(),
   timeZone: z.string().optional(),
+  locale: z.string().optional(),
 });
 
 export const opportunityListQuerySchema = z.object({
   schema_version: z.literal(RADAR_SCHEMA_VERSION).optional(),
   cursor: z.string().optional(),
   timeZone: z.string().optional(),
+  locale: z.string().optional(),
 });
 
 export const radarPrefsSchema = z.object({
@@ -149,7 +152,7 @@ export function zonedOffsetMinutes(iso: string, timeZone: string): number {
 }
 
 export function formatRadarDate(iso: string, timeZone: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'tr-TR', {
+  return new Intl.DateTimeFormat(localeTag(locale), {
     timeZone,
     year: 'numeric',
     month: 'short',

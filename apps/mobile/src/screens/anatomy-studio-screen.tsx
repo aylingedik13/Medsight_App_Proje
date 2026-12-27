@@ -292,6 +292,7 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
           >
             <AppText tokens={tokens} weight="semibold">
               {selectedPin.index} · {locale === 'en' ? selectedPin.labelEn : selectedPin.labelTr}
+              {selectedPin.labelLatin ? ` · ${t('latinName')}: ${selectedPin.labelLatin}` : ''}
             </AppText>
             <TextInput
               accessibilityLabel={t('anatomyNoteEdit')}

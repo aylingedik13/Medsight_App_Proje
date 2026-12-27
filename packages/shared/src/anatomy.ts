@@ -15,6 +15,7 @@ export type AnatomyPin = {
   index: number;
   labelTr: string;
   labelEn: string;
+  labelLatin?: string;
   x: number;
   y: number;
   note: string;
@@ -110,6 +111,7 @@ const HEART_MODEL: AnatomyModel = {
       index: 1,
       labelTr: 'Sol ventrikül',
       labelEn: 'Left ventricle',
+      labelLatin: 'Ventriculus sinister',
       x: 0.38,
       y: 0.42,
       note: '',
@@ -119,6 +121,7 @@ const HEART_MODEL: AnatomyModel = {
       index: 2,
       labelTr: 'Kalp tepesi',
       labelEn: 'Apex',
+      labelLatin: 'Apex cordis',
       x: 0.62,
       y: 0.68,
       note: '',
@@ -164,7 +167,10 @@ export function detailLabels(model: AnatomyModel, zoom: number, locale: 'tr' | '
   if (level === 1) {
     return [locale === 'tr' ? model.titleTr : model.titleEn];
   }
-  const pins = model.pins.map((pin) => (locale === 'tr' ? pin.labelTr : pin.labelEn));
+  const pins = model.pins.map((pin) => {
+    const label = locale === 'tr' ? pin.labelTr : pin.labelEn;
+    return pin.labelLatin ? `${label} (${pin.labelLatin})` : label;
+  });
   if (level === 2) {
     return pins;
   }

@@ -29,6 +29,30 @@ export const SIGI_DAILY_LIMIT_MESSAGE =
 export const SIGI_CLINICAL_BOUNDARY_MESSAGE =
   'Sigi tanı, doz veya tedavi önermez. Bu konuda eğitim kaynağı gösteremem; bir sağlık profesyoneline danışın.';
 
+export function sigiMessages(locale: 'tr' | 'en') {
+  if (locale === 'en') {
+    return {
+      educationWarning: 'For education only; this is not diagnosis or treatment.',
+      generalNote: 'General knowledge, no source can be shown, please verify',
+      noSource: 'I could not find a verified source.',
+      dailyLimit: 'Your Sigi quota for today is used up. You can ask again tomorrow.',
+      clinicalBoundary:
+        'Sigi does not recommend diagnosis, dose, or treatment. I cannot show a training source for this; consult a health professional.',
+      emergency: 'This may be an emergency. The simulation stopped. Call 112 now.',
+      unavailable: 'Sigi cannot produce an answer right now. In an emergency, call 112.',
+    };
+  }
+  return {
+    educationWarning: SIGI_EDUCATION_WARNING,
+    generalNote: GENERAL_KNOWLEDGE_NOTE,
+    noSource: SIGI_NO_SOURCE_MESSAGE,
+    dailyLimit: SIGI_DAILY_LIMIT_MESSAGE,
+    clinicalBoundary: SIGI_CLINICAL_BOUNDARY_MESSAGE,
+    emergency: 'Acil bir durum olabilir. Simülasyon durdu. Hemen 112’yi arayın.',
+    unavailable: 'Sigi şu anda yanıt üretemiyor. Acil durumda 112’yi arayın.',
+  };
+}
+
 export const citationSchema = z.object({
   schema_version: schemaVersionSchema,
   id: z.string().min(1),

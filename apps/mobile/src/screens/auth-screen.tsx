@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { apiBase, getDeviceId, saveTokens } from '@/auth/session';
 import { BranchPicker } from '@/components/branch-picker';
+import { LanguagePicker } from '@/components/language-picker';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { useCopy } from '@/i18n/use-copy';
@@ -155,6 +156,7 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.bg }}>
       <ScrollView contentContainerStyle={{ padding: spacing.xl, gap: spacing.md, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
+        <LanguagePicker tokens={tokens} />
         <AppText tokens={tokens} size="xl" weight="bold" accessibilityRole="header">
           {mode === 'register' ? t('signUp') : mode === 'unfreeze' ? t('unfreezeAccount') : t('signIn')}
         </AppText>

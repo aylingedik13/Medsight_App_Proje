@@ -44,13 +44,13 @@ function LanguageStep({ tokens }: { tokens: ThemeTokens }) {
       <AppButton
         tokens={tokens}
         variant={locale === 'tr' ? 'primary' : 'secondary'}
-        label="Türkçe"
+        label={t('languageNameTr')}
         onPress={() => setLocale('tr')}
       />
       <AppButton
         tokens={tokens}
         variant={locale === 'en' ? 'primary' : 'secondary'}
-        label="English"
+        label={t('languageNameEn')}
         onPress={() => setLocale('en')}
       />
       <AppButton tokens={tokens} label={t('continue')} onPress={() => setOnboardingStep('department')} />

@@ -59,6 +59,7 @@ const badgeKey: Record<SourceBadge, 'sigiBadgeSourced' | 'sigiBadgeScientific' |
 
 export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t, locale } = useCopy();
+  const sigiReplyLocale = useAppStore((state) => state.sigiReplyLocale);
   const setRoute = useAppStore((state) => state.setRoute);
   const setAnatomyScene = useAppStore((state) => state.setAnatomyScene);
   const connection = useAppStore((state) => state.connection);
@@ -153,6 +154,7 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
           scientificSearch: mode === 'scientific',
           webSearch: mode === 'web',
           webSearchConfirmed: mode === 'web' && confirmed,
+          locale: sigiReplyLocale,
         }),
       });
       const body: unknown = await response.json();

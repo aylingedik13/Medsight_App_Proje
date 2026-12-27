@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { seedBranchCatalog, t } from '@medsight/shared';
+import { formatLocaleCurrency, seedBranchCatalog, t } from '@medsight/shared';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Platform, useWindowDimensions } from 'react-native';
 
@@ -20,6 +20,10 @@ jest.mock('../upload/listing-photo', () => ({
   pickListingGallery: jest.fn(),
   pickListingCamera: jest.fn(),
   openAppSettings: jest.fn(async () => undefined),
+}));
+
+jest.mock('../i18n/detect-device-locale', () => ({
+  detectDeviceLocale: jest.fn(() => 'tr'),
 }));
 
 const mockedPickGallery = pickListingGallery as jest.MockedFunction<typeof pickListingGallery>;
@@ -82,7 +86,7 @@ async function resetStore() {
     locale: 'tr',
     themeOverride: null,
     onboardingComplete: false,
-    onboardingStep: 'language',
+    onboardingStep: 'department',
     selectedDepartments: [],
     customDepartments: [],
     drawerOpen: false,
@@ -238,8 +242,6 @@ describe('Faz 01 kabuk', () => {
 
   it('ilk açılışta dil ve bölüm seçimi gösterir', async () => {
     await render(<IndexScreen />);
-    expect(screen.getByText('Dilinizi seçin')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Devam'));
     expect(screen.getByText('Bölümünü seç')).toBeTruthy();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
     await waitFor(() => {
@@ -288,6 +290,16 @@ describe('Faz 01 kabuk', () => {
 
   it('bilinmeyen dil İngilizceye düşer', () => {
     expect(t('de', 'follow')).toBe('Follow');
+  });
+
+  it('dil değişince ekran metni değişir', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Tümü')).toBeTruthy();
+    useAppStore.getState().setLocale('en');
+    await waitFor(() => {
+      expect(screen.getByLabelText('All')).toBeTruthy();
+    });
   });
 
   it('320 px genişlikte ana eylemler görünür kalır', async () => {
@@ -1068,9 +1080,11 @@ describe('Faz 01 kabuk', () => {
   });
 
   it('Sigi yanıtında kaynak dili ve çeviri etiketi görünür', async () => {
-    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes('/sigi/chat')) {
+        const payload = JSON.parse(String(init?.body ?? '{}')) as { locale?: string };
+        expect(payload.locale).toBe('tr');
         return {
           ok: true,
           status: 200,
@@ -1775,7 +1789,7 @@ describe('Faz 19 pazar yeri', () => {
     await render(<IndexScreen />);
     expect(await screen.findByText('İkinci el pazar yeri')).toBeTruthy();
     expect(screen.getByText('Fizyoloji ders kitabı')).toBeTruthy();
-    expect(screen.getByText('150 TL')).toBeTruthy();
+    expect(screen.getByText(formatLocaleCurrency(150, 'tr'))).toBeTruthy();
     expect(screen.getByText('Günlük çalışma özeti')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Fizyoloji ders kitabı İlan ayrıntısı'));
     expect(screen.getByText('İlan ayrıntısı')).toBeTruthy();
@@ -1950,6 +1964,10 @@ describe('Faz 21 yayın', () => {
     expect(screen.getAllByRole('button', { name: 'Giriş yap' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Kayıt ol' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Telefon' })).toBeTruthy();
+    expect(screen.getByLabelText('Dil seç')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Dil seç'));
+    expect(screen.getByText('English')).toBeTruthy();
+    expect(screen.getByText('Español · Yakında')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Giriş yap' }));
     expect(await screen.findByText('E-posta veya parola hatalı')).toBeTruthy();
     expect(screen.queryByText(/hesap bulunamadı/i)).toBeNull();
@@ -1968,6 +1986,7 @@ describe('Faz 21 yayın', () => {
     expect(screen.getByText('Hakkında')).toBeTruthy();
     await fireEvent.press(screen.getByText('Karanlık tema'));
     expect(useAppStore.getState().themePreference).toBe('dark');
+    expect(screen.getByText('Español · Yakında')).toBeTruthy();
     await fireEvent.press(screen.getAllByText('English')[0]);
     expect(useAppStore.getState().locale).toBe('en');
     const stored = await AsyncStorage.getItem('medsight.preferences.v1');

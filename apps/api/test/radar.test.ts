@@ -60,6 +60,25 @@ describe('Faz 18 haber ve fırsat akışı', () => {
     expect(item.verified).toBe(true);
   });
 
+  it('haber tarihi seçilen dile göre biçimlenir', async () => {
+    const { app, token } = await setup();
+    const turkish = await app.inject({
+      method: 'GET',
+      url: '/news?filter=all&timeZone=Europe/Istanbul&locale=tr',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const english = await app.inject({
+      method: 'GET',
+      url: '/news?filter=all&timeZone=Europe/Istanbul&locale=en',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const trItem = turkish.json().items.find((entry: { id: string }) => entry.id === 'news-tr-hygiene');
+    const enItem = english.json().items.find((entry: { id: string }) => entry.id === 'news-tr-hygiene');
+    expect(trItem.publishedLabel).toBeTruthy();
+    expect(enItem.publishedLabel).toBeTruthy();
+    expect(trItem.publishedLabel).not.toBe(enItem.publishedLabel);
+  });
+
   it('doğrulanamayan haberi yayınlamaz', async () => {
     const { app, token } = await setup();
     const response = await app.inject({

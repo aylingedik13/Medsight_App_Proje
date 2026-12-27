@@ -48,6 +48,7 @@ describe('anatomy studio rules', () => {
     expect(detailLevel(1.3)).toBe(2);
     expect(detailLevel(2)).toBe(3);
     expect(detailLabels(model, 2, 'tr')).toContain('Mitral kapak');
+    expect(detailLabels(model, 2, 'tr').some((label) => label.includes('Ventriculus sinister'))).toBe(true);
     expect(nextLayerOpacity(1)).toBe(0.5);
     expect(nextLayerOpacity(0.5)).toBe(0.2);
     expect(nextLayerOpacity(0.2)).toBe(1);

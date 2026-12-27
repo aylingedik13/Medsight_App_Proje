@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Locale } from '@medsight/shared';
+import { isSupportedLocale, type Locale } from '@medsight/shared';
 
 const KEY = 'medsight.preferences.v1';
 
@@ -23,7 +23,7 @@ const defaults: StoredPreferences = {
 };
 
 function isLocale(value: unknown): value is Locale {
-  return value === 'tr' || value === 'en';
+  return typeof value === 'string' && isSupportedLocale(value);
 }
 
 function isThemePreference(value: unknown): value is ThemePreference {
@@ -42,10 +42,10 @@ export async function readPreferences(): Promise<StoredPreferences | null> {
     if (!parsed || typeof parsed !== 'object') return null;
     const record = parsed as Record<string, unknown>;
     return {
-      locale: isLocale(record.locale) ? record.locale : defaults.locale,
+      locale: isLocale(record.locale) ? record.locale : 'en',
       themePreference: isThemePreference(record.themePreference) ? record.themePreference : defaults.themePreference,
       fontScale: isFontScale(record.fontScale) ? record.fontScale : defaults.fontScale,
-      sigiReplyLocale: isLocale(record.sigiReplyLocale) ? record.sigiReplyLocale : defaults.sigiReplyLocale,
+      sigiReplyLocale: isLocale(record.sigiReplyLocale) ? record.sigiReplyLocale : 'en',
       quietHours: record.quietHours === true,
     };
   } catch {

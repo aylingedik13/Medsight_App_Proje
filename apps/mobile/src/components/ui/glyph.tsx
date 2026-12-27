@@ -21,6 +21,7 @@ const glyphs = {
   back: '‹',
   check: '✓',
   clip: '📎',
+  globe: '🌐',
 } as const;
 
 export type GlyphName = keyof typeof glyphs;

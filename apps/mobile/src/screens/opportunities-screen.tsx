@@ -28,7 +28,7 @@ type OpportunityItem = {
 };
 
 export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
-  const { t } = useCopy();
+  const { t, locale } = useCopy();
   const connection = useAppStore((state) => state.connection);
   const authenticated = useAppStore((state) => state.authenticated);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
@@ -50,7 +50,7 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
       }
       if (!nextCursor) setStatus('loading');
       try {
-        const params = new URLSearchParams({ timeZone: 'Europe/Istanbul' });
+        const params = new URLSearchParams({ timeZone: 'Europe/Istanbul', locale });
         if (nextCursor) params.set('cursor', nextCursor);
         const response = await apiFetch(`/opportunities?${params.toString()}`);
         if (!response.ok) {
@@ -66,7 +66,7 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
         setStatus('error');
       }
     },
-    [authenticated, connection, t],
+    [authenticated, connection, locale, t],
   );
 
   useEffect(() => {

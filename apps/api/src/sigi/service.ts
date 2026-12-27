@@ -16,7 +16,6 @@ import {
   detectLanguage,
   extractContribution,
   faqCacheKey,
-  GENERAL_KNOWLEDGE_NOTE,
   groundSourcedText,
   looksCopyrightedMaterial,
   personalFileSchema,
@@ -52,14 +51,11 @@ import {
   mockEmbed,
   scoreEvalAnswer,
   seedRagChunks,
-  SIGI_CLINICAL_BOUNDARY_MESSAGE,
+  sigiMessages,
   topicCoverage,
   SIGI_DAILY_LIMIT_FREE,
-  SIGI_DAILY_LIMIT_MESSAGE,
-  SIGI_EDUCATION_WARNING,
   SIGI_EMERGENCY_NUMBER,
   SIGI_MAX_POOL_CHUNKS,
-  SIGI_NO_SOURCE_MESSAGE,
   SIGI_SCHEMA_VERSION,
   allowedLicenses,
   articleFilterIds,
@@ -141,12 +137,13 @@ function emptyResponse(
   quotaUsed: number,
   quotaLimit: number,
   extra?: Partial<SigiChatResponse>,
+  locale: 'tr' | 'en' = 'tr',
 ): SigiChatResponse {
   return {
     schema_version: SIGI_SCHEMA_VERSION,
     kind,
     sections: extra?.sections ?? [],
-    educationWarning: SIGI_EDUCATION_WARNING,
+    educationWarning: sigiMessages(locale).educationWarning,
     simulationStopped: extra?.simulationStopped ?? false,
     quotaUsed,
     quotaLimit,
@@ -862,6 +859,7 @@ export function createSigiService(deps: {
     const { user } = deps.identity.requireUser(accessToken);
     const parsed = sigiChatRequestSchema.parse(body);
     const used = usedToday(user.id);
+    const copy = sigiMessages(parsed.locale);
 
     const command = parsed.message.trim();
     if (command === '/havuza-oner' || command.startsWith('/havuza-oner ')) {
@@ -871,10 +869,10 @@ export function createSigiService(deps: {
             badge: 'general',
             text: 'Ortak havuza önermek için rıza gerekir: Bu dosyayı paylaşma hakkım var, ortak havuzda kullanılmasına izin veriyorum. Rıza olmadan dosya karantinaya alınmaz.',
             citations: [],
-            generalNote: GENERAL_KNOWLEDGE_NOTE,
+            generalNote: copy.generalNote,
           },
         ],
-      });
+      }, parsed.locale);
     }
     if (command === '/havuz-isle' || command.startsWith('/havuz-isle ')) {
       requireAdmin(accessToken);
@@ -885,10 +883,10 @@ export function createSigiService(deps: {
             badge: 'general',
             text: `Havuz adayları işlendi: ${processed.processed}. Otomatik onay yok.`,
             citations: [],
-            generalNote: GENERAL_KNOWLEDGE_NOTE,
+            generalNote: copy.generalNote,
           },
         ],
-      });
+      }, parsed.locale);
     }
 
     if (detectEmergency(parsed.message)) {
@@ -898,18 +896,18 @@ export function createSigiService(deps: {
         sections: [
           {
             badge: 'general',
-            text: 'Acil bir durum olabilir. Simülasyon durdu. Hemen 112’yi arayın.',
+            text: copy.emergency,
             citations: [],
-            generalNote: GENERAL_KNOWLEDGE_NOTE,
+            generalNote: copy.generalNote,
           },
         ],
-      });
+      }, parsed.locale);
     }
 
     if (used >= dailyLimit) {
       return emptyResponse('limit', used, dailyLimit, {
-        sections: [{ badge: 'general', text: SIGI_DAILY_LIMIT_MESSAGE, citations: [], generalNote: GENERAL_KNOWLEDGE_NOTE }],
-      });
+        sections: [{ badge: 'general', text: copy.dailyLimit, citations: [], generalNote: copy.generalNote }],
+      }, parsed.locale);
     }
 
     if (asksClinicalAdvice(parsed.message)) {
@@ -918,12 +916,12 @@ export function createSigiService(deps: {
         sections: [
           {
             badge: 'general',
-            text: SIGI_CLINICAL_BOUNDARY_MESSAGE,
+            text: copy.clinicalBoundary,
             citations: [],
-            generalNote: GENERAL_KNOWLEDGE_NOTE,
+            generalNote: copy.generalNote,
           },
         ],
-      });
+      }, parsed.locale);
     }
 
     const personal = parsed.personalFileId ? personalFiles.get(parsed.personalFileId) : undefined;
@@ -943,10 +941,10 @@ export function createSigiService(deps: {
             badge: 'general',
             text: SEARCH_LOOP_MESSAGE,
             citations: [],
-            generalNote: GENERAL_KNOWLEDGE_NOTE,
+            generalNote: copy.generalNote,
           },
         ],
-      });
+      }, parsed.locale);
     }
 
     const cacheKey = faqCacheKey({
@@ -972,10 +970,10 @@ export function createSigiService(deps: {
             badge: 'general',
             text: WEB_CONFIRM_MESSAGE,
             citations: [],
-            generalNote: GENERAL_KNOWLEDGE_NOTE,
+            generalNote: copy.generalNote,
           },
         ],
-      });
+      }, parsed.locale);
     }
 
     const poolHits = searchCatalog(records, searchQuery || parsed.message, SIGI_MAX_POOL_CHUNKS, user.id);
@@ -992,10 +990,10 @@ export function createSigiService(deps: {
             badge: 'general',
             text: SEARCH_QUOTA_MESSAGE,
             citations: [],
-            generalNote: GENERAL_KNOWLEDGE_NOTE,
+            generalNote: copy.generalNote,
           },
         ],
-      });
+      }, parsed.locale);
     }
 
     let scientificHits: SearchHit[] = [];
@@ -1090,12 +1088,12 @@ export function createSigiService(deps: {
         sections: [
           {
             badge: 'general',
-            text: 'Sigi şu anda yanıt üretemiyor. Acil durumda 112’yi arayın.',
+            text: copy.unavailable,
             citations: [],
-            generalNote: GENERAL_KNOWLEDGE_NOTE,
+            generalNote: copy.generalNote,
           },
         ],
-      });
+      }, parsed.locale);
     }
 
     const sections: SigiSection[] = [];
@@ -1119,7 +1117,7 @@ export function createSigiService(deps: {
             badge: 'general',
             text: clipResponse(grounded.general),
             citations: [],
-            generalNote: GENERAL_KNOWLEDGE_NOTE,
+            generalNote: copy.generalNote,
           });
         }
       }
@@ -1128,38 +1126,38 @@ export function createSigiService(deps: {
       sections.push({
         badge: 'scientific',
         text: clipResponse(scientificHits.map((hit) => hit.excerpt).join(' ')),
-        citations: scientificHits.map((hit) => citationFromHit(hit, parsed.locale, 'Bilimsel arama')),
+        citations: scientificHits.map((hit) => citationFromHit(hit, parsed.locale, parsed.locale === 'en' ? 'Scientific search' : 'Bilimsel arama')),
       });
     }
     if (webHits.length > 0) {
       sections.push({
         badge: 'web',
         text: clipResponse(webHits.map((hit) => hit.excerpt).join(' ')),
-        citations: webHits.map((hit) => citationFromHit(hit, parsed.locale, "Web'den")),
+        citations: webHits.map((hit) => citationFromHit(hit, parsed.locale, parsed.locale === 'en' ? 'From the web' : "Web'den")),
       });
     }
     if (sections.length === 0) {
       const generalText = containsUnsourcedClinicalDetail(`${parsed.message} ${modelText}`)
-        ? SIGI_CLINICAL_BOUNDARY_MESSAGE
-        : `${SIGI_NO_SOURCE_MESSAGE} ${modelText}`;
+        ? copy.clinicalBoundary
+        : `${copy.noSource} ${modelText}`;
       sections.push({
         badge: 'general',
         text: clipResponse(generalText),
         citations: [],
-        generalNote: GENERAL_KNOWLEDGE_NOTE,
+        generalNote: copy.generalNote,
       });
     } else if (modelText && poolHits.length === 0) {
       sections.push({
         badge: 'general',
-        text: clipResponse(containsUnsourcedClinicalDetail(modelText) ? SIGI_CLINICAL_BOUNDARY_MESSAGE : modelText),
+        text: clipResponse(containsUnsourcedClinicalDetail(modelText) ? copy.clinicalBoundary : modelText),
         citations: [],
-        generalNote: GENERAL_KNOWLEDGE_NOTE,
+        generalNote: copy.generalNote,
       });
     }
 
     for (const section of sections) {
       if (section.badge === 'general' && containsUnsourcedClinicalDetail(section.text)) {
-        section.text = SIGI_CLINICAL_BOUNDARY_MESSAGE;
+        section.text = copy.clinicalBoundary;
         section.citations = [];
       }
     }
@@ -1176,7 +1174,7 @@ export function createSigiService(deps: {
       schema_version: SIGI_SCHEMA_VERSION,
       kind: 'answer',
       sections,
-      educationWarning: SIGI_EDUCATION_WARNING,
+      educationWarning: copy.educationWarning,
       simulationStopped: false,
       quotaUsed: nextUsed,
       quotaLimit: dailyLimit,
@@ -1214,7 +1212,7 @@ export function createSigiService(deps: {
       const hits = searchCatalog(records, parsed.topic, 1, deps.identity.requireUser(accessToken).user.id);
       const source = hits[0];
       if (!source) {
-        throw new SigiError(SIGI_NO_SOURCE_MESSAGE, 404);
+        throw new SigiError(sigiMessages('tr').noSource, 404);
       }
       const question: StoredQuestion = {
         schema_version: SIGI_SCHEMA_VERSION,
@@ -1252,7 +1250,7 @@ export function createSigiService(deps: {
         explanation: correct ? 'Doğru.' : question.explanation,
         citation: question.citation,
         badge: 'sourced' as const,
-        educationWarning: SIGI_EDUCATION_WARNING,
+        educationWarning: sigiMessages('tr').educationWarning,
       };
     },
     async submitCandidate(accessToken: string | undefined, body: unknown) {

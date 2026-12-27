@@ -1,4 +1,6 @@
 import {
+  formatLocaleCurrency,
+  formatLocaleNumber,
   listingConditions,
   marketCategories,
   radius,
@@ -66,7 +68,7 @@ const categoryKey: Record<MarketCategory, 'marketCategoryBook' | 'marketCategory
 };
 
 export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
-  const { t } = useCopy();
+  const { t, locale } = useCopy();
   const connection = useAppStore((state) => state.connection);
   const authenticated = useAppStore((state) => state.authenticated);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
@@ -260,7 +262,7 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
   }
 
   function priceLabel(item: ListingItem) {
-    return item.free ? t('marketPriceFree') : `${item.priceTry} ${t('marketPriceValue')}`;
+    return item.free ? t('marketPriceFree') : formatLocaleCurrency(item.priceTry, locale);
   }
 
   async function sendMessage() {
@@ -390,7 +392,7 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
                 {item.title}
               </AppText>
               <AppText tokens={tokens} size="sm">
-                {item.priceTry} TL · %{item.discountPercent}
+                {formatLocaleCurrency(item.priceTry, locale)} · %{formatLocaleNumber(item.discountPercent, locale)}
               </AppText>
             </Pressable>
           ))}

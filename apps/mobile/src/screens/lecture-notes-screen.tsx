@@ -226,8 +226,9 @@ export function LectureNotesScreen({ tokens }: { tokens: ThemeTokens }) {
       setTermNote(t('studyFailed'));
       return;
     }
-    const body = (await response.json()) as { explanation: string; generalNote?: string };
-    setTermNote(body.generalNote ? `${body.explanation} ${body.generalNote}` : body.explanation);
+    const body = (await response.json()) as { explanation: string; generalNote?: string; latinName?: string };
+    const latin = body.latinName ? ` ${t('latinName')}: ${body.latinName}` : '';
+    setTermNote(body.generalNote ? `${body.explanation} ${body.generalNote}${latin}` : `${body.explanation}${latin}`);
   }
 
   return (

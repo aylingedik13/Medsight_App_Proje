@@ -1,5 +1,6 @@
 import {
   declaredRoles,
+  languageCatalog,
   radius,
   spacing,
   touchTarget,
@@ -349,21 +350,40 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
       <AppText tokens={tokens} size="sm" tone="muted">
         {t('appLanguage')}
       </AppText>
-      <AppButton tokens={tokens} variant={locale === 'tr' ? 'primary' : 'secondary'} label="Türkçe" onPress={() => setLocale('tr')} />
-      <AppButton tokens={tokens} variant={locale === 'en' ? 'primary' : 'secondary'} label="English" onPress={() => setLocale('en')} />
+      {languageCatalog.some((item) => item.id === locale && item.status === 'experimental') ? (
+        <AppText tokens={tokens} size="sm">
+          {t('languageExperimental')}
+        </AppText>
+      ) : null}
+      {languageCatalog.map((item) => {
+        const planned = item.status === 'planned';
+        const label = item.id === 'tr' ? t('languageNameTr') : item.id === 'en' ? t('languageNameEn') : (item.nativeName ?? item.id);
+        return (
+          <AppButton
+            key={`app-${item.id}`}
+            tokens={tokens}
+            variant={!planned && locale === item.id ? 'primary' : 'secondary'}
+            label={planned ? `${label} · ${t('languageSoon')}` : label}
+            disabled={planned}
+            onPress={() => {
+              if (item.id === 'tr' || item.id === 'en') setLocale(item.id);
+            }}
+          />
+        );
+      })}
       <AppText tokens={tokens} size="sm" tone="muted">
         {t('sigiReplyLanguage')}
       </AppText>
       <AppButton
         tokens={tokens}
         variant={sigiReplyLocale === 'tr' ? 'primary' : 'secondary'}
-        label="Türkçe"
+        label={t('languageNameTr')}
         onPress={() => setSigiReplyLocale('tr')}
       />
       <AppButton
         tokens={tokens}
         variant={sigiReplyLocale === 'en' ? 'primary' : 'secondary'}
-        label="English"
+        label={t('languageNameEn')}
         onPress={() => setSigiReplyLocale('en')}
       />
       <AppText tokens={tokens} weight="semibold">

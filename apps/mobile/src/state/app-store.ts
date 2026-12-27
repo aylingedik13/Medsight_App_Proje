@@ -8,6 +8,7 @@ import {
 } from '@medsight/shared';
 import { create } from 'zustand';
 
+import { applyLayoutDirection } from '@/i18n/apply-layout-direction';
 import { writePreferences, type FontScalePreference, type ThemePreference } from '@/state/preferences';
 
 export type ScreenStatus = 'ready' | 'loading' | 'empty' | 'error' | 'offline';
@@ -94,7 +95,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   sigiReplyLocale: 'tr',
   quietHours: false,
   onboardingComplete: false,
-  onboardingStep: 'language',
+  onboardingStep: 'department',
   selectedDepartments: [],
   customDepartments: [],
   drawerOpen: false,
@@ -111,11 +112,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   setAuthenticated: (authenticated) => set({ authenticated }),
   setProfile: (profile) => set({ profile }),
   setLocale: (locale) => {
-    set({ locale });
+    set({ locale, sigiReplyLocale: locale });
+    applyLayoutDirection(locale);
     persist(get());
   },
   toggleLocale: () => {
-    set({ locale: get().locale === 'tr' ? 'en' : 'tr' });
+    const locale = get().locale === 'tr' ? 'en' : 'tr';
+    set({ locale, sigiReplyLocale: locale });
+    applyLayoutDirection(locale);
     persist(get());
   },
   setThemeOverride: (themeOverride) => {
@@ -141,7 +145,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ quietHours });
     persist(get());
   },
-  hydratePreferences: (value) =>
+  hydratePreferences: (value) => {
+    applyLayoutDirection(value.locale);
     set({
       locale: value.locale,
       themePreference: value.themePreference,
@@ -149,7 +154,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       fontScale: value.fontScale,
       sigiReplyLocale: value.sigiReplyLocale,
       quietHours: value.quietHours,
-    }),
+    });
+  },
   toggleTheme: (system) => {
     const current = get().themeOverride ?? system;
     const next = current === 'dark' ? 'light' : 'dark';

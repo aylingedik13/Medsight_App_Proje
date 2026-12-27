@@ -233,14 +233,31 @@ export function quizFromNoteAndMarkers(input: {
   return cards.slice(0, STUDY_CARD_LIMIT);
 }
 
+const LATIN_TERMS: Record<string, string> = {
+  kalp: 'cor',
+  heart: 'cor',
+  'sol ventrikül': 'ventriculus sinister',
+  'left ventricle': 'ventriculus sinister',
+  aort: 'aorta',
+  aorta: 'aorta',
+  kapak: 'valva',
+  valve: 'valva',
+};
+
+export function latinNameForTerm(term: string): string | undefined {
+  return LATIN_TERMS[term.trim().toLocaleLowerCase('tr')];
+}
+
 export function explainStudyTerm(term: string, context: string): {
   term: string;
   found: boolean;
   explanation: string;
   educationWarning: string;
   generalNote?: string;
+  latinName?: string;
 } {
   const cleanTerm = term.trim();
+  const latinName = latinNameForTerm(cleanTerm);
   const haystack = cleanStudyText(context);
   const sentence = splitSentences(haystack).find((item) =>
     item.toLocaleLowerCase('tr').includes(cleanTerm.toLocaleLowerCase('tr')),
@@ -252,6 +269,7 @@ export function explainStudyTerm(term: string, context: string): {
       explanation: 'Bu terim yüklenen metinde yok.',
       educationWarning: EDUCATION_WARNING,
       generalNote: 'Genel bilgi, kaynak gösterilemiyor, doğrulayın',
+      ...(latinName ? { latinName } : {}),
     };
   }
   return {
@@ -259,6 +277,7 @@ export function explainStudyTerm(term: string, context: string): {
     found: true,
     explanation: sentence,
     educationWarning: EDUCATION_WARNING,
+    ...(latinName ? { latinName } : {}),
   };
 }
 

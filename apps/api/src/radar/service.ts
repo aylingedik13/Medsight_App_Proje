@@ -93,7 +93,7 @@ export function createRadarService(deps: {
       const page = paginateRadar(items, parsed.cursor);
       return {
         schema_version: RADAR_SCHEMA_VERSION,
-        items: page.items.map((item) => view(item, timeZone, 'tr')),
+        items: page.items.map((item) => view(item, timeZone, parsed.locale ?? 'tr')),
         nextCursor: page.nextCursor,
         sources: [...new Set(catalog.filter((item) => item.channel === 'news').map((item) => item.sourceName))],
       };
@@ -108,7 +108,7 @@ export function createRadarService(deps: {
       const page = paginateRadar(items, parsed.cursor);
       return {
         schema_version: RADAR_SCHEMA_VERSION,
-        items: page.items.map((item) => view(item, timeZone, 'tr')),
+        items: page.items.map((item) => view(item, timeZone, parsed.locale ?? 'tr')),
         nextCursor: page.nextCursor,
       };
     },

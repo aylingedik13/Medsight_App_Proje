@@ -25,6 +25,20 @@ export const legalTexts = {
   },
 } as const;
 
+export function resolveLegalTexts(locale: string): {
+  texts: (typeof legalTexts)['tr'] | (typeof legalTexts)['en'];
+  usedOriginal: boolean;
+  shownLocale: 'tr' | 'en';
+} {
+  if (locale === 'en' || locale.toLowerCase().startsWith('en-')) {
+    return { texts: legalTexts.en, usedOriginal: false, shownLocale: 'en' };
+  }
+  if (locale === 'tr' || locale.toLowerCase().startsWith('tr-')) {
+    return { texts: legalTexts.tr, usedOriginal: false, shownLocale: 'tr' };
+  }
+  return { texts: legalTexts.tr, usedOriginal: true, shownLocale: 'tr' };
+}
+
 export const legalConsentSchema = z.object({
   schema_version: schemaVersionSchema,
   privacyAccepted: z.literal(true),

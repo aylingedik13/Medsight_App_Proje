@@ -86,6 +86,20 @@ describe('Sigi çekirdeği', () => {
     expect(body.educationWarning).toMatch(/tanı veya tedavi değildir/);
   });
 
+  it('seçilen dilde sahte Sigi yanıtı verir', async () => {
+    const { app, token } = await setup();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/sigi/chat',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, message: 'Xyzzy olmayan konu nedir?', locale: 'en' },
+    });
+    const body = response.json();
+    expect(response.statusCode).toBe(200);
+    expect(body.educationWarning).toMatch(/diagnosis or treatment/i);
+    expect(body.sections[0].generalNote).toMatch(/General knowledge/);
+  });
+
   it('kaynak yoksa uydurmaz ve genel bilgi notu verir', async () => {
     const { app, token } = await setup();
     const response = await app.inject({

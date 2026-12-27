@@ -5,6 +5,7 @@ import {
   scanColleagueText,
   scanHandoverIdentity,
   staffRegions,
+  formatLocaleDate,
   staffToolIds,
   touchTarget,
   type StaffRegion,
@@ -70,7 +71,7 @@ const regionKey: Record<StaffRegion, 'staffRegionKaradeniz' | 'staffRegionEge' |
 };
 
 export function StaffToolsScreen({ tokens }: { tokens: ThemeTokens }) {
-  const { t } = useCopy();
+  const { t, locale } = useCopy();
   const connection = useAppStore((state) => state.connection);
   const authenticated = useAppStore((state) => state.authenticated);
   const initialTool = useAppStore((state) => state.staffTool);
@@ -282,7 +283,7 @@ export function StaffToolsScreen({ tokens }: { tokens: ThemeTokens }) {
                   {t('staffInstitution')}: {guide.institution}
                 </AppText>
                 <AppText tokens={tokens} size="sm">
-                  {t('staffVersion')}: {guide.version} · {t('staffPublished')}: {guide.publishedAt}
+                  {t('staffVersion')}: {guide.version} · {t('staffPublished')}: {formatLocaleDate(guide.publishedAt, locale)}
                 </AppText>
                 {guide.expired ? (
                   <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.warningText }}>

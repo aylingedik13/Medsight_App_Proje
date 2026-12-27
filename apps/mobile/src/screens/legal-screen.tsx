@@ -1,4 +1,4 @@
-import { legalTexts, spacing, type ThemeTokens } from '@medsight/shared';
+import { resolveLegalTexts, spacing, type ThemeTokens } from '@medsight/shared';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,7 +23,8 @@ export function LegalScreen({
   const [consent, setConsent] = useState(false);
   const [terms, setTerms] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const texts = legalTexts[locale];
+  const legal = resolveLegalTexts(locale);
+  const texts = legal.texts;
 
   async function accept() {
     if (!privacy || !consent || !terms) {
@@ -66,6 +67,7 @@ export function LegalScreen({
             {t('legalPendingLawyer')}
           </AppText>
         </View>
+        {legal.usedOriginal ? <AppText tokens={tokens}>{t('legalOriginalNote')}</AppText> : null}
         <LegalBlock tokens={tokens} title={t('legalPrivacy')} body={texts.privacy} checked={privacy} onToggle={() => setPrivacy((value) => !value)} acceptLabel={t('legalAccept')} />
         <LegalBlock tokens={tokens} title={t('legalConsent')} body={texts.consent} checked={consent} onToggle={() => setConsent((value) => !value)} acceptLabel={t('legalAccept')} />
         <LegalBlock tokens={tokens} title={t('legalTerms')} body={texts.terms} checked={terms} onToggle={() => setTerms((value) => !value)} acceptLabel={t('legalAccept')} />
