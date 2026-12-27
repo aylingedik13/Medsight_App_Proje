@@ -222,4 +222,77 @@ describe('Faz 21 yayın kapıları', () => {
     expect(news.statusCode).toBe(204);
     expect(String(news.headers['access-control-allow-headers']).toLowerCase()).toContain('x-medsight-client');
   });
+
+  it('tarayıcı ön kontrolünde PUT yöntemine izin verir', async () => {
+    const { app } = await setup();
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/radar/prefs',
+      headers: {
+        origin: 'http://localhost:8081',
+        'access-control-request-method': 'PUT',
+        'access-control-request-headers': 'authorization,content-type,x-medsight-client,x-device-id',
+      },
+    });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe('http://localhost:8081');
+    expect(String(preflight.headers['access-control-allow-methods']).toUpperCase()).toContain('PUT');
+    const allowHeaders = String(preflight.headers['access-control-allow-headers']).toLowerCase();
+    expect(allowHeaders).toContain('authorization');
+    expect(allowHeaders).toContain('content-type');
+    expect(allowHeaders).toContain('x-medsight-client');
+    expect(allowHeaders).toContain('x-device-id');
+  });
+
+  it('izin verilmeyen kaynaktan gelen ön kontrolde CORS başlığı yazılmaz', async () => {
+    const { app } = await setup();
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/radar/prefs',
+      headers: {
+        origin: 'http://evil.example',
+        'access-control-request-method': 'PUT',
+        'access-control-request-headers': 'content-type,x-medsight-client',
+      },
+    });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('PUT tercih kaydı izinli kaynaktan CORS ile döner', async () => {
+    const { app, token } = await setup();
+    const saved = await app.inject({
+      method: 'PUT',
+      url: '/radar/prefs',
+      headers: {
+        origin: 'http://localhost:8081',
+        authorization: `Bearer ${token}`,
+        'x-medsight-client': '1.0.0',
+      },
+      payload: {
+        schema_version: 1,
+        newsEnabled: false,
+        opportunityEnabled: false,
+        notifyPermission: 'unknown',
+        calendarPermission: 'unknown',
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.headers['access-control-allow-origin']).toBe('http://localhost:8081');
+    expect(saved.json().newsEnabled).toBe(false);
+    expect(saved.json().opportunityEnabled).toBe(false);
+
+    const loaded = await app.inject({
+      method: 'GET',
+      url: '/radar/prefs',
+      headers: {
+        origin: 'http://localhost:8081',
+        authorization: `Bearer ${token}`,
+        'x-medsight-client': '1.0.0',
+      },
+    });
+    expect(loaded.statusCode).toBe(200);
+    expect(loaded.json().newsEnabled).toBe(false);
+    expect(loaded.json().opportunityEnabled).toBe(false);
+  });
 });

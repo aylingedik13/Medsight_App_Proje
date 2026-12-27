@@ -46,7 +46,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
   app.addHook('onRequest', async (request, reply) => {
     applyCors(request, reply);
     if (request.method === 'OPTIONS') {
-      reply.header('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+      reply.header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
       reply.header('Access-Control-Allow-Headers', 'content-type,authorization,x-medsight-client,x-device-id');
       return reply.code(204).send();
     }
