@@ -224,12 +224,9 @@ export function ScanReviewScreen({ tokens }: { tokens: ThemeTokens }) {
         </AppText>
         {message ? <AppText tokens={tokens}>{message}</AppText> : null}
         {status === 'empty' ? (
-          <>
-            <ScreenState tokens={tokens} status="empty" onRetry={() => void load()} />
-            <AppText tokens={tokens} tone="muted">
-              {t('scanReviewEmpty')}
-            </AppText>
-          </>
+          <AppText tokens={tokens} tone="muted">
+            {t('scanReviewEmpty')}
+          </AppText>
         ) : null}
         {items.map((item) => {
           const blocked = item.status === 'blocked';

@@ -2053,6 +2053,7 @@ describe('Faz 18 haber ve fırsat', () => {
     expect(screen.getByText('Şüpheli kongre')).toBeTruthy();
     expect(screen.getByLabelText('Onayla')).toBeTruthy();
     expect(screen.getByLabelText('Reddet')).toBeTruthy();
+    expect(screen.queryByText('Bu bölüm sonraki fazda dolacak. Kabuk ve durumlar hazır.')).toBeNull();
     Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
   });
 
@@ -2144,6 +2145,7 @@ describe('Faz 18 haber ve fırsat', () => {
     });
     expect(screen.queryByText('Dijital sağlık hackathon')).toBeNull();
     expect(screen.getByText('Bekleyen aday yok.')).toBeTruthy();
+    expect(screen.queryByText('Henüz içerik yok')).toBeNull();
     Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
   });
 
@@ -2223,6 +2225,51 @@ describe('Faz 18 haber ve fırsat', () => {
     expect(screen.getByText('Ücret istiyor')).toBeTruthy();
     expect(screen.queryByLabelText('Onayla')).toBeNull();
     expect(screen.getByLabelText('Reddet')).toBeTruthy();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
+  });
+
+  it('bekleyen aday yokken yalnızca kendi boş metnini gösterir', async () => {
+    const originalOs = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'admin-1',
+            username: 'admin_med',
+            displayName: 'Yönetici',
+            declaredRole: 'student',
+            role: 'admin',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: true,
+            academicApproved: false,
+            email: 'admin@example.com',
+            phone: null,
+          }),
+        };
+      }
+      if (url.includes('/admin/opportunity-scan/candidates')) {
+        return { ok: true, status: 200, json: async () => ({ items: [] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'scanReview',
+      profile: { displayName: 'Yönetici', username: 'admin_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Bekleyen aday yok.')).toBeTruthy();
+    expect(screen.getByText('Taramayı çalıştır')).toBeTruthy();
+    expect(screen.getByText('Bekleyen: 0')).toBeTruthy();
+    expect(screen.queryByText('Henüz içerik yok')).toBeNull();
+    expect(screen.queryByText('Bu bölüm sonraki fazda dolacak. Kabuk ve durumlar hazır.')).toBeNull();
     Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
   });
 
