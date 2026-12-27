@@ -8,6 +8,8 @@ import {
 } from '@medsight/shared';
 import { create } from 'zustand';
 
+import { writePreferences, type FontScalePreference, type ThemePreference } from '@/state/preferences';
+
 export type ScreenStatus = 'ready' | 'loading' | 'empty' | 'error' | 'offline';
 
 type CustomDepartment = { id: string; labelTr: string; labelEn: string };
@@ -15,6 +17,10 @@ type CustomDepartment = { id: string; labelTr: string; labelEn: string };
 type AppState = {
   locale: Locale;
   themeOverride: ThemeName | null;
+  themePreference: ThemePreference;
+  fontScale: FontScalePreference;
+  sigiReplyLocale: Locale;
+  quietHours: boolean;
   onboardingComplete: boolean;
   onboardingStep: 'language' | 'department';
   selectedDepartments: string[];
@@ -51,6 +57,17 @@ type AppState = {
   setLocale: (locale: Locale) => void;
   toggleLocale: () => void;
   setThemeOverride: (theme: ThemeName | null) => void;
+  setThemePreference: (theme: ThemePreference) => void;
+  setFontScale: (fontScale: FontScalePreference) => void;
+  setSigiReplyLocale: (locale: Locale) => void;
+  setQuietHours: (quietHours: boolean) => void;
+  hydratePreferences: (value: {
+    locale: Locale;
+    themePreference: ThemePreference;
+    fontScale: FontScalePreference;
+    sigiReplyLocale: Locale;
+    quietHours: boolean;
+  }) => void;
   toggleTheme: (system: ThemeName) => void;
   setOnboardingStep: (step: 'language' | 'department') => void;
   toggleDepartment: (id: string) => void;
@@ -72,6 +89,10 @@ type AppState = {
 export const useAppStore = create<AppState>((set, get) => ({
   locale: 'tr',
   themeOverride: null,
+  themePreference: 'system',
+  fontScale: 1,
+  sigiReplyLocale: 'tr',
+  quietHours: false,
   onboardingComplete: false,
   onboardingStep: 'language',
   selectedDepartments: [],
@@ -89,12 +110,51 @@ export const useAppStore = create<AppState>((set, get) => ({
   profile: null,
   setAuthenticated: (authenticated) => set({ authenticated }),
   setProfile: (profile) => set({ profile }),
-  setLocale: (locale) => set({ locale }),
-  toggleLocale: () => set({ locale: get().locale === 'tr' ? 'en' : 'tr' }),
-  setThemeOverride: (themeOverride) => set({ themeOverride }),
+  setLocale: (locale) => {
+    set({ locale });
+    persist(get());
+  },
+  toggleLocale: () => {
+    set({ locale: get().locale === 'tr' ? 'en' : 'tr' });
+    persist(get());
+  },
+  setThemeOverride: (themeOverride) => {
+    set({ themeOverride, themePreference: themeOverride ?? 'system' });
+    persist(get());
+  },
+  setThemePreference: (themePreference) => {
+    set({
+      themePreference,
+      themeOverride: themePreference === 'system' ? null : themePreference,
+    });
+    persist(get());
+  },
+  setFontScale: (fontScale) => {
+    set({ fontScale });
+    persist(get());
+  },
+  setSigiReplyLocale: (sigiReplyLocale) => {
+    set({ sigiReplyLocale });
+    persist(get());
+  },
+  setQuietHours: (quietHours) => {
+    set({ quietHours });
+    persist(get());
+  },
+  hydratePreferences: (value) =>
+    set({
+      locale: value.locale,
+      themePreference: value.themePreference,
+      themeOverride: value.themePreference === 'system' ? null : value.themePreference,
+      fontScale: value.fontScale,
+      sigiReplyLocale: value.sigiReplyLocale,
+      quietHours: value.quietHours,
+    }),
   toggleTheme: (system) => {
     const current = get().themeOverride ?? system;
-    set({ themeOverride: current === 'dark' ? 'light' : 'dark' });
+    const next = current === 'dark' ? 'light' : 'dark';
+    set({ themeOverride: next, themePreference: next });
+    persist(get());
   },
   setOnboardingStep: (onboardingStep) => set({ onboardingStep }),
   toggleDepartment: (id) => {
@@ -134,3 +194,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   setStaffTool: (staffTool) => set({ staffTool }),
   openStaffTool: (staffTool) => set({ staffTool, route: 'staffTools', drawerOpen: false }),
 }));
+
+function persist(state: AppState): void {
+  void writePreferences({
+    locale: state.locale,
+    themePreference: state.themePreference,
+    fontScale: state.fontScale,
+    sigiReplyLocale: state.sigiReplyLocale,
+    quietHours: state.quietHours,
+  });
+}

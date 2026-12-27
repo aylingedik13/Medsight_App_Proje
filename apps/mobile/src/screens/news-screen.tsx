@@ -95,12 +95,29 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
     const next = nextPermission(notifyPermission, allow);
     setNotifyPermission(next);
     if (next === 'denied') setMessage(t('radarPermissionDenied'));
+    let opportunityEnabled = true;
+    let nextNewsEnabled = newsEnabled;
+    try {
+      const current = await apiFetch('/radar/prefs');
+      if (current.ok) {
+        const body: unknown = await current.json();
+        if (body && typeof body === 'object' && 'opportunityEnabled' in body && typeof body.opportunityEnabled === 'boolean') {
+          opportunityEnabled = body.opportunityEnabled;
+        }
+        if (body && typeof body === 'object' && 'newsEnabled' in body && typeof body.newsEnabled === 'boolean') {
+          nextNewsEnabled = body.newsEnabled;
+          setNewsEnabled(body.newsEnabled);
+        }
+      }
+    } catch {
+      opportunityEnabled = true;
+    }
     await apiFetch('/radar/prefs', {
       method: 'PUT',
       body: JSON.stringify({
         schema_version: 1,
-        newsEnabled,
-        opportunityEnabled: true,
+        newsEnabled: nextNewsEnabled,
+        opportunityEnabled,
         notifyPermission: next,
         calendarPermission: 'unknown',
       }),
@@ -200,15 +217,6 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
               </Pressable>
             ))}
           </View>
-          <AppText tokens={tokens} weight="semibold">
-            {t('radarPrefsTitle')}
-          </AppText>
-          <AppButton
-            tokens={tokens}
-            variant={newsEnabled ? 'primary' : 'secondary'}
-            label={t('radarPrefsNews')}
-            onPress={() => setNewsEnabled((value) => !value)}
-          />
           {notifyPermission === 'unknown' ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               <AppButton tokens={tokens} label={t('radarNotifyAsk')} onPress={() => void savePermission(true)} />

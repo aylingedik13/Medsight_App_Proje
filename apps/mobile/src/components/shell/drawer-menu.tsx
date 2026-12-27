@@ -7,7 +7,6 @@ import { AppText } from '@/components/ui/app-text';
 import { Glyph, type GlyphName } from '@/components/ui/glyph';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
-import { useAppTheme } from '@/theme/use-app-theme';
 
 const itemGlyph: Record<string, GlyphName> = {
   catalogs: 'catalogs',
@@ -24,13 +23,10 @@ const itemGlyph: Record<string, GlyphName> = {
 
 export function DrawerMenu({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
-  const { name } = useAppTheme();
   const open = useAppStore((state) => state.drawerOpen);
   const route = useAppStore((state) => state.route);
   const setDrawerOpen = useAppStore((state) => state.setDrawerOpen);
   const setRoute = useAppStore((state) => state.setRoute);
-  const toggleLocale = useAppStore((state) => state.toggleLocale);
-  const toggleTheme = useAppStore((state) => state.toggleTheme);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') {
@@ -187,20 +183,6 @@ export function DrawerMenu({ tokens }: { tokens: ThemeTokens }) {
                 variant="secondary"
                 label={t('settings')}
                 onPress={() => setRoute('settings')}
-                style={{ flexGrow: 1 }}
-              />
-              <AppButton
-                tokens={tokens}
-                variant="secondary"
-                label={t('languageToggle')}
-                onPress={toggleLocale}
-                style={{ flexGrow: 1 }}
-              />
-              <AppButton
-                tokens={tokens}
-                variant="secondary"
-                label={t('themeSwitch')}
-                onPress={() => toggleTheme(name)}
                 style={{ flexGrow: 1 }}
               />
             </View>

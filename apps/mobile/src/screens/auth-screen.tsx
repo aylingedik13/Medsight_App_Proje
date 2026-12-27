@@ -1,6 +1,7 @@
 import {
   authSuccessSchema,
   declaredRoles,
+  GENERIC_AUTH_ERROR,
   radius,
   spacing,
   touchTarget,
@@ -77,7 +78,7 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
         });
         const body: unknown = await response.json();
         if (!response.ok) {
-          setError(readError(body) ?? t('authGenericError'));
+          setError(mapAuthError(mode, response.status, readError(body), t));
           return;
         }
         await finish(body);
@@ -93,7 +94,7 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
         });
         const body: unknown = await response.json();
         if (!response.ok) {
-          setError(readError(body) ?? t('authGenericError'));
+          setError(mapAuthError(mode, response.status, readError(body), t));
           return;
         }
         await finish(body);
@@ -119,7 +120,7 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
           setError(t('frozenHint'));
           return;
         }
-        setError(message ?? t('authGenericError'));
+        setError(mapAuthError(mode, response.status, message, t));
         return;
       }
       await finish(body);
@@ -131,7 +132,9 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
   }
 
   async function requestOtp() {
+    if (busy) return;
     setError(null);
+    setBusy(true);
     try {
       const response = await fetch(`${apiBase}/auth/otp/request`, {
         method: 'POST',
@@ -140,10 +143,12 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
       });
       if (!response.ok) {
         const body: unknown = await response.json();
-        setError(readError(body) ?? t('authGenericError'));
+        setError(mapAuthError('otp', response.status, readError(body), t));
       }
     } catch {
       setError(t('offlineBody'));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -168,7 +173,14 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
           <>
             <Field tokens={tokens} label={t('phone')} value={phone} onChange={setPhone} autoComplete="tel" />
             <Field tokens={tokens} label={t('otpCode')} value={otp} onChange={setOtp} autoComplete="sms-otp" />
-            <AppButton tokens={tokens} variant="secondary" label={t('sendOtp')} onPress={() => void requestOtp()} />
+            <AppButton
+              tokens={tokens}
+              variant="secondary"
+              label={t('sendOtp')}
+              loading={busy}
+              disabled={busy}
+              onPress={() => void requestOtp()}
+            />
           </>
         )}
         {mode === 'register' || mode === 'otp' ? (
@@ -190,19 +202,49 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
             {error}
           </AppText>
         ) : null}
-        {busy ? (
-          <AppText tokens={tokens} tone="muted">
-            {t('loading')}
-          </AppText>
-        ) : null}
         <AppButton
           tokens={tokens}
           label={mode === 'otp' ? t('verifyOtp') : mode === 'register' ? t('signUp') : mode === 'unfreeze' ? t('unfreezeAccount') : t('signIn')}
+          loading={busy}
+          disabled={busy}
           onPress={() => void submit()}
         />
-        <AppButton tokens={tokens} variant="secondary" label={t('signIn')} onPress={() => setMode('login')} />
-        <AppButton tokens={tokens} variant="secondary" label={t('signUp')} onPress={() => setMode('register')} />
-        <AppButton tokens={tokens} variant="secondary" label={t('phone')} onPress={() => setMode('otp')} />
+        {mode !== 'login' && mode !== 'unfreeze' ? (
+          <AppButton
+            tokens={tokens}
+            variant="secondary"
+            label={t('signIn')}
+            disabled={busy}
+            onPress={() => {
+              setError(null);
+              setMode('login');
+            }}
+          />
+        ) : null}
+        {mode !== 'register' ? (
+          <AppButton
+            tokens={tokens}
+            variant="secondary"
+            label={t('signUp')}
+            disabled={busy}
+            onPress={() => {
+              setError(null);
+              setMode('register');
+            }}
+          />
+        ) : null}
+        {mode !== 'otp' ? (
+          <AppButton
+            tokens={tokens}
+            variant="secondary"
+            label={t('phone')}
+            disabled={busy}
+            onPress={() => {
+              setError(null);
+              setMode('otp');
+            }}
+          />
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -213,6 +255,21 @@ function readError(body: unknown): string | null {
     return body.error;
   }
   return null;
+}
+
+function mapAuthError(
+  mode: 'login' | 'register' | 'otp' | 'unfreeze',
+  status: number,
+  message: string | null,
+  translate: (key: 'authWrongPassword' | 'authWrongOtp' | 'authGenericError') => string,
+): string {
+  if (mode === 'otp' && (status === 401 || message === GENERIC_AUTH_ERROR)) {
+    return translate('authWrongOtp');
+  }
+  if ((mode === 'login' || mode === 'unfreeze') && (status === 401 || message === GENERIC_AUTH_ERROR)) {
+    return translate('authWrongPassword');
+  }
+  return message && message !== GENERIC_AUTH_ERROR ? message : translate('authGenericError');
 }
 
 function Field({

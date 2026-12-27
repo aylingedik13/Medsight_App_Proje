@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { seedBranchCatalog, t } from '@medsight/shared';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Platform, useWindowDimensions } from 'react-native';
@@ -76,7 +77,7 @@ function demoFeed(chip: string | null) {
   return { schema_version: 1, items, nextCursor: null };
 }
 
-function resetStore() {
+async function resetStore() {
   useAppStore.setState({
     locale: 'tr',
     themeOverride: null,
@@ -95,13 +96,18 @@ function resetStore() {
     staffTool: 'guides',
     authenticated: true,
     profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
+    themePreference: 'system',
+    fontScale: 1,
+    sigiReplyLocale: 'tr',
+    quietHours: false,
   });
-  void writeLegalAccepted(true);
+  await AsyncStorage.clear();
+  await writeLegalAccepted(true);
 }
 
 describe('Faz 01 kabuk', () => {
-  beforeEach(() => {
-    resetStore();
+  beforeEach(async () => {
+    await resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -273,7 +279,9 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Kataloglar')).toBeTruthy();
     expect(screen.getByText('Ders Notları')).toBeTruthy();
     expect(screen.getByText('Sigi hakkı bugün')).toBeTruthy();
-    expect(screen.getByText('Açık · Koyu')).toBeTruthy();
+    expect(screen.queryByText('Açık · Koyu')).toBeNull();
+    expect(screen.queryByText('TR · EN')).toBeNull();
+    expect(screen.getByText('Kataloglar')).toBeTruthy();
     await fireEvent.press(screen.getAllByLabelText('Menüyü kapat')[0]);
     expect(useAppStore.getState().drawerOpen).toBe(false);
   });
@@ -1198,8 +1206,8 @@ describe('Faz 11 ders notları', () => {
     cleanup();
   });
 
-  beforeEach(() => {
-    resetStore();
+  beforeEach(async () => {
+    await resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
   });
 
@@ -1361,8 +1369,8 @@ describe('Faz 11 ders notları', () => {
 });
 
 describe('Faz 16 vaka', () => {
-  beforeEach(() => {
-    resetStore();
+  beforeEach(async () => {
+    await resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
   });
 
@@ -1436,9 +1444,9 @@ describe('Faz 16 vaka', () => {
 });
 
 describe('Faz 17 çalışan araçları', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     cleanup();
-    resetStore();
+    await resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
   });
 
@@ -1552,9 +1560,9 @@ describe('Faz 17 çalışan araçları', () => {
 });
 
 describe('Faz 18 haber ve fırsat', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     cleanup();
-    resetStore();
+    await resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
   });
 
@@ -1690,9 +1698,9 @@ describe('Faz 18 haber ve fırsat', () => {
 });
 
 describe('Faz 19 pazar yeri', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     cleanup();
-    resetStore();
+    await resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
   });
 
@@ -1816,9 +1824,9 @@ describe('Faz 19 ilan fotoğraf izni', () => {
     height: 90,
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     cleanup();
-    resetStore();
+    await resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
     mockedPickGallery.mockReset();
     mockedPickCamera.mockReset();
@@ -1882,9 +1890,9 @@ describe('Faz 19 ilan fotoğraf izni', () => {
 });
 
 describe('Faz 21 yayın', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     cleanup();
-    resetStore();
+    await resetStore();
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -1928,6 +1936,52 @@ describe('Faz 21 yayın', () => {
     expect(screen.getByText('Özetle')).toBeTruthy();
     expect(screen.getByText('Notlarıma ekle')).toBeTruthy();
     expect(screen.getByLabelText('Makale, konu veya yazar ara')).toBeTruthy();
+  });
+
+  it('girişte tek ana düğme vardır ve hesap varlığı ele verilmez', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: false, profile: null });
+    globalThis.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'Giriş bilgileri doğrulanamadı' }),
+    })) as unknown as typeof fetch;
+    await render(<IndexScreen />);
+    expect(await screen.findByRole('button', { name: 'Giriş yap' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Giriş yap' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Kayıt ol' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Telefon' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Giriş yap' }));
+    expect(await screen.findByText('E-posta veya parola hatalı')).toBeTruthy();
+    expect(screen.queryByText(/hesap bulunamadı/i)).toBeNull();
+    expect(screen.queryByText(/kullanıcı yok/i)).toBeNull();
+  });
+
+  it('ayarlar bölümleri görünür, seçim kalıcıdır, çekmecede dil ve tema düğmesi yoktur', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'settings' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Görünüm')).toBeTruthy();
+    expect(screen.getByText('Dil')).toBeTruthy();
+    expect(screen.getByText('Bildirimler')).toBeTruthy();
+    expect(screen.getByText('Gizlilik')).toBeTruthy();
+    expect(screen.getByText('Hesap ve güvenlik')).toBeTruthy();
+    expect(screen.getAllByText('Pro ve kota').length).toBeGreaterThan(0);
+    expect(screen.getByText('Hakkında')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Karanlık tema'));
+    expect(useAppStore.getState().themePreference).toBe('dark');
+    await fireEvent.press(screen.getAllByText('English')[0]);
+    expect(useAppStore.getState().locale).toBe('en');
+    const stored = await AsyncStorage.getItem('medsight.preferences.v1');
+    expect(stored).toContain('"themePreference":"dark"');
+    expect(stored).toContain('"locale":"en"');
+  });
+
+  it('%200 yazı ve 320 px genişlikte ayarlar başlıkları durur', async () => {
+    mockedDimensions.mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 });
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'settings', fontScale: 2 });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Görünüm')).toBeTruthy();
+    expect(screen.getByText('Sistemi izle')).toBeTruthy();
+    expect(screen.getByText('Hesap ve güvenlik')).toBeTruthy();
   });
 
   it('yasal metinler hukukçu onayı bekler', async () => {

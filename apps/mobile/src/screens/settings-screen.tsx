@@ -16,6 +16,7 @@ import { getNotesVault } from '@/vault/runtime';
 import { BranchPicker } from '@/components/branch-picker';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
+import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
 
@@ -29,6 +30,20 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const setRoute = useAppStore((state) => state.setRoute);
   const sigiAdminUpload = useAppStore((state) => state.sigiAdminUpload);
   const setSigiAdminUpload = useAppStore((state) => state.setSigiAdminUpload);
+  const locale = useAppStore((state) => state.locale);
+  const setLocale = useAppStore((state) => state.setLocale);
+  const themePreference = useAppStore((state) => state.themePreference);
+  const setThemePreference = useAppStore((state) => state.setThemePreference);
+  const fontScale = useAppStore((state) => state.fontScale);
+  const setFontScale = useAppStore((state) => state.setFontScale);
+  const sigiReplyLocale = useAppStore((state) => state.sigiReplyLocale);
+  const setSigiReplyLocale = useAppStore((state) => state.setSigiReplyLocale);
+  const quietHours = useAppStore((state) => state.quietHours);
+  const setQuietHours = useAppStore((state) => state.setQuietHours);
+  const [newsEnabled, setNewsEnabled] = useState(true);
+  const [opportunityEnabled, setOpportunityEnabled] = useState(true);
+  const [notifyPermission, setNotifyPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
+  const [calendarPermission, setCalendarPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -49,6 +64,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
   const [backupBlob, setBackupBlob] = useState('');
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [cost, setCost] = useState<{
@@ -101,6 +117,16 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
             }
           }
         }
+        const prefsResponse = await apiFetch('/radar/prefs');
+        if (prefsResponse.ok) {
+          const prefsBody: unknown = await prefsResponse.json();
+          if (isRadarPrefs(prefsBody) && !cancelled) {
+            setNewsEnabled(prefsBody.newsEnabled);
+            setOpportunityEnabled(prefsBody.opportunityEnabled);
+            setNotifyPermission(prefsBody.notifyPermission);
+            setCalendarPermission(prefsBody.calendarPermission);
+          }
+        }
         if (!cancelled) setStatus('ready');
       } catch {
         if (!cancelled) setStatus('offline');
@@ -110,7 +136,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   async function saveProfile() {
     setError(null);
@@ -234,13 +260,140 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
     setRoute('home');
   }
 
+  async function saveRadarPrefs(next: { newsEnabled?: boolean; opportunityEnabled?: boolean }) {
+    const payload = {
+      schema_version: 1 as const,
+      newsEnabled: next.newsEnabled ?? newsEnabled,
+      opportunityEnabled: next.opportunityEnabled ?? opportunityEnabled,
+      notifyPermission,
+      calendarPermission,
+    };
+    const response = await apiFetch('/radar/prefs', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      setError(t('authGenericError'));
+      return;
+    }
+    setNewsEnabled(payload.newsEnabled);
+    setOpportunityEnabled(payload.opportunityEnabled);
+  }
+
   return (
-    <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
+    <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl }}>
       <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-        {t('settingsPrivacy')}
+        {t('settings')}
       </AppText>
       <AppText tokens={tokens} size="sm" weight="semibold">
         {t('educationWarning')}
+      </AppText>
+      {status === 'loading' || status === 'offline' || status === 'error' ? (
+        <ScreenState
+          tokens={tokens}
+          status={status}
+          onRetry={() => {
+            setStatus('loading');
+            setReloadKey((value) => value + 1);
+          }}
+        />
+      ) : null}
+      <AppText tokens={tokens} weight="semibold">
+        {t('settingsAppearance')}
+      </AppText>
+      <AppButton
+        tokens={tokens}
+        variant={themePreference === 'light' ? 'primary' : 'secondary'}
+        label={t('themeLight')}
+        onPress={() => setThemePreference('light')}
+      />
+      <AppButton
+        tokens={tokens}
+        variant={themePreference === 'dark' ? 'primary' : 'secondary'}
+        label={t('themeDark')}
+        onPress={() => setThemePreference('dark')}
+      />
+      <AppButton
+        tokens={tokens}
+        variant={themePreference === 'system' ? 'primary' : 'secondary'}
+        label={t('themeSystem')}
+        onPress={() => setThemePreference('system')}
+      />
+      <AppButton
+        tokens={tokens}
+        variant={fontScale === 1 ? 'primary' : 'secondary'}
+        label={t('fontSizeNormal')}
+        onPress={() => setFontScale(1)}
+      />
+      <AppButton
+        tokens={tokens}
+        variant={fontScale === 1.25 ? 'primary' : 'secondary'}
+        label={t('fontSizeLarge')}
+        onPress={() => setFontScale(1.25)}
+      />
+      <AppButton
+        tokens={tokens}
+        variant={fontScale === 1.5 ? 'primary' : 'secondary'}
+        label={t('fontSizeXLarge')}
+        onPress={() => setFontScale(1.5)}
+      />
+      <AppButton
+        tokens={tokens}
+        variant={fontScale === 2 ? 'primary' : 'secondary'}
+        label={t('fontSizeMax')}
+        onPress={() => setFontScale(2)}
+      />
+      <AppText tokens={tokens} weight="semibold">
+        {t('settingsLanguage')}
+      </AppText>
+      <AppText tokens={tokens} size="sm" tone="muted">
+        {t('appLanguage')}
+      </AppText>
+      <AppButton tokens={tokens} variant={locale === 'tr' ? 'primary' : 'secondary'} label="Türkçe" onPress={() => setLocale('tr')} />
+      <AppButton tokens={tokens} variant={locale === 'en' ? 'primary' : 'secondary'} label="English" onPress={() => setLocale('en')} />
+      <AppText tokens={tokens} size="sm" tone="muted">
+        {t('sigiReplyLanguage')}
+      </AppText>
+      <AppButton
+        tokens={tokens}
+        variant={sigiReplyLocale === 'tr' ? 'primary' : 'secondary'}
+        label="Türkçe"
+        onPress={() => setSigiReplyLocale('tr')}
+      />
+      <AppButton
+        tokens={tokens}
+        variant={sigiReplyLocale === 'en' ? 'primary' : 'secondary'}
+        label="English"
+        onPress={() => setSigiReplyLocale('en')}
+      />
+      <AppText tokens={tokens} weight="semibold">
+        {t('settingsNotifications')}
+      </AppText>
+      <AppButton
+        tokens={tokens}
+        variant={newsEnabled ? 'primary' : 'secondary'}
+        label={`${t('radarPrefsNews')}: ${newsEnabled ? t('selected') : t('notSelected')}`}
+        onPress={() => void saveRadarPrefs({ newsEnabled: !newsEnabled })}
+      />
+      <AppButton
+        tokens={tokens}
+        variant={opportunityEnabled ? 'primary' : 'secondary'}
+        label={`${t('radarPrefsOpp')}: ${opportunityEnabled ? t('selected') : t('notSelected')}`}
+        onPress={() => void saveRadarPrefs({ opportunityEnabled: !opportunityEnabled })}
+      />
+      <AppButton
+        tokens={tokens}
+        variant={quietHours ? 'primary' : 'secondary'}
+        label={quietHours ? t('quietHoursNight') : t('quietHoursOff')}
+        onPress={() => setQuietHours(!quietHours)}
+      />
+      {notifyPermission === 'denied' ? (
+        <AppText tokens={tokens} size="sm">
+          {t('radarPermissionDenied')}
+        </AppText>
+      ) : null}
+      <AppText tokens={tokens} weight="semibold">
+        {t('settingsPrivacySection')}
       </AppText>
       <AppButton
         tokens={tokens}
@@ -248,47 +401,6 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
         label={`${t('sigiAdminUploadToggle')}: ${sigiAdminUpload ? t('selected') : t('notSelected')}`}
         onPress={() => setSigiAdminUpload(!sigiAdminUpload)}
       />
-      {profile?.role === 'admin' && Platform.OS === 'web' && cost ? (
-        <View style={{ gap: spacing.xs, backgroundColor: tokens.surface, borderRadius: radius.lg, padding: spacing.md }}>
-          <AppText tokens={tokens} weight="bold">
-            {t('costDashboardTitle')}
-          </AppText>
-          <AppText tokens={tokens}>
-            {t('costSpentToday')}: {cost.spentTodayUsd} USD
-          </AppText>
-          <AppText tokens={tokens}>
-            {t('costSpentMonth')}: {cost.spentMonthUsd} USD
-          </AppText>
-          <AppText tokens={tokens}>
-            {t('costCap')}: {cost.capUsd} USD
-          </AppText>
-          <AppText tokens={tokens}>
-            {t('costKillSwitch')}: {cost.killSwitch ? t('costKillOn') : t('costKillOff')}
-          </AppText>
-          <AppText tokens={tokens}>
-            {t('costAlerts')}: {cost.alerts.map((item) => `%${item.threshold}`).join(', ') || '—'}
-          </AppText>
-          {typeof cost.activeUsers === 'number' ? (
-            <AppText tokens={tokens}>
-              {t('costActiveUsers')}: {cost.activeUsers}
-            </AppText>
-          ) : null}
-          {typeof cost.monthlyCostPerActiveUserUsd === 'number' ? (
-            <AppText tokens={tokens}>
-              {t('costPerActiveUser')}: {cost.monthlyCostPerActiveUserUsd} USD
-            </AppText>
-          ) : null}
-          {typeof cost.suggestedPriceUsd === 'number' ? (
-            <AppText tokens={tokens}>
-              {t('costSuggestedPrice')}: {cost.suggestedPriceUsd} USD
-            </AppText>
-          ) : null}
-          <AppText tokens={tokens} size="sm" tone="muted">
-            {t('costPricingNote')}
-          </AppText>
-        </View>
-      ) : null}
-      <AppButton tokens={tokens} variant="secondary" label={t('billingOpen')} onPress={() => setRoute('billing')} />
       <AppButton tokens={tokens} variant="secondary" label={t('legalOpen')} onPress={() => setRoute('legal')} />
       <AppButton
         tokens={tokens}
@@ -335,20 +447,10 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
       ) : (
         <AppButton tokens={tokens} variant="secondary" label={t('backupRestore')} onPress={() => setConfirmRestore(true)} />
       )}
-      {status === 'loading' ? <AppText tokens={tokens}>{t('loading')}</AppText> : null}
-      {status === 'offline' ? (
-        <>
-          <AppText tokens={tokens}>{t('offlineTitle')}</AppText>
-          <AppText tokens={tokens}>{t('offlineBody')}</AppText>
-        </>
-      ) : null}
-      {status === 'error' ? (
-        <>
-          <AppText tokens={tokens}>{t('errorTitle')}</AppText>
-          <AppText tokens={tokens}>{t('errorBody')}</AppText>
-        </>
-      ) : null}
 
+      <AppText tokens={tokens} weight="semibold">
+        {t('settingsAccount')}
+      </AppText>
       <Field tokens={tokens} label={t('displayName')} value={displayName} onChange={setDisplayName} />
       <Field tokens={tokens} label={t('username')} value={username} onChange={setUsername} />
       <Field tokens={tokens} label={t('classYear')} value={classYear} onChange={setClassYear} />
@@ -429,7 +531,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
             <Image
               source={{ uri: totpQr }}
               accessibilityLabel={t('totpQrLabel')}
-              style={{ width: 196, height: 196, backgroundColor: '#FFFFFF', alignSelf: 'center' }}
+              style={{ width: 196, height: 196, backgroundColor: tokens.qrBg, alignSelf: 'center' }}
             />
           ) : null}
           <AppText tokens={tokens} selectable>
@@ -519,12 +621,13 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
         }}
       />
       {!confirmDelete ? (
-        <AppButton tokens={tokens} label={t('deleteAccount')} onPress={() => setConfirmDelete(true)} />
+        <AppButton tokens={tokens} variant="danger" label={t('deleteAccount')} onPress={() => setConfirmDelete(true)} />
       ) : (
         <>
           <AppText tokens={tokens}>{t('deleteConfirm')}</AppText>
           <AppButton
             tokens={tokens}
+            variant="danger"
             label={t('deleteAccount')}
             onPress={() => {
               void apiFetch('/me/delete-request', {
@@ -538,6 +641,50 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
           <AppButton tokens={tokens} variant="secondary" label={t('cancel')} onPress={() => setConfirmDelete(false)} />
         </>
       )}
+      <AppText tokens={tokens} weight="semibold">
+        {t('settingsPro')}
+      </AppText>
+      <AppButton tokens={tokens} variant="secondary" label={t('billingOpen')} onPress={() => setRoute('billing')} />
+      {profile?.role === 'admin' && Platform.OS === 'web' && cost ? (
+        <View style={{ gap: spacing.xs, backgroundColor: tokens.surface, borderRadius: radius.lg, padding: spacing.md }}>
+          <AppText tokens={tokens} weight="bold">
+            {t('costDashboardTitle')}
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costSpentToday')}: {cost.spentTodayUsd} USD
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costSpentMonth')}: {cost.spentMonthUsd} USD
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costCap')}: {cost.capUsd} USD
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costKillSwitch')}: {cost.killSwitch ? t('costKillOn') : t('costKillOff')}
+          </AppText>
+          <AppText tokens={tokens}>
+            {t('costAlerts')}: {cost.alerts.map((item) => `%${item.threshold}`).join(', ') || '—'}
+          </AppText>
+          {typeof cost.activeUsers === 'number' ? (
+            <AppText tokens={tokens}>
+              {t('costActiveUsers')}: {cost.activeUsers}
+            </AppText>
+          ) : null}
+          {typeof cost.monthlyCostPerActiveUserUsd === 'number' ? (
+            <AppText tokens={tokens}>
+              {t('costPerActiveUser')}: {cost.monthlyCostPerActiveUserUsd} USD
+            </AppText>
+          ) : null}
+          {typeof cost.suggestedPriceUsd === 'number' ? (
+            <AppText tokens={tokens}>
+              {t('costSuggestedPrice')}: {cost.suggestedPriceUsd} USD
+            </AppText>
+          ) : null}
+          <AppText tokens={tokens} size="sm" tone="muted">
+            {t('costPricingNote')}
+          </AppText>
+        </View>
+      ) : null}
       {error ? (
         <AppText tokens={tokens} tone="danger">
           {error}
@@ -548,6 +695,12 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
           {message}
         </AppText>
       ) : null}
+      <AppText tokens={tokens} weight="semibold">
+        {t('settingsAbout')}
+      </AppText>
+      <AppText tokens={tokens} size="sm" tone="muted">
+        {t('educationWarning')}
+      </AppText>
     </ScrollView>
   );
 }
@@ -616,6 +769,24 @@ function isSessionItem(value: unknown): value is SessionItem {
       typeof value.deviceId === 'string' &&
       typeof value.current === 'boolean' &&
       typeof value.revoked === 'boolean',
+  );
+}
+
+function isRadarPrefs(value: unknown): value is {
+  newsEnabled: boolean;
+  opportunityEnabled: boolean;
+  notifyPermission: 'unknown' | 'granted' | 'denied';
+  calendarPermission: 'unknown' | 'granted' | 'denied';
+} {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      'newsEnabled' in value &&
+      'opportunityEnabled' in value &&
+      'notifyPermission' in value &&
+      'calendarPermission' in value &&
+      typeof value.newsEnabled === 'boolean' &&
+      typeof value.opportunityEnabled === 'boolean',
   );
 }
 

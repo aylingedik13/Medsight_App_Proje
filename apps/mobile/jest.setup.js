@@ -26,6 +26,9 @@ jest.mock('@react-native-async-storage/async-storage', () => {
       },
       getAllKeys: async () => [...data.keys()],
       multiGet: async (keys) => keys.map((key) => [key, data.get(key) ?? null]),
+      clear: async () => {
+        data.clear();
+      },
     },
   };
 });

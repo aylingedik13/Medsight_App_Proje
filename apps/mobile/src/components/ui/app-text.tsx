@@ -1,6 +1,8 @@
 import { typography, type ThemeTokens } from '@medsight/shared';
 import { Text, type TextProps, type TextStyle } from 'react-native';
 
+import { useAppStore } from '@/state/app-store';
+
 type Props = TextProps & {
   tokens: ThemeTokens;
   tone?: 'text' | 'muted' | 'accent' | 'danger' | 'inverse' | 'fill' | 'outline';
@@ -25,6 +27,7 @@ export function AppText({
   style,
   ...rest
 }: Props) {
+  const fontScale = useAppStore((state) => state.fontScale);
   const color =
     tone === 'muted'
       ? tokens.muted
@@ -44,8 +47,8 @@ export function AppText({
     color,
     fontFamily: 'IBMPlexSans-Regular',
     fontWeight: weightMap[weight],
-    fontSize: typography.size[size],
-    lineHeight: typography.lineHeight[size],
+    fontSize: typography.size[size] * fontScale,
+    lineHeight: typography.lineHeight[size] * fontScale,
     ...(tabular ? { fontVariant: ['tabular-nums'] as TextStyle['fontVariant'] } : {}),
     flexShrink: 1,
   };

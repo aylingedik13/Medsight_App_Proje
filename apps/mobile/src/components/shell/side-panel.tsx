@@ -5,16 +5,12 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
-import { useAppTheme } from '@/theme/use-app-theme';
 
 export function SidePanel({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
-  const { name } = useAppTheme();
   const route = useAppStore((state) => state.route);
   const setRoute = useAppStore((state) => state.setRoute);
   const setTab = useAppStore((state) => state.setTab);
-  const toggleLocale = useAppStore((state) => state.toggleLocale);
-  const toggleTheme = useAppStore((state) => state.toggleTheme);
 
   return (
     <View
@@ -69,8 +65,6 @@ export function SidePanel({ tokens }: { tokens: ThemeTokens }) {
           </View>
         ))}
         <AppButton tokens={tokens} variant="secondary" label={t('settings')} onPress={() => setRoute('settings')} />
-        <AppButton tokens={tokens} variant="secondary" label={t('languageToggle')} onPress={toggleLocale} />
-        <AppButton tokens={tokens} variant="secondary" label={t('themeSwitch')} onPress={() => toggleTheme(name)} />
       </ScrollView>
     </View>
   );

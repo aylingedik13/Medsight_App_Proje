@@ -19,6 +19,11 @@ const textPairs: Array<[keyof typeof themeTokens.light, keyof typeof themeTokens
   ['chipText', 'chipBg'],
   ['chipSelectedText', 'chipSelectedBg'],
   ['outlineText', 'bg'],
+  ['outlineText', 'surface'],
+  ['muted', 'surface'],
+  ['danger', 'bg'],
+  ['dangerFillText', 'dangerFill'],
+  ['qrFg', 'qrBg'],
   ['warningText', 'warningBg'],
   ['criticalText', 'criticalBg'],
   ['infoText', 'infoBg'],
@@ -57,6 +62,8 @@ describe('i18n', () => {
     expect(resolveLocale('de')).toBe('en');
     expect(t('de', 'follow')).toBe('Follow');
     expect(t('tr', 'follow')).toBe('Takip et');
+    expect(t('tr', 'themeSystem')).toBe('Sistemi izle');
+    expect(t('en', 'authWrongOtp')).toBe('Verification code is incorrect');
   });
 });
 

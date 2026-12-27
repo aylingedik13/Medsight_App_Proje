@@ -5,22 +5,23 @@
 
 import '@/global.css';
 
+import { themeTokens } from '@medsight/shared';
 import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: themeTokens.light.text,
+    background: themeTokens.light.bg,
+    backgroundElement: themeTokens.light.surfaceMuted,
+    backgroundSelected: themeTokens.light.selectedBg,
+    textSecondary: themeTokens.light.muted,
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: themeTokens.dark.text,
+    background: themeTokens.dark.bg,
+    backgroundElement: themeTokens.dark.surfaceMuted,
+    backgroundSelected: themeTokens.dark.selectedBg,
+    textSecondary: themeTokens.dark.muted,
   },
 } as const;
 

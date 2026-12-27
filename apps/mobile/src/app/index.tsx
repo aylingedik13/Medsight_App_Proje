@@ -9,6 +9,7 @@ import { AuthScreen } from '@/screens/auth-screen';
 import { LegalScreen } from '@/screens/legal-screen';
 import { OnboardingScreen } from '@/screens/onboarding-screen';
 import { useAppStore } from '@/state/app-store';
+import { readPreferences } from '@/state/preferences';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { useCopy } from '@/i18n/use-copy';
 
@@ -19,6 +20,7 @@ export default function IndexScreen() {
   const authenticated = useAppStore((state) => state.authenticated);
   const setAuthenticated = useAppStore((state) => state.setAuthenticated);
   const setProfile = useAppStore((state) => state.setProfile);
+  const hydratePreferences = useAppStore((state) => state.hydratePreferences);
   const [checking, setChecking] = useState(!authenticated);
   const [legalAccepted, setLegalAccepted] = useState(peekLegalAccepted);
   const [legalReady, setLegalReady] = useState(peekLegalAccepted);
@@ -26,6 +28,8 @@ export default function IndexScreen() {
   useEffect(() => {
     let cancelled = false;
     async function restore() {
+      const stored = await readPreferences();
+      if (stored) hydratePreferences(stored);
       const accepted = await readLegalAccepted();
       if (!cancelled) {
         setLegalAccepted(accepted);
@@ -47,7 +51,7 @@ export default function IndexScreen() {
     return () => {
       cancelled = true;
     };
-  }, [authenticated, setAuthenticated, setProfile]);
+  }, [authenticated, hydratePreferences, setAuthenticated, setProfile]);
 
   if (!onboardingComplete) {
     return <OnboardingScreen tokens={tokens} />;

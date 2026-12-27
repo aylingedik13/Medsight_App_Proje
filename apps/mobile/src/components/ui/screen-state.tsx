@@ -1,4 +1,4 @@
-import { spacing, type ThemeTokens } from '@medsight/shared';
+import { radius, spacing, type ThemeTokens } from '@medsight/shared';
 import { View } from 'react-native';
 
 import { AppButton } from '@/components/ui/app-button';
@@ -10,9 +10,11 @@ type Props = {
   tokens: ThemeTokens;
   status: Exclude<ScreenStatus, 'ready'>;
   onRetry?: () => void;
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
 };
 
-export function ScreenState({ tokens, status, onRetry }: Props) {
+export function ScreenState({ tokens, status, onRetry, emptyActionLabel, onEmptyAction }: Props) {
   const { t } = useCopy();
   const title =
     status === 'loading'
@@ -41,14 +43,38 @@ export function ScreenState({ tokens, status, onRetry }: Props) {
         justifyContent: 'center',
       }}
     >
-      <AppText tokens={tokens} size="lg" weight="semibold" accessibilityRole="header">
-        {title}
-      </AppText>
-      <AppText tokens={tokens} tone="muted">
-        {body}
-      </AppText>
+      {status === 'loading' ? (
+        <View accessibilityLabel={t('loading')} style={{ gap: spacing.sm }}>
+          <AppText tokens={tokens} size="lg" weight="semibold" accessibilityRole="header">
+            {t('loading')}
+          </AppText>
+          {['80%', '64%', '72%'].map((width) => (
+            <View
+              key={width}
+              style={{
+                height: 16,
+                width,
+                borderRadius: radius.sm,
+                backgroundColor: tokens.surfaceMuted,
+              }}
+            />
+          ))}
+        </View>
+      ) : (
+        <>
+          <AppText tokens={tokens} size="lg" weight="semibold" accessibilityRole="header">
+            {title}
+          </AppText>
+          <AppText tokens={tokens} tone="muted">
+            {body}
+          </AppText>
+        </>
+      )}
       {(status === 'error' || status === 'offline') && onRetry ? (
         <AppButton tokens={tokens} label={t('retry')} onPress={onRetry} />
+      ) : null}
+      {status === 'empty' && onEmptyAction ? (
+        <AppButton tokens={tokens} variant="secondary" label={emptyActionLabel ?? t('emptyAction')} onPress={onEmptyAction} />
       ) : null}
     </View>
   );

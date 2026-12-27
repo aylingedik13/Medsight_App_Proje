@@ -5,7 +5,8 @@ import { useAppStore } from '@/state/app-store';
 
 export function useAppTheme(): { name: ThemeName; tokens: ThemeTokens } {
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const preference = useAppStore((state) => state.themePreference);
   const override = useAppStore((state) => state.themeOverride);
-  const name = override ?? system;
+  const name = preference === 'system' ? system : (override ?? preference);
   return { name, tokens: themeTokens[name] };
 }

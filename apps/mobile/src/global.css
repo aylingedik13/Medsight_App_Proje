@@ -1,4 +1,6 @@
 :root {
+  --splash-from: #0f5e55;
+  --splash-to: #0f766e;
   --font-display:
     Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
     Segoe UI Symbol, Noto Color Emoji;

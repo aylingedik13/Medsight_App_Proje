@@ -1,6 +1,7 @@
-import { spacing, touchTarget, type ThemeTokens } from '@medsight/shared';
-import { Pressable, View } from 'react-native';
+import { spacing, type ThemeTokens } from '@medsight/shared';
+import { View } from 'react-native';
 
+import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { useCopy } from '@/i18n/use-copy';
 
@@ -27,21 +28,7 @@ export function OfflineBanner({
       <AppText tokens={tokens} size="sm" style={{ color: tokens.warningText }}>
         {t('offlineBanner')}
       </AppText>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('retryNow')}
-        onPress={onRetry}
-        style={{
-          minHeight: touchTarget,
-          minWidth: touchTarget,
-          alignSelf: 'flex-start',
-          justifyContent: 'center',
-        }}
-      >
-        <AppText tokens={tokens} weight="semibold" tone="accent">
-          {t('retryNow')}
-        </AppText>
-      </Pressable>
+      <AppButton tokens={tokens} variant="secondary" label={t('retryNow')} onPress={onRetry} />
     </View>
   );
 }
