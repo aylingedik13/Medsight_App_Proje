@@ -112,3 +112,5 @@
 | 2026-12-27 | 19 | Pazar yerinde konum kullanılmaz. 18 yaş onayı sunucuda saklanır; onay yoksa ilan ve mesaj yoktur. Dolandırıcılık şikâyeti ilanı incelemeye kadar gizler | Yaş ve dolandırıcılık uç durumu |
 | 2026-12-27 | 19 | Faz metnindeki “Faz 10 çalışan araçları” çalışan araçları ekranına bağlanır; panoya geçiş oradadır. Günlük çalışma özeti kartı pazar yerinde de durur | Faz 19 bağlantı ve ek madde |
 | 2026-12-27 | 19 | Docker yokken pazar bellek deposundadır. Şema `0015_market` ile durur. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 19 mobil adımı |
+| 2026-12-27 | 19 | Pazar yeri ilanında fiyat veya ücretsiz/bağış zorunludur. Uygulama içi ödeme yoktur; kart/IBAN uyarısı durur | Faz 19 ek: fiyat |
+| 2026-12-27 | 19 | Pazar yeri fotoğrafı `MARKETPLACE_PHOTOS_ENABLED` bayrağıyla yönetilir; varsayılan kapalıdır. Gerçek tarama servisi ve avukat görüşü canlıya çıkmadan önce yapılacak | Faz 19 ek: fotoğraf ve izin |

@@ -10,7 +10,7 @@ import {
   type ThemeTokens,
 } from '@medsight/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Linking, Pressable, TextInput, View } from 'react-native';
+import { FlatList, Linking, Platform, Pressable, TextInput, View } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
@@ -18,6 +18,8 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
+import { openAppSettings, pickListingCamera, pickListingGallery } from '@/upload/listing-photo';
+import type { PreparedUpload } from '@/upload/prepare-image';
 
 type ListingItem = {
   id: string;
@@ -26,6 +28,9 @@ type ListingItem = {
   text: string;
   condition: ListingCondition;
   defectNote: string;
+  free: boolean;
+  priceTry: number;
+  photos?: Array<{ id: string }>;
   author: { id: string; displayName: string };
 };
 
@@ -79,6 +84,14 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
   const [draft, setDraft] = useState('');
   const [messageSafety, setMessageSafety] = useState(false);
   const [pendingUrl, setPendingUrl] = useState<DiscountItem | null>(null);
+  const [photos, setPhotos] = useState<PreparedUpload[]>([]);
+  const [photoPrompt, setPhotoPrompt] = useState<'gallery' | 'camera' | null>(null);
+  const [photoDenied, setPhotoDenied] = useState(false);
+  const [photoLimited, setPhotoLimited] = useState(false);
+  const [photosEnabled, setPhotosEnabled] = useState(false);
+  const [price, setPrice] = useState('');
+  const [free, setFree] = useState(false);
+  const [detail, setDetail] = useState<ListingItem | null>(null);
 
   const load = useCallback(async () => {
     if (connection === 'offline') {
@@ -101,9 +114,10 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
         setStatus('error');
         return;
       }
-      const listingBody = (await listingRes.json()) as { listings?: ListingItem[] };
+      const listingBody = (await listingRes.json()) as { listings?: ListingItem[]; photosEnabled?: boolean };
       const next = listingBody.listings ?? [];
       setListings(next);
+      setPhotosEnabled(listingBody.photosEnabled === true);
       if (discountRes.ok) {
         const discountBody = (await discountRes.json()) as { items?: DiscountItem[] };
         setDiscounts(discountBody.items ?? []);
@@ -130,6 +144,35 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
       setMessage(t('marketSafetyRequired'));
       return;
     }
+    const parsedPrice = Number(price);
+    if (!free && (!price.trim() || !Number.isInteger(parsedPrice) || parsedPrice < 1 || parsedPrice > 100_000)) {
+      setMessage(t('marketPriceInvalid'));
+      return;
+    }
+    const photoIds: string[] = [];
+    if (photosEnabled) {
+      for (const item of photos) {
+        const uploaded = await apiFetch('/market/photos', {
+          method: 'POST',
+          body: JSON.stringify({
+            schema_version: 1,
+            filename: item.filename,
+            mime: item.mime,
+            contentBase64: item.contentBase64,
+          }),
+        });
+        if (!uploaded.ok) {
+          setMessage(t('marketPublishFailed'));
+          return;
+        }
+        const bodyJson = (await uploaded.json()) as { uploadId?: string };
+        if (!bodyJson.uploadId) {
+          setMessage(t('marketPublishFailed'));
+          return;
+        }
+        photoIds.push(bodyJson.uploadId);
+      }
+    }
     const response = await apiFetch('/market/listings', {
       method: 'POST',
       body: JSON.stringify({
@@ -140,6 +183,9 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
         condition,
         defectNote: defect.trim() || undefined,
         safetyAcknowledged: true,
+        free,
+        priceTry: free ? 0 : parsedPrice,
+        photoIds: photoIds.length > 0 ? photoIds : undefined,
       }),
     });
     if (!response.ok) {
@@ -152,7 +198,52 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
     setCondition(null);
     setDefect('');
     setSafety(false);
+    setPhotos([]);
+    setPhotoPrompt(null);
+    setPhotoDenied(false);
+    setPhotoLimited(false);
+    setPrice('');
+    setFree(false);
     await load();
+  }
+
+  async function startPhoto(source: 'gallery' | 'camera') {
+    setMessage(null);
+    setPhotoDenied(false);
+    if (Platform.OS === 'web') {
+      await finishPhoto(source);
+      return;
+    }
+    setPhotoPrompt(source);
+  }
+
+  async function finishPhoto(source: 'gallery' | 'camera') {
+    setPhotoPrompt(null);
+    try {
+      const result = source === 'camera' ? await pickListingCamera() : await pickListingGallery();
+      if (result.status === 'denied') {
+        setPhotoDenied(true);
+        return;
+      }
+      if (result.status === 'picked') {
+        setPhotos((current) => (current.length >= 4 ? current : [...current, result.photo]));
+        setPhotoLimited(result.access === 'limited');
+        setPhotoDenied(false);
+      }
+    } catch {
+      setPhotoDenied(true);
+    }
+  }
+
+  function continueWithoutPhoto() {
+    setPhotos([]);
+    setPhotoDenied(false);
+    setPhotoPrompt(null);
+    setPhotoLimited(false);
+  }
+
+  function priceLabel(item: ListingItem) {
+    return item.free ? t('marketPriceFree') : `${item.priceTry} ${t('marketPriceValue')}`;
   }
 
   async function sendMessage() {
@@ -335,6 +426,34 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
                   paddingHorizontal: spacing.md,
                 }}
               />
+              <TextInput
+                accessibilityLabel={t('marketPriceHint')}
+                placeholder={t('marketPriceHint')}
+                placeholderTextColor={tokens.muted}
+                value={price}
+                onChangeText={setPrice}
+                keyboardType="number-pad"
+                editable={!free}
+                style={{
+                  minHeight: touchTarget,
+                  borderWidth: 1,
+                  borderColor: tokens.border,
+                  borderRadius: radius.md,
+                  color: tokens.text,
+                  paddingHorizontal: spacing.md,
+                }}
+              />
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: free }}
+                accessibilityLabel={t('marketFree')}
+                onPress={() => setFree((value) => !value)}
+                style={{ minHeight: touchTarget, justifyContent: 'center' }}
+              >
+                <AppText tokens={tokens}>
+                  {free ? '☑' : '☐'} {t('marketFree')}
+                </AppText>
+              </Pressable>
               <AppText tokens={tokens} size="sm" weight="semibold">
                 {t('feedCondition')}
               </AppText>
@@ -364,6 +483,33 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
                   paddingHorizontal: spacing.md,
                 }}
               />
+              {photosEnabled ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  <AppButton tokens={tokens} variant="secondary" label={t('marketPickPhoto')} onPress={() => void startPhoto('gallery')} />
+                  <AppButton tokens={tokens} variant="secondary" label={t('marketPickCamera')} onPress={() => void startPhoto('camera')} />
+                </View>
+              ) : null}
+              {photoPrompt ? (
+                <View style={{ gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: tokens.surface }}>
+                  <AppText tokens={tokens}>
+                    {photoPrompt === 'camera' ? t('marketCameraExplain') : t('marketPhotoExplain')}
+                  </AppText>
+                  <AppButton tokens={tokens} label={t('marketPhotoContinue')} onPress={() => void finishPhoto(photoPrompt)} />
+                </View>
+              ) : null}
+              {photoDenied ? (
+                <View style={{ gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: tokens.surface }}>
+                  <AppText tokens={tokens}>{t('marketPhotoDenied')}</AppText>
+                  <AppButton tokens={tokens} variant="secondary" label={t('marketOpenSettings')} onPress={() => void openAppSettings()} />
+                  <AppButton tokens={tokens} label={t('marketListWithoutPhoto')} onPress={continueWithoutPhoto} />
+                </View>
+              ) : null}
+              {photos.length > 0 ? (
+                <AppText tokens={tokens} size="sm">
+                  {t('marketPhotoAdded')} {photos.length}/4
+                  {photoLimited ? ` ${t('marketPhotoLimited')}` : ''}
+                </AppText>
+              ) : null}
               {safetyChecklistIds.map((item) => (
                 <AppText key={item} tokens={tokens} size="sm">
                   {item === 'no_card_iban' ? t('feedSafetyIban') : item === 'no_prepayment' ? t('feedSafetyPrepay') : t('feedSafetyPublic')}
@@ -393,9 +539,32 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
       }
       renderItem={({ item }) => (
         <View style={{ padding: spacing.md, borderRadius: radius.md, backgroundColor: tokens.surface, gap: spacing.xs }}>
-          <AppText tokens={tokens} weight="semibold">
-            {item.title}
-          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.title} ${t('marketDetail')}`}
+            onPress={() => setDetail(item)}
+            style={{ minHeight: touchTarget, gap: spacing.xs }}
+          >
+            <AppText tokens={tokens} weight="semibold">
+              {item.title}
+            </AppText>
+            <AppText tokens={tokens} size="sm">
+              {priceLabel(item)}
+            </AppText>
+          </Pressable>
+          {detail?.id === item.id ? (
+            <View style={{ gap: spacing.xs }}>
+              <AppText tokens={tokens} weight="semibold">
+                {t('marketDetail')}
+              </AppText>
+              <AppText tokens={tokens}>{priceLabel(item)}</AppText>
+              {item.photos?.length ? (
+                <AppText tokens={tokens} size="sm">
+                  {t('marketPhotoCount')}: {item.photos.length}
+                </AppText>
+              ) : null}
+            </View>
+          ) : null}
           <AppText tokens={tokens} size="sm">
             {t(categoryKey[item.category])} · {t(conditionKey[item.condition])}
           </AppText>

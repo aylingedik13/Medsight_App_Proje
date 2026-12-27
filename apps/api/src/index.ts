@@ -91,6 +91,7 @@ async function main(): Promise<void> {
     capUsd: env.APP_ENV === 'development' ? env.DEV_MONTHLY_SPEND_CAP_USD : env.PROD_MONTHLY_SPEND_CAP_USD,
     sigiDailyLimit: env.SIGI_DAILY_LIMIT,
     sigiAdminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
+    marketplacePhotosEnabled: env.MARKETPLACE_PHOTOS_ENABLED,
   });
   if (isPersistentStore(identityStore)) {
     app.addHook('onSend', async () => {

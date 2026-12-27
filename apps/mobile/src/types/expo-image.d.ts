@@ -1,6 +1,13 @@
 declare module 'expo-image-picker' {
-  export function requestCameraPermissionsAsync(): Promise<{ granted: boolean }>;
-  export function requestMediaLibraryPermissionsAsync(): Promise<{ granted: boolean }>;
+  export type PermissionResponse = {
+    granted: boolean;
+    status?: string;
+    accessPrivileges?: 'all' | 'limited' | 'none';
+  };
+  export function getCameraPermissionsAsync(): Promise<PermissionResponse>;
+  export function getMediaLibraryPermissionsAsync(): Promise<PermissionResponse>;
+  export function requestCameraPermissionsAsync(): Promise<PermissionResponse>;
+  export function requestMediaLibraryPermissionsAsync(): Promise<PermissionResponse>;
   export function launchCameraAsync(options?: {
     quality?: number;
     exif?: boolean;

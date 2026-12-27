@@ -5,23 +5,38 @@ import {
   MARKET_LOCATION_DENIED,
   MARKET_NEW_ONLY,
   MARKET_PAGE_SIZE,
+  MARKET_PHOTO_BLOCKED,
+  MARKET_PHOTO_DAILY,
+  MARKET_PHOTO_DAILY_LIMIT,
+  MARKET_PHOTO_LIMIT,
+  MARKET_PHOTO_MAX,
+  MARKET_PHOTO_SCAN_USD,
+  MARKET_PHOTOS_DISABLED,
+  MARKET_PRICE_REQUIRED,
   MARKET_REVIEW_MESSAGE,
   MARKET_SAFETY_REQUIRED,
   MARKET_SCHEMA_VERSION,
   MARKET_STORE_DENIED,
+  detectMimeFromMagic,
   discountIsNewProduct,
+  jpegHasExif,
   listingConditions,
   marketDiscountCatalog,
   marketDiscountOpenSchema,
   marketListingSchema,
   marketMessageSchema,
+  marketPhotoMimes,
+  marketPhotoUploadSchema,
   marketReportSchema,
   marketReviewSchema,
+  parseMarketPrice,
   piiScanFailedClosed,
   safetyChecklistIds,
   scanBannedProduct,
+  scanMarketPhotoPii,
   scanModeration,
   storeUrlAllowed,
+  stripJpegExif,
   type ListingCondition,
   type MarketCategory,
   type MarketVisibility,
@@ -30,7 +45,11 @@ import { randomUUID } from 'node:crypto';
 import type { IdentityService } from '../identity/service.ts';
 import type { UserRecord } from '../identity/types.ts';
 import type { AuditLog } from '../privacy/audit.ts';
+import { PaidCallError, type CostService } from '../privacy/cost-service.ts';
+import { createMockFaceAdapter, type FaceAdapter } from '../privacy/faces.ts';
+import { createMockOcrAdapter, type OcrAdapter } from '../privacy/ocr.ts';
 import { pseudonymFor } from '../privacy/publish-gate.ts';
+import { createUploadStore, decodeBase64, type UploadStore } from '../privacy/uploads.ts';
 
 export class MarketError extends Error {
   readonly status: number;
@@ -52,6 +71,9 @@ type StoredListing = {
   text: string;
   condition: ListingCondition;
   defectNote: string;
+  free: boolean;
+  priceTry: number;
+  photoIds: string[];
   createdAt: number;
   visibility: MarketVisibility;
 };
@@ -76,13 +98,23 @@ type QueueItem = {
 export function createMarketService(deps: {
   identity: IdentityService;
   audit: AuditLog;
+  uploads?: UploadStore;
+  ocr?: OcrAdapter;
+  faces?: FaceAdapter;
+  cost?: CostService;
+  photosEnabled?: boolean;
   now?: () => number;
 }) {
   const now = deps.now ?? Date.now;
+  const uploads = deps.uploads ?? createUploadStore(now);
+  const ocr = deps.ocr ?? createMockOcrAdapter();
+  const faces = deps.faces ?? createMockFaceAdapter();
+  const photosEnabled = deps.photosEnabled === true;
   const listings = new Map<string, StoredListing>();
   const messages: StoredMessage[] = [];
   const reports = new Set<string>();
   const queue: QueueItem[] = [];
+  const dailyPhotos = new Map<string, number>();
 
   function requireUser(accessToken: string | undefined): UserRecord {
     return deps.identity.requireUser(accessToken).user;
@@ -120,6 +152,9 @@ export function createMarketService(deps: {
       text: listing.text,
       condition: listing.condition,
       defectNote: listing.defectNote,
+      free: listing.free,
+      priceTry: listing.priceTry,
+      photos: listing.photoIds.map((id) => ({ id })),
       visibility: listing.visibility,
       safetyChecklist: [...safetyChecklistIds],
       author: authorOf(listing.authorId),
@@ -146,7 +181,95 @@ export function createMarketService(deps: {
     });
   }
 
+  function dayKey(): string {
+    return new Date(now()).toISOString().slice(0, 10);
+  }
+
+  function dailyCount(userId: string): number {
+    return dailyPhotos.get(`${userId}:${dayKey()}`) ?? 0;
+  }
+
+  async function scanPhotos(userId: string, photoIds: string[]): Promise<{ review: boolean; categories: string[] }> {
+    if (!photosEnabled) {
+      throw new MarketError(MARKET_PHOTOS_DISABLED, 403);
+    }
+    if (photoIds.length > MARKET_PHOTO_MAX) {
+      throw new MarketError(MARKET_PHOTO_LIMIT, 400);
+    }
+    let review = false;
+    const categories = new Set<string>();
+    for (const photoId of photoIds) {
+      const file = uploads.get(photoId);
+      if (!file || file.ownerId !== userId) {
+        throw new MarketError('Fotoğraf bulunamadı', 404);
+      }
+      if (file.status === 'rejected') {
+        throw new MarketError(MARKET_PHOTO_BLOCKED, 422, ['upload_rejected']);
+      }
+      if (!file.mime.startsWith('image/') || !marketPhotoMimes.includes(file.mime as (typeof marketPhotoMimes)[number])) {
+        throw new MarketError('Yalnızca JPEG, PNG veya WebP alınır.', 422, ['mime']);
+      }
+      if (file.mime === 'image/jpeg' && jpegHasExif(file.bytes)) {
+        file.bytes = stripJpegExif(file.bytes);
+      }
+      let ocrText = '';
+      let ocrFailed = false;
+      let faceCount: number | 'failed' | 'uncertain' = 0;
+      let uncertain = false;
+      try {
+        const read = deps.cost
+          ? await deps.cost.runPaidCall({
+              userId,
+              actorPseudonym: pseudonymFor(userId),
+              kind: 'ocr',
+              amountUsd: MARKET_PHOTO_SCAN_USD,
+              allowWhenPaidDisabled: true,
+              execute: () => ocr.read(file.bytes, file.mime),
+            })
+          : await ocr.read(file.bytes, file.mime);
+        ocrText = read.text;
+        if (read.quality !== 'ok') {
+          uncertain = true;
+        }
+      } catch (error) {
+        if (error instanceof MarketError || error instanceof PaidCallError) {
+          throw error;
+        }
+        ocrFailed = true;
+      }
+      try {
+        faceCount = await faces.detect(file.bytes, file.mime);
+      } catch {
+        faceCount = 'failed';
+      }
+      const pii = scanMarketPhotoPii({
+        ocrText,
+        ocrFailed,
+        faces: uncertain ? 'uncertain' : faceCount,
+      });
+      const hard = pii.categories.filter((item) => item !== 'uncertain' && item !== 'ocr_failed');
+      if (hard.length > 0) {
+        uploads.reject(photoId);
+        append(userId, 'market.photo_blocked', hard.join(','));
+        throw new MarketError(MARKET_PHOTO_BLOCKED, 422, hard);
+      }
+      const moderation = scanModeration(ocrText);
+      const banned = scanBannedProduct(ocrText);
+      if (moderation.blocked || banned.blocked || banned.review || uncertain || ocrFailed || pii.categories.includes('uncertain')) {
+        review = true;
+        for (const item of moderation.categories) categories.add(item);
+        for (const item of banned.kinds) categories.add(item);
+        if (uncertain || ocrFailed) categories.add('uncertain');
+      }
+    }
+    return { review, categories: [...categories] };
+  }
+
   return {
+    photosEnabled() {
+      return photosEnabled;
+    },
+
     listListings(accessToken: string | undefined, cursor?: string) {
       const user = requireUser(accessToken);
       requireAdult(user);
@@ -163,10 +286,59 @@ export function createMarketService(deps: {
         nextCursor: next?.id ?? null,
         safetyChecklist: [...safetyChecklistIds],
         conditions: [...listingConditions],
+        photosEnabled,
+        photoScanUsd: MARKET_PHOTO_SCAN_USD,
+        photoDailyLimit: MARKET_PHOTO_DAILY_LIMIT,
       };
     },
 
-    createListing(accessToken: string | undefined, body: unknown) {
+    getListing(accessToken: string | undefined, listingId: string) {
+      const user = requireUser(accessToken);
+      requireAdult(user);
+      const listing = listings.get(listingId);
+      if (!listing || listing.visibility === 'removed') {
+        throw new MarketError('İlan bulunamadı', 404);
+      }
+      if (listing.visibility !== 'visible' && listing.authorId !== user.id) {
+        throw new MarketError('İlan bulunamadı', 404);
+      }
+      return listingView(listing);
+    },
+
+    uploadPhoto(accessToken: string | undefined, body: unknown) {
+      const user = requireUser(accessToken);
+      requireAdult(user);
+      if (!photosEnabled) {
+        throw new MarketError(MARKET_PHOTOS_DISABLED, 403);
+      }
+      if (dailyCount(user.id) >= MARKET_PHOTO_DAILY_LIMIT) {
+        throw new MarketError(MARKET_PHOTO_DAILY, 429);
+      }
+      const parsed = marketPhotoUploadSchema.parse(body);
+      const bytes = decodeBase64(parsed.contentBase64);
+      const magic = detectMimeFromMagic(bytes);
+      if (!magic || magic !== parsed.mime || !marketPhotoMimes.includes(magic as (typeof marketPhotoMimes)[number])) {
+        throw new MarketError('Dosya türü içerikle uyuşmuyor', 400, ['mime']);
+      }
+      const record = uploads.accept({
+        ownerId: user.id,
+        filename: parsed.filename,
+        declaredMime: parsed.mime,
+        bytes,
+      });
+      dailyPhotos.set(`${user.id}:${dayKey()}`, dailyCount(user.id) + 1);
+      append(user.id, 'market.photo_quarantine', record.id);
+      return {
+        schema_version: MARKET_SCHEMA_VERSION,
+        uploadId: record.id,
+        status: record.status,
+        mime: record.mime,
+        estimatedScanUsd: MARKET_PHOTO_SCAN_USD,
+        dailyRemaining: MARKET_PHOTO_DAILY_LIMIT - dailyCount(user.id),
+      };
+    },
+
+    async createListing(accessToken: string | undefined, body: unknown) {
       const user = requireUser(accessToken);
       requireAdult(user);
       const raw = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
@@ -179,7 +351,25 @@ export function createMarketService(deps: {
       if (raw.safetyAcknowledged !== true) {
         throw new MarketError(MARKET_SAFETY_REQUIRED, 400);
       }
-      const parsed = marketListingSchema.parse(body);
+      const price = parseMarketPrice({
+        free: raw.free === true,
+        ...(typeof raw.priceTry === 'number'
+          ? { priceTry: raw.priceTry }
+          : raw.priceTry === undefined
+            ? {}
+            : { priceTry: Number(raw.priceTry) }),
+      });
+      if (raw.free !== true && raw.free !== false) {
+        throw new MarketError(MARKET_PRICE_REQUIRED, 400);
+      }
+      if (!price.ok) {
+        throw new MarketError(MARKET_PRICE_REQUIRED, 400);
+      }
+      const parsed = marketListingSchema.parse({ ...raw, free: price.free, priceTry: price.priceTry });
+      const photoIds = parsed.photoIds ?? [];
+      if (photoIds.length > 0 && !photosEnabled) {
+        throw new MarketError(MARKET_PHOTOS_DISABLED, 403);
+      }
       const defectNote = parsed.defectNote ?? '';
       const text = `${parsed.title}\n${parsed.text}\n${defectNote}`;
       scanText(text);
@@ -188,6 +378,8 @@ export function createMarketService(deps: {
         append(user.id, 'market.listing_rejected', banned.kinds.join(','));
         throw new MarketError(MARKET_BANNED_MESSAGE, 422, banned.kinds);
       }
+      const photoScan = photoIds.length > 0 ? await scanPhotos(user.id, photoIds) : { review: false, categories: [] };
+      const review = banned.review || photoScan.review;
       const listing: StoredListing = {
         id: randomUUID(),
         authorId: user.id,
@@ -196,19 +388,27 @@ export function createMarketService(deps: {
         text: parsed.text,
         condition: parsed.condition,
         defectNote,
+        free: price.free,
+        priceTry: price.priceTry,
+        photoIds,
         createdAt: now(),
-        visibility: banned.review ? 'hidden_review' : 'visible',
+        visibility: review ? 'hidden_review' : 'visible',
       };
       listings.set(listing.id, listing);
-      if (banned.review) {
+      if (!review) {
+        for (const photoId of photoIds) {
+          uploads.release(photoId);
+        }
+      }
+      if (review) {
         queue.push({
           id: randomUUID(),
           listingId: listing.id,
-          reason: 'suspicious_listing',
+          reason: photoScan.review ? 'photo_review' : 'suspicious_listing',
           createdAt: now(),
           open: true,
         });
-        append(user.id, 'market.listing_review', listing.id);
+        append(user.id, 'market.listing_review', photoScan.categories.join(',') || listing.id);
         return { ...listingView(listing), review: true, message: MARKET_REVIEW_MESSAGE };
       }
       append(user.id, 'market.listing_publish', listing.id);
@@ -341,6 +541,18 @@ export function createMarketService(deps: {
         throw new MarketError('İlan bulunamadı', 404);
       }
       listing.visibility = parsed.decision === 'approve' ? 'visible' : 'removed';
+      if (parsed.decision === 'approve') {
+        for (const photoId of listing.photoIds) {
+          const file = uploads.get(photoId);
+          if (file && file.status === 'quarantine') {
+            uploads.release(photoId);
+          }
+        }
+      } else {
+        for (const photoId of listing.photoIds) {
+          uploads.reject(photoId);
+        }
+      }
       item.open = false;
       append(admin.id, 'market.review', `${parsed.decision}:${listing.id}`);
       return { schema_version: MARKET_SCHEMA_VERSION, visibility: listing.visibility };

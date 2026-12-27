@@ -391,6 +391,9 @@ model MarketListing {
   body          String
   condition     String
   defectNote    String   @default("") @map("defect_note")
+  free          Boolean  @default(false)
+  priceTry      Int      @default(0) @map("price_try")
+  photoIds      String   @default("[]") @map("photo_ids")
   visibility    String
   createdAt     DateTime @default(now()) @map("created_at")
 

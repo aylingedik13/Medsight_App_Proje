@@ -61,6 +61,7 @@ export type AppDeps = HealthDeps & {
   staff?: StaffService;
   radar?: RadarService;
   market?: MarketService;
+  marketplacePhotosEnabled?: boolean;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -262,7 +263,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     radar.deleteByOwner(userId);
   };
   await registerRadarRoutes(app, radar);
-  const market = deps.market ?? createMarketService({ identity, audit });
+  const market =
+    deps.market ??
+    createMarketService({
+      identity,
+      audit,
+      uploads,
+      ocr,
+      faces,
+      cost,
+      photosEnabled: deps.marketplacePhotosEnabled === true,
+    });
   const purgeRadar = purgePersonal.run;
   purgePersonal.run = (userId) => {
     purgeRadar?.(userId);

@@ -61,6 +61,7 @@ export const envSchema = z
       .transform((value) => (value === undefined || value === '' ? 0 : Number(value)))
       .refine((value) => Number.isInteger(value) && value >= 0, { message: 'SEARCH_FREE_WEB_DAILY geçersiz' }),
     SEARCH_PRO_WEB_DAILY: positiveNumberFromEnv.optional(),
+    MARKETPLACE_PHOTOS_ENABLED: booleanFromEnv.optional().default(false),
   })
   .superRefine((value, ctx) => {
     if (value.LLM_API_KEY_DEV === value.LLM_API_KEY_PROD) {

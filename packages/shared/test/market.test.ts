@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   MARKET_CONDITION_REQUIRED,
+  MARKET_PRICE_REQUIRED,
   discountIsNewProduct,
   looksLikeStoreSpoof,
   marketListingSchema,
+  parseMarketPrice,
   scanBannedProduct,
+  scanMarketPhotoPii,
   storeUrlAllowed,
 } from '../src/market.ts';
 
@@ -41,6 +44,7 @@ describe('market rules', () => {
       title: 'Atlas',
       text: 'Temiz kitap',
       safetyAcknowledged: true,
+      free: true,
     });
     expect(parsed.success).toBe(false);
     if (!parsed.success) {
@@ -50,5 +54,39 @@ describe('market rules', () => {
     }
     expect(discountIsNewProduct('unused')).toBe(true);
     expect(discountIsNewProduct('like_new')).toBe(false);
+  });
+
+  it('fiyatı doğrular: boş, negatif ve aşırı büyük değer geçmez', () => {
+    expect(parseMarketPrice({ free: false }).ok).toBe(false);
+    expect(parseMarketPrice({ free: false, priceTry: -5 }).ok).toBe(false);
+    expect(parseMarketPrice({ free: false, priceTry: 100_001 }).ok).toBe(false);
+    expect(parseMarketPrice({ free: false, priceTry: 80 }).ok).toBe(true);
+    expect(parseMarketPrice({ free: true }).ok).toBe(true);
+    const missing = marketListingSchema.safeParse({
+      schema_version: 1,
+      category: 'book',
+      title: 'Atlas',
+      text: 'Temiz kitap',
+      condition: 'unused',
+      safetyAcknowledged: true,
+      free: false,
+    });
+    expect(missing.success).toBe(false);
+    if (!missing.success) {
+      expect(missing.error.issues.some((issue) => issue.message === MARKET_PRICE_REQUIRED || issue.path.includes('priceTry'))).toBe(
+        true,
+      );
+    }
+  });
+
+  it('fotoğraf OCR metninde kimlik izlerini yakalar', () => {
+    expect(scanMarketPhotoPii({ ocrText: 'öğrenci no 12345678' }).categories).toContain('student_id');
+    expect(scanMarketPhotoPii({ ocrText: '34 ABC 123' }).categories).toContain('plate');
+    expect(scanMarketPhotoPii({ ocrText: 'adı: Ayşe' }).categories).toContain('name');
+    expect(scanMarketPhotoPii({ ocrText: 'Atatürk mahallesi 12' }).categories).toContain('address');
+    expect(scanMarketPhotoPii({ ocrText: '05321234567' }).categories).toContain('phone');
+    expect(scanMarketPhotoPii({ ocrText: '10000000146' }).categories).toContain('kimlik');
+    expect(scanMarketPhotoPii({ faces: 1 }).categories).toContain('face');
+    expect(scanMarketPhotoPii({ ocrText: 'anatomi atlası kapağı' }).blocked).toBe(false);
   });
 });

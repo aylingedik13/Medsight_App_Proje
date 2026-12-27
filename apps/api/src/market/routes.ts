@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import { AuthError } from '../identity/service.ts';
+import { PaidCallError } from '../privacy/cost-service.ts';
+import { UploadError } from '../privacy/uploads.ts';
 import { MarketError, type MarketService } from './service.ts';
 
 function bearer(request: FastifyRequest): string | undefined {
@@ -12,6 +14,12 @@ function bearer(request: FastifyRequest): string | undefined {
 }
 
 function sendError(error: unknown): { status: number; body: Record<string, unknown> } {
+  if (error instanceof PaidCallError) {
+    return { status: error.status, body: { error: error.message } };
+  }
+  if (error instanceof UploadError) {
+    return { status: error.status, body: { error: error.message } };
+  }
   if (error instanceof AuthError || error instanceof MarketError) {
     const body: Record<string, unknown> = { error: error.message };
     if (error instanceof MarketError) {
@@ -36,9 +44,28 @@ export async function registerMarketRoutes(app: FastifyInstance, market: MarketS
     }
   });
 
+  app.get('/market/listings/:id', async (request, reply) => {
+    try {
+      const params = request.params as { id: string };
+      return reply.send(market.getListing(bearer(request), params.id));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/market/photos', { bodyLimit: 12_000_000 }, async (request, reply) => {
+    try {
+      return reply.code(201).send(market.uploadPhoto(bearer(request), request.body));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
   app.post('/market/listings', async (request, reply) => {
     try {
-      return reply.code(201).send(market.createListing(bearer(request), request.body));
+      return reply.code(201).send(await market.createListing(bearer(request), request.body));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);

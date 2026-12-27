@@ -4,6 +4,7 @@ import { Platform, useWindowDimensions } from 'react-native';
 
 import IndexScreen from '../app/index';
 import { useAppStore } from '../state/app-store';
+import { pickListingCamera, pickListingGallery } from '../upload/listing-photo';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: () => 'light',
@@ -12,6 +13,15 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: jest.fn(() => ({ width: 390, height: 844, scale: 2, fontScale: 1 })),
 }));
+
+jest.mock('../upload/listing-photo', () => ({
+  pickListingGallery: jest.fn(),
+  pickListingCamera: jest.fn(),
+  openAppSettings: jest.fn(async () => undefined),
+}));
+
+const mockedPickGallery = pickListingGallery as jest.MockedFunction<typeof pickListingGallery>;
+const mockedPickCamera = pickListingCamera as jest.MockedFunction<typeof pickListingCamera>;
 
 const mockedDimensions = useWindowDimensions as unknown as jest.Mock;
 
@@ -1651,6 +1661,9 @@ describe('Faz 19 pazar yeri', () => {
                 text: 'Az kullanılmış eğitim kitabı',
                 condition: 'lightly_used',
                 defectNote: 'Kapakta küçük çizik',
+                free: false,
+                priceTry: 150,
+                photos: [],
                 author: { id: 'seller-01', displayName: 'Mert Kaya' },
               },
             ],
@@ -1699,8 +1712,15 @@ describe('Faz 19 pazar yeri', () => {
     await render(<IndexScreen />);
     expect(await screen.findByText('İkinci el pazar yeri')).toBeTruthy();
     expect(screen.getByText('Fizyoloji ders kitabı')).toBeTruthy();
+    expect(screen.getByText('150 TL')).toBeTruthy();
     expect(screen.getByText('Günlük çalışma özeti')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Fizyoloji ders kitabı İlan ayrıntısı'));
+    expect(screen.getByText('İlan ayrıntısı')).toBeTruthy();
     await fireEvent.press(screen.getByText('İlan ver'));
+    expect(screen.getByLabelText('Fiyat (TL)')).toBeTruthy();
+    expect(screen.getByLabelText('Ücretsiz / bağış')).toBeTruthy();
+    expect(screen.queryByText('Galeriden seç')).toBeNull();
+    expect(screen.queryByText('Kamerayla çek')).toBeNull();
     expect(screen.getByText('Sıfır / hiç kullanılmamış')).toBeTruthy();
     expect(screen.getByText('Kart veya IBAN paylaşmayın.')).toBeTruthy();
     expect(screen.getByText('Ön ödeme ve kapora risklidir.')).toBeTruthy();
@@ -1729,5 +1749,79 @@ describe('Faz 19 pazar yeri', () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'market', themeOverride: 'dark' });
     await render(<IndexScreen />);
     expect(await screen.findByText('İkinci el pazar yeri')).toBeTruthy();
+  });
+});
+
+describe('Faz 19 ilan fotoğraf izni', () => {
+  const listingPhoto = {
+    filename: 'ilan.jpg',
+    mime: 'image/jpeg' as const,
+    contentBase64: 'abc',
+    width: 120,
+    height: 90,
+  };
+
+  beforeEach(() => {
+    cleanup();
+    resetStore();
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    mockedPickGallery.mockReset();
+    mockedPickCamera.mockReset();
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/market/listings') || url.includes('/market/discounts') || url.includes('/cases/summary')) {
+        return { ok: true, status: 200, json: async () => ({ listings: [], items: [], empty: true, photosEnabled: true }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  async function openCompose() {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'market' });
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByText('İlan ver'));
+  }
+
+  it('izin verilince seçilen fotoğraf ilana eklenir', async () => {
+    mockedPickGallery.mockResolvedValue({ status: 'picked', photo: listingPhoto, access: 'granted' });
+    await openCompose();
+    await fireEvent.press(screen.getByText('Galeriden seç'));
+    expect(screen.getByText('Yalnızca seçtiğin fotoğraf ilana eklenir, galerin okunmaz.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Devam et'));
+    expect(await screen.findByText(/Fotoğraf eklendi/)).toBeTruthy();
+  });
+
+  it('izin reddedilince nazik mesaj ve fotoğrafsız ilan seçeneği durur', async () => {
+    mockedPickGallery.mockResolvedValue({ status: 'denied', source: 'gallery' });
+    await openCompose();
+    await fireEvent.press(screen.getByText('Galeriden seç'));
+    await fireEvent.press(screen.getByText('Devam et'));
+    expect(await screen.findByText('Fotoğraf eklenemedi. İstersen ayarlardan izin verebilir veya fotoğrafsız ilan verebilirsin.')).toBeTruthy();
+    expect(screen.getByText('Ayarlara git')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Fotoğrafsız ilan ver'));
+    expect(screen.queryByText('Fotoğraf eklenemedi. İstersen ayarlardan izin verebilir veya fotoğrafsız ilan verebilirsin.')).toBeNull();
+    expect(screen.getByText('İlanı yayınla')).toBeTruthy();
+  });
+
+  it('sınırlı erişimde seçilen fotoğraf kullanılır', async () => {
+    mockedPickGallery.mockResolvedValue({ status: 'picked', photo: listingPhoto, access: 'limited' });
+    await openCompose();
+    await fireEvent.press(screen.getByText('Galeriden seç'));
+    await fireEvent.press(screen.getByText('Devam et'));
+    expect(await screen.findByText(/Yalnızca seçtiğin fotoğraflar kullanılır/)).toBeTruthy();
+  });
+
+  it('kamera için önce açıklama gösterilir', async () => {
+    mockedPickCamera.mockResolvedValue({ status: 'denied', source: 'camera' });
+    await openCompose();
+    await fireEvent.press(screen.getByText('Kamerayla çek'));
+    expect(screen.getByText('Kamera yalnızca bu ilan fotoğrafı için açılır.')).toBeTruthy();
+    expect(mockedPickCamera).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Devam et'));
+    expect(await screen.findByText('Ayarlara git')).toBeTruthy();
   });
 });
