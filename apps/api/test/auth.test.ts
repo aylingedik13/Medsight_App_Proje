@@ -84,6 +84,33 @@ describe('kimlik', () => {
     expect(response.statusCode).toBe(400);
   });
 
+  it('oturumsuz profil güncellemesi reddedilir ve bölüm hesaba yazılır', async () => {
+    const { app } = await setup();
+    const anonymous = await app.inject({
+      method: 'PATCH',
+      url: '/me',
+      payload: { branch: 'anesthesia' },
+    });
+    expect(anonymous.statusCode).toBe(401);
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    const token = registered.json().tokens.accessToken as string;
+    const updated = await app.inject({
+      method: 'PATCH',
+      url: '/me',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { branch: 'anesthesia' },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json().branch).toBe('anesthesia');
+    const invalid = await app.inject({
+      method: 'PATCH',
+      url: '/me',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { branch: 'custom-listede-yok' },
+    });
+    expect(invalid.statusCode).toBe(400);
+  });
+
   it('giriş hatası hesabın varlığını açıklamaz', async () => {
     const { app } = await setup();
     await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });

@@ -241,7 +241,18 @@ describe('Faz 01 kabuk', () => {
     cleanup();
   });
 
-  it('ilk açılışta dil ve bölüm seçimi gösterir', async () => {
+  it('ilk açılışta oturum yoksa giriş ekranını gösterir', async () => {
+    useAppStore.setState({ authenticated: false, profile: null, onboardingComplete: false });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getAllByText('Giriş yap').length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText('Bölümünü seç')).toBeNull();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
+  it('girişten sonra bölüm seçimi gösterir', async () => {
+    useAppStore.setState({ authenticated: true, onboardingComplete: false });
     await render(<IndexScreen />);
     expect(screen.getByText('Bölümünü seç')).toBeTruthy();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
@@ -259,6 +270,87 @@ describe('Faz 01 kabuk', () => {
     await fireEvent.changeText(screen.getByLabelText('Branş ara'), 'anestezi');
     expect(screen.getByText('Anestezi')).toBeTruthy();
     expect(screen.queryByText('Diyaliz')).toBeNull();
+  });
+
+  it('bölüm seçimini hesaba kaydeder', async () => {
+    const patches: unknown[] = [];
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/branches') && !url.includes('suggest')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            categories: ['lisans', 'onlisans', 'health_worker', 'other'],
+            branches: seedBranchCatalog,
+          }),
+        };
+      }
+      if ((url.endsWith('/me') || url.includes('/me?')) && init?.method === 'PATCH') {
+        patches.push(JSON.parse(String(init.body)));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'user-1',
+            username: 'ayse_med',
+            displayName: 'Ayşe Yılmaz',
+            declaredRole: 'student',
+            role: 'user',
+            branch: 'anesthesia',
+            classYear: null,
+            status: 'active',
+            totpEnabled: false,
+            academicApproved: false,
+            email: 'ayse@example.com',
+            phone: null,
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ notes: [], conflicts: [] }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ authenticated: true, onboardingComplete: false });
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByText('Ön lisans'));
+    await fireEvent.press(screen.getByText('Anestezi'));
+    await fireEvent.press(screen.getByText('Uygula'));
+    await waitFor(() => {
+      expect(patches).toEqual([{ branch: 'anesthesia' }]);
+    });
+    expect(useAppStore.getState().onboardingComplete).toBe(true);
+    expect(useAppStore.getState().profile?.branch).toBe('anesthesia');
+  });
+
+  it('bölüm kaydı başarısızsa seçim ekranında kalır', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/branches') && !url.includes('suggest')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            categories: ['lisans', 'onlisans', 'health_worker', 'other'],
+            branches: seedBranchCatalog,
+          }),
+        };
+      }
+      if ((url.endsWith('/me') || url.includes('/me?')) && init?.method === 'PATCH') {
+        return { ok: false, status: 500, json: async () => ({ error: 'fail' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ authenticated: true, onboardingComplete: false });
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByText('Lisans'));
+    await fireEvent.press(screen.getByText('Hemşirelik'));
+    await fireEvent.press(screen.getByText('Uygula'));
+    await waitFor(() => {
+      expect(screen.getByText('Liste veya içerik alınamadı. Bağlantıyı kontrol edip tekrar deneyin.')).toBeTruthy();
+    });
+    expect(useAppStore.getState().onboardingComplete).toBe(false);
+    expect(screen.getByText('Bölümünü seç')).toBeTruthy();
   });
 
   it('ana kabukta menü, çipler ve Takip et vardır', async () => {

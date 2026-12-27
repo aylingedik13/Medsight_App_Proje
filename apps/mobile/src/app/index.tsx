@@ -21,6 +21,8 @@ export default function IndexScreen() {
   const authenticated = useAppStore((state) => state.authenticated);
   const setAuthenticated = useAppStore((state) => state.setAuthenticated);
   const setProfile = useAppStore((state) => state.setProfile);
+  const setSelectedBranch = useAppStore((state) => state.setSelectedBranch);
+  const completeOnboarding = useAppStore((state) => state.completeOnboarding);
   const hydratePreferences = useAppStore((state) => state.hydratePreferences);
   const setLocale = useAppStore((state) => state.setLocale);
   const [checking, setChecking] = useState(!authenticated);
@@ -47,6 +49,10 @@ export default function IndexScreen() {
       if (profile) {
         setProfile(profile);
         setAuthenticated(true);
+        if (profile.branch) {
+          setSelectedBranch(profile.branch);
+          completeOnboarding();
+        }
       }
       setChecking(false);
     }
@@ -54,11 +60,16 @@ export default function IndexScreen() {
     return () => {
       cancelled = true;
     };
-  }, [authenticated, hydratePreferences, setAuthenticated, setLocale, setProfile]);
+  }, [
+    authenticated,
+    completeOnboarding,
+    hydratePreferences,
+    setAuthenticated,
+    setLocale,
+    setProfile,
+    setSelectedBranch,
+  ]);
 
-  if (!onboardingComplete) {
-    return <OnboardingScreen tokens={tokens} />;
-  }
   if (checking || !legalReady) {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg, justifyContent: 'center', padding: 24 }}>
@@ -71,6 +82,9 @@ export default function IndexScreen() {
   }
   if (!legalAccepted) {
     return <LegalScreen tokens={tokens} onAccepted={() => setLegalAccepted(true)} />;
+  }
+  if (!onboardingComplete) {
+    return <OnboardingScreen tokens={tokens} />;
   }
   return <AppShell />;
 }
