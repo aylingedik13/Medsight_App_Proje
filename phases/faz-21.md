@@ -44,3 +44,12 @@ Açık kritik bulgu yoktur.
 - [ ] Testler yerelde ve CI’da geçti
 - [ ] `docs/kararlar.md` güncellendi
 - [ ] Commit, `faz-21` etiketi, GitHub push
+
+## Ek: Burs verenler (Fırsatlarım içinde)
+- [ ] Fırsatlarım ekranında "Burs verenler" bölümü ekle.
+- [ ] Doğrulanmış kurum kartı: kurum adı, kısa tanım, başvuru koşulları, resmî sayfa bağlantısı.
+- [ ] Başvuru kurumun kendi sitesinde yapılır. Uygulama öğrenci bilgisi toplamaz, öğrenci profili oluşturmaz.
+- [ ] Doğrulanmamış kurum yayınlanmaz. Sponsorlu içerik etiketsiz çıkmaz. Mevcut Fırsatlarım kuralları geçerli.
+- [ ] Bağış toplama, para aracılığı ve ödeme yok. Yalnızca resmî kurum sayfasına bağlantı verilebilir.
+- [ ] Başlangıçta sahte (mock) kurum kataloğu kullan. Gerçek kurum listesi sonra eklenecek.
+- [ ] Tasarımdaki Fırsatlarım ekranına uy, "Tümü" varsayılanı ve süzgeçsiz yapı korunsun.
