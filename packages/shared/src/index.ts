@@ -124,6 +124,7 @@ export {
   OTP_MAX_SENDS,
   OTP_TTL_MS,
   REFRESH_TOKEN_TTL_MS,
+  TOTP_REJECTED,
   RESERVED_USERNAMES,
   accountRoles,
   authSuccessSchema,

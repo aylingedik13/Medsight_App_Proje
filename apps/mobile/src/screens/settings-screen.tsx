@@ -8,6 +8,7 @@ import {
   type BranchSuggestion,
   type DeclaredRole,
   type ThemeTokens,
+  TOTP_REJECTED,
 } from '@medsight/shared';
 import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -64,6 +65,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const [totpSecret, setTotpSecret] = useState<string | null>(null);
   const [totpQr, setTotpQr] = useState<string | null>(null);
   const [totpCode, setTotpCode] = useState('');
+  const [totpNotice, setTotpNotice] = useState<string | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [phone, setPhone] = useState('');
@@ -215,20 +217,29 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
     setTotpSecret(body.secret);
     setTotpQr(body.qrDataUrl);
     setTotpCode('');
+    setTotpNotice(null);
   }
 
   async function enableTotp() {
     setError(null);
-    const response = await apiFetch('/auth/2fa/enable', {
-      method: 'POST',
-      body: JSON.stringify({ code: totpCode }),
-    });
+    setTotpNotice(null);
+    const response = await apiFetch(
+      '/auth/2fa/enable',
+      {
+        method: 'POST',
+        body: JSON.stringify({ code: totpCode }),
+      },
+      8000,
+      { refreshOn401: false },
+    );
     const body: unknown = await response.json();
     if (!response.ok) {
-      setError(readError(body) ?? t('authGenericError'));
+      const rejected = response.status === 401 && readError(body) === TOTP_REJECTED;
+      setTotpNotice(rejected ? t('totpInvalid') : (readError(body) ?? t('authGenericError')));
       return;
     }
     await persistTokens(body);
+    setTotpNotice(t('totpEnabled'));
     if (body && typeof body === 'object' && 'recoveryCodes' in body && Array.isArray(body.recoveryCodes)) {
       setRecoveryCodes(body.recoveryCodes.filter((item): item is string => typeof item === 'string'));
     }
@@ -608,6 +619,11 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
           </AppText>
           <Field tokens={tokens} label={t('totpCode')} value={totpCode} onChange={setTotpCode} />
           <AppButton tokens={tokens} label={t('confirmTotp')} onPress={() => void enableTotp()} />
+          {totpNotice ? (
+            <AppText tokens={tokens} tone={totpNotice === t('totpEnabled') ? 'muted' : 'danger'}>
+              {totpNotice}
+            </AppText>
+          ) : null}
         </>
       ) : null}
       {recoveryCodes.length > 0 ? (

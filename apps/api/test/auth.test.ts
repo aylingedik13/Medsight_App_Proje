@@ -1,4 +1,5 @@
-import { ADMIN_REFRESH_TOKEN_TTL_MS, GENERIC_AUTH_ERROR, REFRESH_TOKEN_TTL_MS } from '@medsight/shared';
+import { ADMIN_REFRESH_TOKEN_TTL_MS, GENERIC_AUTH_ERROR, REFRESH_TOKEN_TTL_MS, TOTP_REJECTED } from '@medsight/shared';
+import { createMemoryAuditLog } from '../src/privacy/audit.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { totpCode } from '../src/identity/crypto.ts';
@@ -32,14 +33,24 @@ describe('kimlik', () => {
   async function setup(now?: () => number) {
     const store = createMemoryStore();
     const sms = createMockSmsAdapter();
-    const identity = createIdentityService(store, sms, now);
+    const audit = createMemoryAuditLog(now);
+    const identity = createIdentityService(store, sms, now, {
+      onTotpFailure: (event) => {
+        audit.append({
+          actorPseudonym: event.actorPseudonym,
+          action: 'totp_enable',
+          detail: `reason=${event.reason}`,
+        });
+      },
+    });
     const app = await buildApp({
       pingDatabase: async () => true,
       pingRedis: async () => true,
       identity,
+      audit,
     });
     apps.push(app);
-    return { app, identity, sms, store };
+    return { app, identity, sms, store, audit };
   }
 
   it('e-posta ile kayıt olur ve profil döner', async () => {
@@ -242,6 +253,50 @@ describe('kimlik', () => {
     });
     expect(withTotp.statusCode).toBe(200);
     expect(withTotp.json().profile.role).toBe('admin');
+  });
+
+  it('yanlış 2FA kodu oturumu düşürmez ve kayda sır yazmaz', async () => {
+    let current = Date.parse('2026-12-27T12:00:00.000Z');
+    const { app, audit } = await setup(() => current);
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    const token = registered.json().tokens.accessToken as string;
+    const setupTotp = await app.inject({
+      method: 'POST',
+      url: '/auth/2fa/setup',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const secret = setupTotp.json().secret as string;
+    const wrong = await app.inject({
+      method: 'POST',
+      url: '/auth/2fa/enable',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { code: '000000' },
+    });
+    expect(wrong.statusCode).toBe(401);
+    expect(wrong.json().error).toBe(TOTP_REJECTED);
+    const stillIn = await app.inject({ method: 'GET', url: '/me', headers: { authorization: `Bearer ${token}` } });
+    expect(stillIn.statusCode).toBe(200);
+    const skewedCode = totpCode(secret, current + 3 * 60 * 1000);
+    const skewed = await app.inject({
+      method: 'POST',
+      url: '/auth/2fa/enable',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { code: skewedCode },
+    });
+    expect(skewed.statusCode).toBe(401);
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/auth/2fa/enable',
+      payload: { code: '123456' },
+    });
+    expect(missing.statusCode).toBe(401);
+    const logged = audit.list().filter((item) => item.action === 'totp_enable');
+    expect(logged.map((item) => item.detail)).toEqual(['reason=code', 'reason=clock', 'reason=session']);
+    const dump = JSON.stringify(logged);
+    expect(dump).not.toContain(secret);
+    expect(dump).not.toContain('000000');
+    expect(dump).not.toContain(skewedCode);
+    expect(dump).not.toContain('123456');
   });
 
   it('2FA kurulunca TOTP ister', async () => {

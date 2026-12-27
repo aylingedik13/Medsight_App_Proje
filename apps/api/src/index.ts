@@ -53,6 +53,7 @@ async function main(): Promise<void> {
   });
   const notesStore = createNotesMemoryStore();
   const purgePersonal: { run?: (userId: string) => void } = {};
+  const audit = createMemoryAuditLog();
   const identity = createIdentityService(identityStore, createMockSmsAdapter(), Date.now, {
     adminEmail: env.ADMIN_EMAIL,
     beforeSms: async (phone) => {
@@ -69,10 +70,16 @@ async function main(): Promise<void> {
       notesStore.deleteByOwner(userId);
       purgePersonal.run?.(userId);
     },
+    onTotpFailure: (event) => {
+      audit.append({
+        actorPseudonym: event.actorPseudonym,
+        action: 'totp_enable',
+        detail: `reason=${event.reason}`,
+      });
+    },
   });
   identity.syncOwnerAdmin();
   const notes = createNotesService(notesStore, identity);
-  const audit = createMemoryAuditLog();
   const sigi = createSigiService({
     identity,
     cost,

@@ -20,6 +20,7 @@ export const OTP_MAX_SENDS = 3;
 export const DELETION_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const GENERIC_AUTH_ERROR = 'Giriş bilgileri doğrulanamadı';
+export const TOTP_REJECTED = 'totp_rejected';
 
 const asciiUsername = /^[A-Za-z0-9_]{3,20}$/;
 

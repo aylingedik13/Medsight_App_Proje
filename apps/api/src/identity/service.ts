@@ -3,6 +3,7 @@ import {
   ADMIN_REFRESH_TOKEN_TTL_MS,
   DELETION_GRACE_MS,
   GENERIC_AUTH_ERROR,
+  TOTP_REJECTED,
   OTP_MAX_ATTEMPTS,
   OTP_MAX_SENDS,
   OTP_TTL_MS,
@@ -31,6 +32,7 @@ import {
   randomToken,
   safeEqual,
   verifyPassword,
+  classifyTotp,
   verifyTotp,
 } from './crypto.ts';
 import { totpQrPngDataUrl } from './totp-qr.ts';
@@ -82,6 +84,7 @@ export function createIdentityService(
     onAnonymized?: (userId: string) => void;
     isActiveBranch?: (id: string) => boolean;
     adminEmail?: string | undefined;
+    onTotpFailure?: (event: { reason: 'code' | 'clock' | 'session'; actorPseudonym: string }) => void;
   },
 ) {
   const adminEmail = hooks?.adminEmail?.trim().toLowerCase() || undefined;
@@ -449,9 +452,18 @@ export function createIdentityService(
     },
 
     async enableTotp(accessToken: string | undefined, code: string) {
-      const { user, session } = requireUser(accessToken);
-      if (!user.totpSecret || !verifyTotp(user.totpSecret, code, now())) {
-        throw new AuthError(GENERIC_AUTH_ERROR, 401);
+      let user: UserRecord;
+      let session: SessionRecord;
+      try {
+        ({ user, session } = requireUser(accessToken));
+      } catch (error) {
+        hooks?.onTotpFailure?.({ reason: 'session', actorPseudonym: 'anon' });
+        throw error;
+      }
+      const verdict = user.totpSecret ? classifyTotp(user.totpSecret, code, now()) : 'code';
+      if (verdict !== 'ok') {
+        hooks?.onTotpFailure?.({ reason: verdict, actorPseudonym: user.id.slice(-6) });
+        throw new AuthError(TOTP_REJECTED, 401);
       }
       const recovery = createRecoveryCodes();
       const next = {

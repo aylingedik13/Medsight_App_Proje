@@ -126,6 +126,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const notesStore = createNotesMemoryStore();
   let branchCatalog = deps.branches;
   const purgePersonal: { run?: (userId: string) => void } = {};
+  const audit = deps.audit ?? createMemoryAuditLog();
   const identity =
     deps.identity ??
     createIdentityService(createMemoryStore(), sms, Date.now, {
@@ -144,6 +145,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         purgePersonal.run?.(userId);
       },
       isActiveBranch: (id) => (branchCatalog ? branchCatalog.isActive(id) : true),
+      onTotpFailure: (event) => {
+        audit.append({
+          actorPseudonym: event.actorPseudonym,
+          action: 'totp_enable',
+          detail: `reason=${event.reason}`,
+        });
+      },
     });
   const branches = deps.branches ?? createBranchService(identity);
   branchCatalog = branches;
@@ -151,7 +159,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerBranchRoutes(app, branches);
   const notes = deps.notes ?? createNotesService(notesStore, identity);
   await registerNotesRoutes(app, notes);
-  const audit = deps.audit ?? createMemoryAuditLog();
   const sigi =
     deps.sigi ??
     createSigiService({

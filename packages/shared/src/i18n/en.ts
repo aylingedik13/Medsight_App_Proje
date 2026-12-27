@@ -150,6 +150,8 @@ export const enMessages = {
     totpQrHint: 'Scan with an authenticator app or enter the key manually.',
     totpResetHint: 'Starting setup again invalidates the previous key.',
     confirmTotp: 'Confirm code',
+    totpInvalid: 'Code is invalid. Check the time and try a new code.',
+    totpEnabled: '2FA is on.',
     currentPassword: 'Current password',
     newPassword: 'New password',
     changePassword: 'Change password',

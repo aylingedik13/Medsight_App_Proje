@@ -150,6 +150,8 @@ export const trMessages = {
     totpQrHint: 'Authenticator uygulamasıyla tarayın veya anahtarı elle girin.',
     totpResetHint: 'Kurulumu yeniden başlatırsanız önceki anahtar geçersiz olur.',
     confirmTotp: 'Kodu onayla',
+    totpInvalid: 'Kod geçersiz, saatini kontrol et ve yeni kodu dene',
+    totpEnabled: '2FA açıldı.',
     currentPassword: 'Mevcut parola',
     newPassword: 'Yeni parola',
     changePassword: 'Parolayı değiştir',

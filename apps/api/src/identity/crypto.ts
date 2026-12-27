@@ -100,8 +100,15 @@ export function totpCode(secret: string, at = Date.now()): string {
 }
 
 export function verifyTotp(secret: string, code: string, at = Date.now()): boolean {
-  if (!totpKey(secret)) return false;
-  return [-1, 0, 1].some((step) => safeEqual(totpCode(secret, at + step * 30_000), code));
+  return classifyTotp(secret, code, at) === 'ok';
+}
+
+export function classifyTotp(secret: string, code: string, at = Date.now()): 'ok' | 'clock' | 'code' {
+  if (!totpKey(secret)) return 'code';
+  const matches = (step: number) => safeEqual(totpCode(secret, at + step * 30_000), code);
+  if ([-1, 0, 1].some(matches)) return 'ok';
+  const skewed = Array.from({ length: 21 }, (_, index) => index - 10).some((step) => Math.abs(step) > 1 && matches(step));
+  return skewed ? 'clock' : 'code';
 }
 
 export function buildTotpOtpauthUrl(accountName: string, secret: string): string {

@@ -78,7 +78,12 @@ export async function clearTokens(): Promise<void> {
 
 export const apiBase = 'http://localhost:3001';
 
-export async function apiFetch(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
+export async function apiFetch(
+  path: string,
+  init: RequestInit = {},
+  timeoutMs = 8000,
+  options: { refreshOn401?: boolean } = {},
+): Promise<Response> {
   const token = await readAccessToken();
   const headers = new Headers(init.headers);
   if (!headers.has('content-type') && init.body) {
@@ -103,7 +108,7 @@ export async function apiFetch(path: string, init: RequestInit = {}, timeoutMs =
     throw error;
   }
   clearTimeout(timer);
-  if (response.status !== 401 || path === '/auth/refresh') {
+  if (response.status !== 401 || path === '/auth/refresh' || options.refreshOn401 === false) {
     return response;
   }
   const refreshed = await refreshSession();
