@@ -126,6 +126,8 @@ Açık kritik bulgu yoktur.
 - [ ] Hukuki metinler (gizlilik, rıza, kullanım şartları) ve "uzman onaylı" etiketli içerik makine çevirisiyle otomatik başka dile çevrilmesin. Yalnızca insan ve uzman onayından geçen çeviri gösterilsin, yoksa orijinal dil ve bir bilgi notu çıksın.
 - [ ] Testler: dil değişince metinler değişiyor, eksik çeviri yedeğe düşüyor, Sigi seçilen dilde cevap veriyor (sahte yanıtla).
 - [ ] Dil sırası notu: önce TR ve EN tam destek. İlk genişleme adayları: İspanyolca, Arapça, Fransızca, Portekizce. Sonra: Hintçe, Çince, Rusça, Almanca, Endonezce. Her yeni dilde çeviri kalitesi, tıbbi terim doğruluğu ve ülkenin veri ve sağlık içeriği kuralları ayrıca kontrol edilir. Bu fazda yalnızca altyapı kurulur, yeni dil eklenmez.
+- [ ] Giriş ve kayıt ekranında küçük bir dil seçici (küre simgesi) olsun, büyük TR/EN düğmesi olmasın. Giriş yapmadan dil değiştirilebilsin.
+- [ ] Ayarlar > Dil listesinde desteklenen diller seçilebilir olsun, planlanan diller "Yakında" etiketiyle pasif görünsün.
 
 ## Ek 6: Ayarlar ekranı düzeni
 
