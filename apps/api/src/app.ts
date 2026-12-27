@@ -1,9 +1,12 @@
 import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
 import {
+  billingConfigFromValues,
   checkHealth,
   parseVersionedRecord,
   RecordRejectedError,
+  suggestedProPriceUsd,
+  type BillingConfig,
   type HealthDeps,
 } from '@medsight/shared';
 import { createMemoryStore } from './identity/memory-store.ts';
@@ -42,6 +45,9 @@ import { registerRadarRoutes } from './radar/routes.ts';
 import { createRadarService, type RadarService } from './radar/service.ts';
 import { registerMarketRoutes } from './market/routes.ts';
 import { createMarketService, type MarketService } from './market/service.ts';
+import { createMockIapAdapter } from './billing/iap.ts';
+import { registerBillingRoutes } from './billing/routes.ts';
+import { createBillingService, type BillingService } from './billing/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -62,11 +68,14 @@ export type AppDeps = HealthDeps & {
   radar?: RadarService;
   market?: MarketService;
   marketplacePhotosEnabled?: boolean;
+  billing?: BillingService;
+  billingConfig?: BillingConfig;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
   sigiDailyLimit?: number | undefined;
   sigiAdminPoolUpload?: boolean | undefined;
+  now?: () => number;
 };
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -77,12 +86,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await app.register(cookie);
   }
 
+  const billingConfig = deps.billingConfig ?? billingConfigFromValues({});
   const cost =
     deps.cost ??
     createCostService({
       appEnv: 'development',
       paidFeaturesEnabled: deps.paidFeaturesEnabled ?? false,
       capUsd: deps.capUsd ?? 5,
+      quota: billingConfig.quota,
+      ...(deps.now ? { now: deps.now } : {}),
     });
   const sms = createMockSmsAdapter();
   const notesStore = createNotesMemoryStore();
@@ -191,6 +203,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         killSwitch: !cost.paidFeaturesOpen(),
         paidFeaturesOpen: cost.paidFeaturesOpen(),
         alerts: cost.alerts(),
+        activeUsers: identity.store.listUsers().filter((item) => item.status === 'active').length,
+        monthlyCostPerActiveUserUsd: (() => {
+          const active = identity.store.listUsers().filter((item) => item.status === 'active').length;
+          return active === 0 ? 0 : cost.spentUsd() / active;
+        })(),
+        suggestedPriceUsd: suggestedProPriceUsd({
+          monthlyCostUsd: cost.spentUsd(),
+          activeUsers: identity.store.listUsers().filter((item) => item.status === 'active').length,
+          storeCommissionRate: billingConfig.storeCommissionRate,
+          marginRate: billingConfig.marginRate,
+        }),
+        storeCommissionRate: billingConfig.storeCommissionRate,
+        marginRate: billingConfig.marginRate,
       };
     } catch (error) {
       if (error instanceof AuthError) {
@@ -280,6 +305,22 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     market.deleteByOwner(userId);
   };
   await registerMarketRoutes(app, market);
+  const billing =
+    deps.billing ??
+    createBillingService({
+      identity,
+      cost,
+      audit,
+      iap: createMockIapAdapter(),
+      config: billingConfig,
+      ...(deps.now ? { now: deps.now } : {}),
+    });
+  const purgeMarket = purgePersonal.run;
+  purgePersonal.run = (userId) => {
+    purgeMarket?.(userId);
+    billing.deleteByOwner(userId);
+  };
+  await registerBillingRoutes(app, billing);
 
   app.get('/health', async (_request, reply) => {
     const result = await checkHealth(deps);

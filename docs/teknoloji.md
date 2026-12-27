@@ -19,6 +19,7 @@
 | LLM sağlayıcı | Yerelde `LLM_PROVIDER=mock`; canlı model sürümü sağlayıcı seçilince `docs/teknoloji.md`ye eklenir |
 | DOI / DergiPark OAI-PMH | Yerelde `DOI_PROVIDER=mock`, `OAI_PROVIDER=mock`; canlı çözümleme sağlayıcı seçilene kadar yapılmaz |
 | Web araması | Seçilen sağlayıcı Brave Search API; yerelde `SEARCH_PROVIDER=mock`, `WEB_SEARCH_ENABLED=false`. Google Custom Search JSON API yeni müşteriye kapalıdır ve 1 Ocak 2027’de kapanır |
+| Uygulama içi satın alma | Yerelde `IAP_PROVIDER=mock`; canlı Apple/Google paketi teknoloji listesine eklenmeden açılmaz |
 
 Expo paketleri `npx expo install` ile kurulur.
 

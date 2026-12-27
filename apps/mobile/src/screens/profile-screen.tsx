@@ -30,6 +30,7 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
   const departments = useAppStore((state) => state.selectedDepartments);
   const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
   const [poolPending, setPoolPending] = useState(0);
+  const [plan, setPlan] = useState<'free' | 'pro'>('free');
   const resolvedBranch = selectedDepartmentLabel(profile?.branch ?? departments[0] ?? 'nursing', locale);
   const yearLabel = profile?.classYear ? `${resolvedBranch}-${profile.classYear}` : resolvedBranch;
   const departmentChip = departments[0] ? selectedDepartmentLabel(departments[0], locale) : null;
@@ -61,6 +62,19 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
             declaredRole: 'declaredRole' in body && typeof body.declaredRole === 'string' ? body.declaredRole : undefined,
             role: 'role' in body && typeof body.role === 'string' ? body.role : undefined,
           });
+        }
+        try {
+          const billingResponse = await apiFetch('/billing/status');
+          if (billingResponse.ok) {
+            const billingBody: unknown = await billingResponse.json();
+            if (billingBody && typeof billingBody === 'object' && 'plan' in billingBody && billingBody.plan === 'pro') {
+              if (!cancelled) setPlan('pro');
+            } else if (!cancelled) {
+              setPlan('free');
+            }
+          }
+        } catch {
+          if (!cancelled) setPlan('free');
         }
         try {
           const poolResponse = await apiFetch('/sigi/pool/mine');
@@ -136,6 +150,7 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
         </AppText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' }}>
           <Chip tokens={tokens} label={t('academicPending')} accent />
+          <Chip tokens={tokens} label={plan === 'pro' ? t('billingPlanPro') : t('billingPlanFree')} />
           <Chip tokens={tokens} label={yearLabel} />
           {departmentChip && departmentChip !== resolvedBranch ? (
             <Chip tokens={tokens} label={departmentChip} />
@@ -189,6 +204,26 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
         <AppText tokens={tokens}>{t('poolSuggestions')}</AppText>
         <AppText tokens={tokens} tone="muted">
           {poolPending} {t('pendingReview')}
+        </AppText>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('billingOpen')}
+        onPress={() => setRoute('billing')}
+        style={{
+          minHeight: touchTarget,
+          paddingHorizontal: spacing.lg,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: tokens.surface,
+          borderBottomWidth: 1,
+          borderBottomColor: tokens.border,
+        }}
+      >
+        <AppText tokens={tokens}>{t('billingOpen')}</AppText>
+        <AppText tokens={tokens} tone="muted">
+          ›
         </AppText>
       </Pressable>
       <Pressable

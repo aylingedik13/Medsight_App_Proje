@@ -12,6 +12,22 @@ const positiveNumberFromEnv = z
     message: 'Pozitif sayı olmalıdır',
   });
 
+const optionalPositiveNumberFromEnv = z
+  .string()
+  .optional()
+  .transform((value) => (value === undefined || value === '' ? undefined : Number(value)))
+  .refine((value) => value === undefined || (Number.isFinite(value) && value > 0), {
+    message: 'Pozitif sayı olmalıdır',
+  });
+
+const optionalRateFromEnv = z
+  .string()
+  .optional()
+  .transform((value) => (value === undefined || value === '' ? undefined : Number(value)))
+  .refine((value) => value === undefined || (Number.isFinite(value) && value >= 0 && value <= 1), {
+    message: 'Oran 0 ile 1 arasında olmalıdır',
+  });
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']),
@@ -62,6 +78,14 @@ export const envSchema = z
       .refine((value) => Number.isInteger(value) && value >= 0, { message: 'SEARCH_FREE_WEB_DAILY geçersiz' }),
     SEARCH_PRO_WEB_DAILY: positiveNumberFromEnv.optional(),
     MARKETPLACE_PHOTOS_ENABLED: booleanFromEnv.optional().default(false),
+    IAP_PROVIDER: z.enum(['mock']).optional().default('mock'),
+    PRO_MONTHLY_PRICE_USD: optionalPositiveNumberFromEnv,
+    STORE_COMMISSION_RATE: optionalRateFromEnv,
+    PRICE_MARGIN_RATE: optionalRateFromEnv,
+    FREE_DAILY_QUOTA: optionalPositiveNumberFromEnv,
+    FREE_MONTHLY_QUOTA: optionalPositiveNumberFromEnv,
+    PRO_DAILY_QUOTA: optionalPositiveNumberFromEnv,
+    PRO_MONTHLY_QUOTA: optionalPositiveNumberFromEnv,
   })
   .superRefine((value, ctx) => {
     if (value.LLM_API_KEY_DEV === value.LLM_API_KEY_PROD) {

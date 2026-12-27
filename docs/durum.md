@@ -1,5 +1,7 @@
 # Durum
 
+Faz 20 Pro, abonelik ve kota kuruldu: Free/Pro sunucuda doğrulanır, mock satın alma ve geri yükleme vardır, kota dolunca yükseltme yolu açılır, fiyat ve kota yapılandırmadan okunur. İstemci Pro iddiası reddedilir; abonelik bitince Pro kapanır, veri silinmez.
+
 Faz 19 pazar yeri kuruldu: kitap/ekipman ilanı, durum etiketi, güvenlik listesi, mesajlaşma, yasaklı ürün denetimi, whitelist indirim ve dış bağlantı uyarısı. Konum kullanılmaz. Yasaklı ürün test setindeki ilan yayınlanamaz.
 
 Faz 18 haber ve fırsat akışı kuruldu: mock FINSIGHT taraması, doğrulanmış kaynak, sponsor etiketi, saatlik tekrar ayıklama, bildirim tercihleri ve takvim kaydı. Haberler tek ekranda ülke/kaynak/branş filtresi taşır; Fırsatlarım ayrı menüde tür etiketiyle durur. İzin reddedilince uygulama çalışır.

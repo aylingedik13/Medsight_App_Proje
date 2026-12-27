@@ -107,6 +107,20 @@ export function createCostService(options: CostServiceOptions) {
     isPro(userId: string) {
       return proUsers.has(userId);
     },
+    quotaLimits(userId: string) {
+      const isPro = proUsers.has(userId);
+      return {
+        daily: isPro ? quota.proDaily : quota.freeDaily,
+        monthly: isPro ? quota.proMonthly : quota.freeMonthly,
+      };
+    },
+    usageFor(userId: string) {
+      const at = now();
+      return {
+        daily: daily.get(`${userId}:${dayKey(at)}`) ?? 0,
+        monthly: monthly.get(`${userId}:${monthKey(at)}`) ?? 0,
+      };
+    },
     paidFeaturesOpen() {
       return paidOpen();
     },

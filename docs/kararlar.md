@@ -114,3 +114,7 @@
 | 2026-12-27 | 19 | Docker yokken pazar bellek deposundadır. Şema `0015_market` ile durur. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 19 mobil adımı |
 | 2026-12-27 | 19 | Pazar yeri ilanında fiyat veya ücretsiz/bağış zorunludur. Uygulama içi ödeme yoktur; kart/IBAN uyarısı durur | Faz 19 ek: fiyat |
 | 2026-12-27 | 19 | Pazar yeri fotoğrafı `MARKETPLACE_PHOTOS_ENABLED` bayrağıyla yönetilir; varsayılan kapalıdır. Gerçek tarama servisi ve avukat görüşü canlıya çıkmadan önce yapılacak | Faz 19 ek: fotoğraf ve izin |
+| 2026-12-27 | 20 | Free ve Pro bayrağı sunucudadır; istemci `isPro` iddiası 403 alır. Kota, fiyat, komisyon ve pay yapılandırmadan okunur | İstemci Pro bilgisine güvenilmez; kota değişince yeni sürüm gerekmez |
+| 2026-12-27 | 20 | Uygulama içi satın alma yerelde mock belgedir. İptal dönem sonunda, iade hemen Pro kapatır; kullanıcı verisi silinmez | teknoloji.md mock kuralı ve mağaza kuralları |
+| 2026-12-27 | 20 | Önerilen fiyat: aylık maliyet / aktif kullanıcı × (1 + mağaza komisyonu + pay). Pro kotaları açık konudur; sayılar yapılandırmadan gelir | Maliyet kuralı |
+| 2026-12-27 | 20 | Docker yokken abonelik bellek deposundadır. Şema `0017_billing` ile durur. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 20 mobil adımı |

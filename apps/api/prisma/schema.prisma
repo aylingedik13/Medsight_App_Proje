@@ -420,3 +420,16 @@ model MarketAudit {
 
   @@map("market_audit")
 }
+
+model BillingSubscription {
+  userId    String    @id @map("user_id")
+  plan      String
+  status    String
+  store     String?
+  productId String?   @map("product_id")
+  receipt   String?
+  expiresAt DateTime? @map("expires_at")
+  updatedAt DateTime  @default(now()) @map("updated_at")
+
+  @@map("billing_subscriptions")
+}

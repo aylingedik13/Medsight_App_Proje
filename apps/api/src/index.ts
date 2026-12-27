@@ -1,4 +1,4 @@
-import { loadEnv, EnvValidationError } from '@medsight/shared';
+import { billingConfigFromValues, loadEnv, EnvValidationError } from '@medsight/shared';
 import { buildApp } from './app.ts';
 import { createDatabasePool, createRedis, pingDatabase, pingRedis } from './db.ts';
 import { createMemoryStore, type IdentityStore } from './identity/memory-store.ts';
@@ -34,10 +34,20 @@ async function main(): Promise<void> {
   const redis = createRedis(env.REDIS_URL);
   const identityStore: IdentityStore | PersistentIdentityStore =
     env.IDENTITY_STORE === 'postgres' ? await createPostgresStore(pool) : createMemoryStore();
+  const billingConfig = billingConfigFromValues({
+    proMonthlyPriceUsd: env.PRO_MONTHLY_PRICE_USD,
+    storeCommissionRate: env.STORE_COMMISSION_RATE,
+    marginRate: env.PRICE_MARGIN_RATE,
+    freeDaily: env.FREE_DAILY_QUOTA ?? env.USER_DAILY_PAID_QUOTA,
+    freeMonthly: env.FREE_MONTHLY_QUOTA ?? env.USER_MONTHLY_PAID_QUOTA,
+    proDaily: env.PRO_DAILY_QUOTA,
+    proMonthly: env.PRO_MONTHLY_QUOTA,
+  });
   const cost = createCostService({
     appEnv: env.APP_ENV,
     paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,
     capUsd: env.APP_ENV === 'development' ? env.DEV_MONTHLY_SPEND_CAP_USD : env.PROD_MONTHLY_SPEND_CAP_USD,
+    quota: billingConfig.quota,
   });
   const notesStore = createNotesMemoryStore();
   const purgePersonal: { run?: (userId: string) => void } = {};
@@ -92,6 +102,7 @@ async function main(): Promise<void> {
     sigiDailyLimit: env.SIGI_DAILY_LIMIT,
     sigiAdminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
     marketplacePhotosEnabled: env.MARKETPLACE_PHOTOS_ENABLED,
+    billingConfig,
   });
   if (isPersistentStore(identityStore)) {
     app.addHook('onSend', async () => {

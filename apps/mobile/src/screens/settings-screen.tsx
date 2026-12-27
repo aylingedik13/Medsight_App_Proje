@@ -54,6 +54,9 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
     capUsd: number;
     killSwitch: boolean;
     alerts: Array<{ threshold: number }>;
+    activeUsers?: number;
+    monthlyCostPerActiveUserUsd?: number;
+    suggestedPriceUsd?: number;
   } | null>(null);
 
   useEffect(() => {
@@ -262,8 +265,27 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
           <AppText tokens={tokens}>
             {t('costAlerts')}: {cost.alerts.map((item) => `%${item.threshold}`).join(', ') || '—'}
           </AppText>
+          {typeof cost.activeUsers === 'number' ? (
+            <AppText tokens={tokens}>
+              {t('costActiveUsers')}: {cost.activeUsers}
+            </AppText>
+          ) : null}
+          {typeof cost.monthlyCostPerActiveUserUsd === 'number' ? (
+            <AppText tokens={tokens}>
+              {t('costPerActiveUser')}: {cost.monthlyCostPerActiveUserUsd} USD
+            </AppText>
+          ) : null}
+          {typeof cost.suggestedPriceUsd === 'number' ? (
+            <AppText tokens={tokens}>
+              {t('costSuggestedPrice')}: {cost.suggestedPriceUsd} USD
+            </AppText>
+          ) : null}
+          <AppText tokens={tokens} size="sm" tone="muted">
+            {t('costPricingNote')}
+          </AppText>
         </View>
       ) : null}
+      <AppButton tokens={tokens} variant="secondary" label={t('billingOpen')} onPress={() => setRoute('billing')} />
       {status === 'loading' ? <AppText tokens={tokens}>{t('loading')}</AppText> : null}
       {status === 'offline' ? (
         <>

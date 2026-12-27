@@ -152,6 +152,11 @@ export const costDashboardSchema = z.object({
   capUsd: z.number().positive(),
   killSwitch: z.boolean(),
   paidFeaturesOpen: z.boolean(),
+  activeUsers: z.number().int().nonnegative().optional(),
+  monthlyCostPerActiveUserUsd: z.number().nonnegative().optional(),
+  suggestedPriceUsd: z.number().nonnegative().optional(),
+  storeCommissionRate: z.number().nonnegative().optional(),
+  marginRate: z.number().nonnegative().optional(),
   alerts: z.array(
     z.object({
       threshold: z.union([z.literal(50), z.literal(80), z.literal(100)]),

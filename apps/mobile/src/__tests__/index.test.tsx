@@ -114,6 +114,27 @@ describe('Faz 01 kabuk', () => {
           }),
         };
       }
+      if (url.includes('/billing/status')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            plan: 'free',
+            status: 'none',
+            store: null,
+            productId: null,
+            expiresAt: null,
+            dailyUsed: 0,
+            dailyLimit: 20,
+            monthlyUsed: 0,
+            monthlyLimit: 200,
+            quotaExceeded: false,
+            priceUsd: 4.99,
+            products: [{ id: 'medsight.pro.monthly', plan: 'pro', priceUsd: 4.99, period: 'month' }],
+          }),
+        };
+      }
       if (url.endsWith('/me') || url.includes('/me?')) {
         return {
           ok: false,
@@ -343,6 +364,38 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('Profili düzenle')).toBeTruthy();
     expect(screen.getByText('Doğrulamayı yönet')).toBeTruthy();
     expect(screen.getByText('Ayarlar ve gizlilik')).toBeTruthy();
+    expect(screen.getByText('Ücretsiz')).toBeTruthy();
+    expect(screen.getByText('Pro ve kota')).toBeTruthy();
+  });
+
+  it('kota ekranı plan ve yükseltme yolunu gösterir', async () => {
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'billing',
+    });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Pro ve kota')).toBeTruthy();
+    });
+    expect(screen.getByText('Ücretsiz')).toBeTruthy();
+    expect(screen.getByText('Pro satın al')).toBeTruthy();
+    expect(screen.getByText('Satın almayı geri yükle')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+  });
+
+  it('%200 yazıda kota ekranı taşmadan durur', async () => {
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'billing',
+    });
+    await render(<IndexScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Pro satın al')).toBeTruthy();
+    });
+    expect(screen.getByText('Satın almayı geri yükle')).toBeTruthy();
   });
 
   it('oturum yoksa giriş ekranını gösterir', async () => {

@@ -156,6 +156,11 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
         }),
       });
       const body: unknown = await response.json();
+      if (response.status === 429) {
+        setMessage(t('billingQuotaBody'));
+        setQuota((current) => ({ ...current, used: current.limit }));
+        return;
+      }
       if (!response.ok || !isChat(body)) {
         setMessage(connection === 'offline' ? t('sigiWeakNetwork') : t('errorBody'));
         return;
@@ -493,6 +498,32 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
+        {!isAdmin && quota.used >= quota.limit ? (
+          <View
+            accessibilityRole="alert"
+            style={{
+              backgroundColor: tokens.warningBg,
+              borderRadius: radius.lg,
+              padding: spacing.md,
+              gap: spacing.sm,
+            }}
+          >
+            <AppText tokens={tokens} weight="bold">
+              {t('billingQuotaTitle')}
+            </AppText>
+            <AppText tokens={tokens}>{t('billingQuotaBody')}</AppText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('billingUpgrade')}
+              onPress={() => setRoute('billing')}
+              style={{ minHeight: touchTarget, justifyContent: 'center' }}
+            >
+              <AppText tokens={tokens} tone="accent" weight="semibold">
+                {t('billingUpgrade')}
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
         {firstUse ? (
           <AppText tokens={tokens} size="sm" weight="semibold">
             {t('sigiFirstUse')}
