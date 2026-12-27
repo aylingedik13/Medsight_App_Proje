@@ -49,7 +49,7 @@ export const trMessages = {
     chipArticle: 'Makale',
     loading: 'Yükleniyor',
     emptyTitle: 'Henüz içerik yok',
-    emptyBody: 'Bu bölüm sonraki fazda dolacak. Kabuk ve durumlar hazır.',
+    emptyBody: 'Bu bölümde henüz gösterilecek içerik yok.',
     errorTitle: 'İçerik yüklenemedi',
     errorBody: 'Liste veya içerik alınamadı. Bağlantıyı kontrol edip tekrar deneyin.',
     retry: 'Tekrar dene',

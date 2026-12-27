@@ -56,6 +56,13 @@ describe('i18n', () => {
     expect(t('en', 'scholarshipProviders')).toBe('Scholarship providers');
   });
 
+  it('genel boş durum metni kullanıcıya uygun gelir', () => {
+    expect(t('tr', 'emptyBody')).toBe('Bu bölümde henüz gösterilecek içerik yok.');
+    expect(t('en', 'emptyBody')).toBe('There is nothing to show in this section yet.');
+    expect(t('tr', 'emptyBody')).not.toMatch(/sonraki faz|Kabuk/);
+    expect(t('en', 'emptyBody')).not.toMatch(/later phase|shell/i);
+  });
+
   it('hukuki metin onaylı çeviri yoksa orijinal dili ve notu verir', () => {
     const fallback = resolveLegalTexts('es');
     expect(fallback.usedOriginal).toBe(true);

@@ -49,7 +49,7 @@ export const enMessages = {
     chipArticle: 'Article',
     loading: 'Loading',
     emptyTitle: 'No content yet',
-    emptyBody: 'This section fills in a later phase. The shell and states are ready.',
+    emptyBody: 'There is nothing to show in this section yet.',
     errorTitle: 'Content could not be loaded',
     errorBody: 'The list or content could not be fetched. Check the connection and try again.',
     retry: 'Try again',

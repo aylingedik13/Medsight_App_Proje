@@ -545,6 +545,14 @@ describe('Faz 01 kabuk', () => {
     });
   });
 
+  it('genel boş durumda kabuk yer tutucusu görünmez', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'catalogs' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Henüz içerik yok')).toBeTruthy();
+    expect(screen.getByText('Bu bölümde henüz gösterilecek içerik yok.')).toBeTruthy();
+    expect(screen.queryByText('Bu bölüm sonraki fazda dolacak. Kabuk ve durumlar hazır.')).toBeNull();
+  });
+
   it('çekmece klavye ve kapat düğmesiyle kapanır', async () => {
     useAppStore.setState({ onboardingComplete: true });
     await render(<IndexScreen />);
