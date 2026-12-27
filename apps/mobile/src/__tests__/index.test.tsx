@@ -2045,8 +2045,183 @@ describe('Faz 18 haber ve fırsat', () => {
     });
     await render(<IndexScreen />);
     expect(await screen.findByText('Hızlı kabul kongresi')).toBeTruthy();
-    expect(screen.getByText(/Neden: predatory/)).toBeTruthy();
+    expect(screen.getByText('Bekleyen: 1')).toBeTruthy();
+    expect(screen.getByText('Bekliyor')).toBeTruthy();
+    expect(screen.getByText('Konferans')).toBeTruthy();
+    expect(screen.getByText('Unknown Congress Ltd')).toBeTruthy();
+    expect(screen.getByText(/Ücret: Ücretli/)).toBeTruthy();
+    expect(screen.getByText('Şüpheli kongre')).toBeTruthy();
     expect(screen.getByLabelText('Onayla')).toBeTruthy();
+    expect(screen.getByLabelText('Reddet')).toBeTruthy();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
+  });
+
+  it('onay kutusu kartın içinde açılır, aday listeden kalkar', async () => {
+    const originalOs = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    mockedDimensions.mockReturnValue({ width: 320, height: 844, scale: 2, fontScale: 1 });
+    let pending = true;
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'admin-1',
+            email: 'admin@example.com',
+            phone: null,
+            username: 'admin_med',
+            displayName: 'Yönetici',
+            declaredRole: 'student',
+            role: 'admin',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: true,
+            academicApproved: false,
+          }),
+        };
+      }
+      if (url.includes('/admin/opportunity-scan/candidates/') && url.includes('/review') && init?.method === 'POST') {
+        pending = false;
+        return { ok: true, status: 200, json: async () => ({ id: 'scan-hackathon', status: 'approved' }) };
+      }
+      if (url.includes('/admin/opportunity-scan/candidates')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: pending
+              ? [
+                  {
+                    schema_version: 1,
+                    id: 'scan-hackathon',
+                    fingerprint: 'fp-hackathon',
+                    channel: 'opportunity',
+                    kind: 'hackathon',
+                    title: 'Dijital sağlık hackathon',
+                    summary: 'Başvuru formu ve son tarih vardır.',
+                    sourceName: 'TÜBİTAK',
+                    sourceUrl: 'https://www.tubitak.gov.tr/hackathon-saglik',
+                    officialUrl: 'https://www.tubitak.gov.tr/hackathon-saglik',
+                    sourceUrls: ['https://www.tubitak.gov.tr/hackathon-saglik'],
+                    country: 'TR',
+                    online: true,
+                    feeStatus: 'free',
+                    deadlineAt: '2027-04-01T20:59:00.000Z',
+                    publishedAt: '2026-12-19T08:00:00.000Z',
+                    branch: 'nursing',
+                    department: 'student',
+                    lang: 'tr',
+                    sponsored: false,
+                    labeledSponsored: false,
+                    contentHash: 'hash-hackathon',
+                    status: 'verified_pending',
+                    reasons: [],
+                    expired: false,
+                  },
+                ]
+              : [],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'scanReview',
+      profile: { displayName: 'Yönetici', username: 'admin_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Dijital sağlık hackathon')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Onayla'));
+    expect(screen.getByText('Bu aday yayınlansın mı?')).toBeTruthy();
+    await fireEvent.press(screen.getAllByLabelText('Onayla')[1] ?? screen.getByLabelText('Onayla'));
+    await waitFor(() => {
+      expect(screen.getByText('Aday onaylandı.')).toBeTruthy();
+    });
+    expect(screen.queryByText('Dijital sağlık hackathon')).toBeNull();
+    expect(screen.getByText('Bekleyen aday yok.')).toBeTruthy();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
+  });
+
+  it('engelli adayda onay düğmesi yoktur, kısa neden görünür', async () => {
+    const originalOs = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'admin-1',
+            username: 'admin_med',
+            displayName: 'Yönetici',
+            declaredRole: 'student',
+            role: 'admin',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: true,
+            academicApproved: false,
+            email: 'admin@example.com',
+            phone: null,
+          }),
+        };
+      }
+      if (url.includes('/admin/opportunity-scan/candidates')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                schema_version: 1,
+                id: 'scan-paid',
+                fingerprint: 'fp-paid',
+                channel: 'opportunity',
+                kind: 'staj',
+                title: 'Ücretli staj ilanı',
+                summary: 'Kayıt için ödeme yapmanız gerekir.',
+                sourceName: 'Belirsiz Ajans',
+                sourceUrl: 'https://paid-intern.example/apply',
+                officialUrl: 'https://paid-intern.example/apply',
+                sourceUrls: ['https://paid-intern.example/apply'],
+                country: 'TR',
+                online: false,
+                feeStatus: 'paid',
+                deadlineAt: '2027-02-01T00:00:00.000Z',
+                publishedAt: '2026-12-16T08:00:00.000Z',
+                branch: 'nursing',
+                department: 'student',
+                lang: 'tr',
+                sponsored: false,
+                labeledSponsored: false,
+                contentHash: 'hash-paid',
+                status: 'blocked',
+                reasons: ['Para isteniyor'],
+                expired: false,
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'scanReview',
+      profile: { displayName: 'Yönetici', username: 'admin_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Ücretli staj ilanı')).toBeTruthy();
+    expect(screen.getByText('Engelli')).toBeTruthy();
+    expect(screen.getByText('Ücret istiyor')).toBeTruthy();
+    expect(screen.queryByLabelText('Onayla')).toBeNull();
     expect(screen.getByLabelText('Reddet')).toBeTruthy();
     Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
   });
