@@ -61,13 +61,13 @@ export function BottomNav({ tokens }: { tokens: ThemeTokens }) {
                 borderRadius: 26,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: isSigi ? tokens.accent : 'transparent',
+                backgroundColor: isSigi ? tokens.accentFill : 'transparent',
               }}
             >
               <Glyph
                 name={tabGlyph[tab]}
                 tokens={tokens}
-                color={isSigi ? tokens.accentText : selected ? tokens.accent : tokens.muted}
+                color={isSigi ? tokens.accentFillText : selected ? tokens.accent : tokens.muted}
               />
             </View>
             {isSigi ? null : (

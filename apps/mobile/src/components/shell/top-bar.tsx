@@ -70,12 +70,12 @@ export function TopBar({ tokens }: { tokens: ThemeTokens }) {
             minWidth: touchTarget,
             minHeight: touchTarget,
             borderRadius: 22,
-            backgroundColor: tokens.accentSoft,
+            backgroundColor: tokens.badgeBg,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <AppText tokens={tokens} size="sm" weight="semibold">
+          <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.badgeText }}>
             AY
           </AppText>
         </Pressable>

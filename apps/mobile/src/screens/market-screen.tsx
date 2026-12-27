@@ -18,6 +18,7 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
+import { keepDraft, latestDraft } from '@/vault/drafts';
 import { openAppSettings, pickListingCamera, pickListingGallery } from '@/upload/listing-photo';
 import type { PreparedUpload } from '@/upload/prepare-image';
 
@@ -135,6 +136,15 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    void latestDraft('listing').then((text) => {
+      if (text) setBody(text);
+    });
+    void latestDraft('message').then((text) => {
+      if (text) setDraft(text);
+    });
+  }, []);
+
   async function publish() {
     if (!condition) {
       setMessage(t('marketConditionRequired'));
@@ -173,23 +183,30 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
         photoIds.push(bodyJson.uploadId);
       }
     }
-    const response = await apiFetch('/market/listings', {
-      method: 'POST',
-      body: JSON.stringify({
-        schema_version: 1,
-        category,
-        title: title.trim() || t('marketTitleHint'),
-        text: body.trim() || t('marketBodyHint'),
-        condition,
-        defectNote: defect.trim() || undefined,
-        safetyAcknowledged: true,
-        free,
-        priceTry: free ? 0 : parsedPrice,
-        photoIds: photoIds.length > 0 ? photoIds : undefined,
-      }),
-    });
-    if (!response.ok) {
-      setMessage(t('marketPublishFailed'));
+    try {
+      const response = await apiFetch('/market/listings', {
+        method: 'POST',
+        body: JSON.stringify({
+          schema_version: 1,
+          category,
+          title: title.trim() || t('marketTitleHint'),
+          text: body.trim() || t('marketBodyHint'),
+          condition,
+          defectNote: defect.trim() || undefined,
+          safetyAcknowledged: true,
+          free,
+          priceTry: free ? 0 : parsedPrice,
+          photoIds: photoIds.length > 0 ? photoIds : undefined,
+        }),
+      });
+      if (!response.ok) {
+        await keepDraft('listing', body);
+        setMessage(t('draftKept'));
+        return;
+      }
+    } catch {
+      await keepDraft('listing', body);
+      setMessage(t('draftKept'));
       return;
     }
     setComposeOpen(false);
@@ -251,18 +268,25 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
       setMessage(t('marketSafetyRequired'));
       return;
     }
-    const response = await apiFetch('/market/messages', {
-      method: 'POST',
-      body: JSON.stringify({
-        schema_version: 1,
-        toUserId: active.author.id,
-        listingId: active.id,
-        text: draft.trim(),
-        safetyAcknowledged: true,
-      }),
-    });
-    if (!response.ok) {
-      setMessage(t('marketMessageFailed'));
+    try {
+      const response = await apiFetch('/market/messages', {
+        method: 'POST',
+        body: JSON.stringify({
+          schema_version: 1,
+          toUserId: active.author.id,
+          listingId: active.id,
+          text: draft.trim(),
+          safetyAcknowledged: true,
+        }),
+      });
+      if (!response.ok) {
+        await keepDraft('message', draft);
+        setMessage(t('draftKept'));
+        return;
+      }
+    } catch {
+      await keepDraft('message', draft);
+      setMessage(t('draftKept'));
       return;
     }
     setDraft('');

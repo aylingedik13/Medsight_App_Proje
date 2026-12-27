@@ -61,6 +61,8 @@ import {
   SIGI_MAX_POOL_CHUNKS,
   SIGI_NO_SOURCE_MESSAGE,
   SIGI_SCHEMA_VERSION,
+  allowedLicenses,
+  articleFilterIds,
   sigiAnswerRequestSchema,
   sigiChatRequestSchema,
   sigiQuestionRequestSchema,
@@ -1335,6 +1337,46 @@ export function createSigiService(deps: {
         rejected: mine.filter((record) => record.status === 'reddedildi').length,
         records: mine,
       };
+    },
+    listArticles(
+      accessToken: string | undefined,
+      query: { q?: string; filter?: string; locale?: 'tr' | 'en' },
+    ) {
+      deps.identity.requireUser(accessToken);
+      const needle = (query.q ?? '').trim().toLocaleLowerCase('tr');
+      const filter = articleFilterIds.includes(query.filter as (typeof articleFilterIds)[number])
+        ? (query.filter as (typeof articleFilterIds)[number])
+        : 'sourced';
+      const locale = query.locale ?? 'tr';
+      const items = records
+        .filter((record) => record.status === 'onayli' && record.scope === 'genel' && !record.retracted && record.linkOk)
+        .filter((record) => {
+          if (filter === 'tr') return record.language === 'tr';
+          if (filter === 'en') return record.language === 'en';
+          if (filter === 'open') {
+            return (allowedLicenses as readonly string[]).includes(record.license);
+          }
+          return true;
+        })
+        .filter((record) => {
+          if (!needle) return true;
+          const hay = `${record.title} ${record.journal} ${record.excerpt} ${record.topic}`.toLocaleLowerCase('tr');
+          return hay.includes(needle);
+        })
+        .map((record) => ({
+          schema_version: SIGI_SCHEMA_VERSION,
+          id: record.id,
+          title: record.title,
+          journal: record.journal,
+          year: record.year,
+          language: record.language,
+          license: record.license,
+          excerpt: record.excerpt,
+          url: record.url,
+          inPool: true,
+          translationSummary: locale !== record.language,
+        }));
+      return { schema_version: SIGI_SCHEMA_VERSION, items };
     },
     reviewQueue(accessToken: string | undefined) {
       requireAdmin(accessToken);

@@ -17,12 +17,14 @@ export const caseRecordSchema = z.object({
 export const noteRecordSchema = z.object({
   ...versionedBase,
   body: z.string(),
+  title: z.string().optional().default(''),
 });
 
 export const summaryRecordSchema = z.object({
   ...versionedBase,
   source_id: z.string().min(1),
   text: z.string(),
+  title: z.string().optional().default(''),
 });
 
 export const referenceRecordSchema = z.object({
@@ -54,21 +56,39 @@ export class RecordRejectedError extends Error {
   }
 }
 
+export function migrateVersionedRecord(kind: unknown, input: unknown): Record<string, unknown> {
+  const parsedKind = recordKindSchema.safeParse(kind);
+  if (!parsedKind.success) {
+    throw new RecordRejectedError('Bilinmeyen kayıt türü');
+  }
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new RecordRejectedError('Kayıt nesne olmalıdır');
+  }
+  const record = { ...(input as Record<string, unknown>) };
+  if (!Object.prototype.hasOwnProperty.call(record, 'schema_version')) {
+    throw new RecordRejectedError('schema_version yok; kayıt reddedildi');
+  }
+  if (record.schema_version === 1) {
+    if (parsedKind.data === 'note' && (record.title === undefined || record.title === null)) {
+      record.title = '';
+    }
+    if (parsedKind.data === 'summary' && (record.title === undefined || record.title === null)) {
+      record.title = '';
+    }
+    if (parsedKind.data === 'case' && (record.title === undefined || record.title === null)) {
+      throw new RecordRejectedError('Sürümsüz veya bilinmeyen sürümlü kayıt reddedildi');
+    }
+  }
+  return record;
+}
+
 export function parseVersionedRecord(kind: unknown, input: unknown): VersionedRecord {
   const parsedKind = recordKindSchema.safeParse(kind);
   if (!parsedKind.success) {
     throw new RecordRejectedError('Bilinmeyen kayıt türü');
   }
 
-  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
-    throw new RecordRejectedError('Kayıt nesne olmalıdır');
-  }
-
-  const record = input as Record<string, unknown>;
-  if (!Object.prototype.hasOwnProperty.call(record, 'schema_version')) {
-    throw new RecordRejectedError('schema_version yok; kayıt reddedildi');
-  }
-
+  const record = migrateVersionedRecord(kind, input);
   const schema = recordSchemaByKind[parsedKind.data];
   const parsed = schema.safeParse(record);
   if (!parsed.success) {

@@ -40,6 +40,8 @@ export type NotesVault = {
   readCache: (id: string) => Promise<CachedMaterial | null>;
   syncWithRemote: (remote: VaultNote[]) => Promise<{ notes: VaultNote[]; conflicts: VaultNote[] }>;
   wipe: () => Promise<void>;
+  exportBackup: () => Promise<string>;
+  restoreBackup: (blob: string) => Promise<void>;
   dumpStorage: () => Promise<string>;
   containsPlaintext: (secrets: string[]) => Promise<boolean>;
   pendingSync: () => Promise<boolean>;
@@ -204,6 +206,38 @@ export function createNotesVault(options: {
     async wipe() {
       await options.storage.removeItem(VAULT_BLOB);
       await clearVaultKey(options.keyStore);
+    },
+
+    async exportBackup() {
+      await readState();
+      const blob = await options.storage.getItem(VAULT_BLOB);
+      if (!blob) {
+        const { key, state } = await readState();
+        await writeState(key, state);
+        const created = await options.storage.getItem(VAULT_BLOB);
+        if (!created) {
+          throw new VaultKeyLossError();
+        }
+        return created;
+      }
+      return blob;
+    },
+
+    async restoreBackup(blob) {
+      const key = await loadOrCreateVaultKey(options.keyStore, { createIfMissing: false });
+      try {
+        const parsed: unknown = JSON.parse(await decryptVaultPayload(key, blob));
+        if (!parsed || typeof parsed !== 'object') {
+          throw new VaultKeyLossError();
+        }
+      } catch (error) {
+        if (error instanceof VaultKeyLossError) {
+          throw error;
+        }
+        throw new VaultKeyLossError();
+      }
+      await options.storage.setItem(VAULT_BLOB, blob);
+      await readState();
     },
 
     async dumpStorage() {

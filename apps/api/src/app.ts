@@ -3,6 +3,9 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import {
   billingConfigFromValues,
   checkHealth,
+  CLIENT_OUTDATED_MESSAGE,
+  CLIENT_VERSION_HEADER,
+  isClientVersionSupported,
   parseVersionedRecord,
   RecordRejectedError,
   suggestedProPriceUsd,
@@ -48,6 +51,8 @@ import { createMarketService, type MarketService } from './market/service.ts';
 import { createMockIapAdapter } from './billing/iap.ts';
 import { registerBillingRoutes } from './billing/routes.ts';
 import { createBillingService, type BillingService } from './billing/service.ts';
+import { registerLegalRoutes } from './legal/routes.ts';
+import { createLegalService, type LegalService } from './legal/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -70,6 +75,7 @@ export type AppDeps = HealthDeps & {
   marketplacePhotosEnabled?: boolean;
   billing?: BillingService;
   billingConfig?: BillingConfig;
+  legal?: LegalService;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -80,6 +86,15 @@ export type AppDeps = HealthDeps & {
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, bodyLimit: 12_000_000 });
+  app.addHook('onRequest', async (request, reply) => {
+    if (request.url.startsWith('/health')) {
+      return;
+    }
+    const header = request.headers[CLIENT_VERSION_HEADER];
+    if (typeof header === 'string' && header.length > 0 && !isClientVersionSupported(header)) {
+      return reply.code(426).send({ error: CLIENT_OUTDATED_MESSAGE });
+    }
+  });
   if (deps.authSecret) {
     await app.register(cookie, { secret: deps.authSecret });
   } else {
@@ -321,6 +336,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     billing.deleteByOwner(userId);
   };
   await registerBillingRoutes(app, billing);
+  const legal = deps.legal ?? createLegalService(identity);
+  const purgeBilling = purgePersonal.run;
+  purgePersonal.run = (userId) => {
+    purgeBilling?.(userId);
+    legal.deleteByOwner(userId);
+  };
+  await registerLegalRoutes(app, legal);
 
   app.get('/health', async (_request, reply) => {
     const result = await checkHealth(deps);

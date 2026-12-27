@@ -127,18 +127,21 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
       <View style={{ alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.sm }}>
+        <AppText tokens={tokens} size="sm" weight="semibold">
+          {t('educationWarning')}
+        </AppText>
         <View
           accessibilityLabel={t('profilePhoto')}
           style={{
             width: 96,
             height: 96,
             borderRadius: 48,
-            backgroundColor: tokens.accentSoft,
+            backgroundColor: tokens.badgeBg,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <AppText tokens={tokens} weight="semibold">
+          <AppText tokens={tokens} weight="semibold" style={{ color: tokens.badgeText }}>
             {t('photoPlaceholder')}
           </AppText>
         </View>
@@ -295,10 +298,10 @@ function Chip({ tokens, label, accent }: { tokens: ThemeTokens; label: string; a
         borderRadius: radius.pill,
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.xs,
-        backgroundColor: accent ? tokens.selectedBg : tokens.surfaceMuted,
+        backgroundColor: accent ? tokens.badgeBg : tokens.surfaceMuted,
       }}
     >
-      <AppText tokens={tokens} size="sm" weight="semibold">
+      <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: accent ? tokens.badgeText : tokens.text }}>
         {label}
       </AppText>
     </View>

@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { restoreSession } from '@/auth/session';
+import { peekLegalAccepted, readLegalAccepted } from '@/auth/legal-consent';
 import { AppShell } from '@/components/shell/app-shell';
 import { AppText } from '@/components/ui/app-text';
 import { AuthScreen } from '@/screens/auth-screen';
+import { LegalScreen } from '@/screens/legal-screen';
 import { OnboardingScreen } from '@/screens/onboarding-screen';
 import { useAppStore } from '@/state/app-store';
 import { useAppTheme } from '@/theme/use-app-theme';
@@ -18,14 +20,21 @@ export default function IndexScreen() {
   const setAuthenticated = useAppStore((state) => state.setAuthenticated);
   const setProfile = useAppStore((state) => state.setProfile);
   const [checking, setChecking] = useState(!authenticated);
+  const [legalAccepted, setLegalAccepted] = useState(peekLegalAccepted);
+  const [legalReady, setLegalReady] = useState(peekLegalAccepted);
 
   useEffect(() => {
-    if (authenticated) {
-      setChecking(false);
-      return;
-    }
     let cancelled = false;
     async function restore() {
+      const accepted = await readLegalAccepted();
+      if (!cancelled) {
+        setLegalAccepted(accepted);
+        setLegalReady(true);
+      }
+      if (authenticated) {
+        if (!cancelled) setChecking(false);
+        return;
+      }
       const profile = await restoreSession();
       if (cancelled) return;
       if (profile) {
@@ -43,7 +52,7 @@ export default function IndexScreen() {
   if (!onboardingComplete) {
     return <OnboardingScreen tokens={tokens} />;
   }
-  if (checking) {
+  if (checking || !legalReady) {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg, justifyContent: 'center', padding: 24 }}>
         <AppText tokens={tokens}>{t('authLoading')}</AppText>
@@ -52,6 +61,9 @@ export default function IndexScreen() {
   }
   if (!authenticated) {
     return <AuthScreen tokens={tokens} />;
+  }
+  if (!legalAccepted) {
+    return <LegalScreen tokens={tokens} onAccepted={() => setLegalAccepted(true)} />;
   }
   return <AppShell />;
 }

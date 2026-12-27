@@ -89,12 +89,12 @@ export function DrawerMenu({ tokens }: { tokens: ThemeTokens }) {
                   width: 56,
                   height: 56,
                   borderRadius: 28,
-                  backgroundColor: tokens.accentSoft,
+                  backgroundColor: tokens.badgeBg,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <AppText tokens={tokens} size="sm" weight="semibold">
+                <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.badgeText }}>
                   {t('photoPlaceholder')}
                 </AppText>
               </View>

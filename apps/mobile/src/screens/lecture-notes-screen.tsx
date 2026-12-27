@@ -404,7 +404,7 @@ export function LectureNotesScreen({ tokens }: { tokens: ThemeTokens }) {
 
 function KindChip({ tokens, kind, label }: { tokens: ThemeTokens; kind: StudyItemKind; label: string }) {
   const backgroundColor =
-    kind === 'kritik' ? tokens.warningBg : kind === 'klinik_ipucu' ? tokens.accentSoft : tokens.surfaceMuted;
+    kind === 'kritik' ? tokens.criticalBg : kind === 'klinik_ipucu' ? tokens.badgeBg : tokens.infoBg;
   return (
     <View
       style={{
@@ -416,7 +416,14 @@ function KindChip({ tokens, kind, label }: { tokens: ThemeTokens; kind: StudyIte
         justifyContent: 'center',
       }}
     >
-      <AppText tokens={tokens} size="xs" weight="semibold">
+      <AppText
+        tokens={tokens}
+        size="xs"
+        weight="semibold"
+        style={{
+          color: kind === 'kritik' ? tokens.criticalText : kind === 'klinik_ipucu' ? tokens.badgeText : tokens.infoText,
+        }}
+      >
         {label}
       </AppText>
     </View>

@@ -15,6 +15,7 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
+import { keepDraft, latestDraft } from '@/vault/drafts';
 
 type CaseListItem = {
   id: string;
@@ -98,6 +99,9 @@ export function CasesScreen({ tokens }: { tokens: ThemeTokens }) {
 
   useEffect(() => {
     mounted.current = true;
+    void latestDraft('comment').then((body) => {
+      if (mounted.current && body) setDraftText(body);
+    });
     return () => {
       mounted.current = false;
     };
@@ -200,16 +204,22 @@ export function CasesScreen({ tokens }: { tokens: ThemeTokens }) {
       setMessage(t('caseNeedTag'));
       return;
     }
-    const response = await apiFetch(`/cases/${session.caseId}/comments`, {
-      method: 'POST',
-      body: JSON.stringify({ schema_version: 1, text: draftText, tag: draftTag }),
-    });
-    if (!response.ok) {
-      setMessage(t('caseNeedTag'));
-      return;
+    try {
+      const response = await apiFetch(`/cases/${session.caseId}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ schema_version: 1, text: draftText, tag: draftTag }),
+      });
+      if (!response.ok) {
+        await keepDraft('comment', draftText);
+        setMessage(t('draftKept'));
+        return;
+      }
+      setDraftText('');
+      await loadComments(session.caseId, filter);
+    } catch {
+      await keepDraft('comment', draftText);
+      setMessage(t('draftKept'));
     }
-    setDraftText('');
-    await loadComments(session.caseId, filter);
   }
 
   async function shareCase() {
@@ -313,13 +323,13 @@ export function CasesScreen({ tokens }: { tokens: ThemeTokens }) {
             <View
               style={{
                 alignSelf: 'flex-start',
-                backgroundColor: tokens.accentSoft,
+                backgroundColor: tokens.badgeBg,
                 borderRadius: radius.pill,
                 paddingHorizontal: spacing.md,
                 paddingVertical: spacing.xs,
               }}
             >
-              <AppText tokens={tokens} size="sm" weight="semibold">
+              <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.badgeText }}>
                 {t('caseFictionalApproved')}
               </AppText>
             </View>
@@ -376,7 +386,7 @@ export function CasesScreen({ tokens }: { tokens: ThemeTokens }) {
                       minHeight: touchTarget,
                       borderRadius: radius.lg,
                       borderWidth: 1,
-                      borderColor: on ? tokens.accent : tokens.border,
+                      borderColor: on ? tokens.accentFill : tokens.border,
                       backgroundColor: on ? tokens.selectedBg : tokens.surface,
                       paddingHorizontal: spacing.md,
                       flexDirection: 'row',
@@ -390,8 +400,8 @@ export function CasesScreen({ tokens }: { tokens: ThemeTokens }) {
                         height: 22,
                         borderRadius: 6,
                         borderWidth: 1,
-                        borderColor: on ? tokens.accent : tokens.border,
-                        backgroundColor: on ? tokens.accent : tokens.surface,
+                        borderColor: on ? tokens.accentFill : tokens.muted,
+                        backgroundColor: on ? tokens.accentFill : tokens.surface,
                       }}
                     />
                     <AppText tokens={tokens}>{choice.label}</AppText>

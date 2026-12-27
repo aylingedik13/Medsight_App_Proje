@@ -3,7 +3,7 @@ import { Text, type TextProps, type TextStyle } from 'react-native';
 
 type Props = TextProps & {
   tokens: ThemeTokens;
-  tone?: 'text' | 'muted' | 'accent' | 'danger' | 'inverse';
+  tone?: 'text' | 'muted' | 'accent' | 'danger' | 'inverse' | 'fill' | 'outline';
   size?: keyof typeof typography.size;
   weight?: 'regular' | 'medium' | 'semibold' | 'bold';
   tabular?: boolean;
@@ -33,8 +33,12 @@ export function AppText({
         : tone === 'danger'
           ? tokens.danger
           : tone === 'inverse'
-            ? tokens.accentText
-            : tokens.text;
+            ? tokens.overlayText
+            : tone === 'fill'
+              ? tokens.accentFillText
+              : tone === 'outline'
+                ? tokens.outlineText
+                : tokens.text;
 
   const textStyle: TextStyle = {
     color,

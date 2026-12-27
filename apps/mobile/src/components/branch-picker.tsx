@@ -233,14 +233,32 @@ function Choice({
       style={{
         minHeight: touchTarget,
         borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: selected ? tokens.accent : tokens.border,
-        backgroundColor: selected ? tokens.selectedBg : tokens.surface,
-        justifyContent: 'center',
+        backgroundColor: tokens.surface,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
         paddingHorizontal: spacing.md,
       }}
     >
-      <AppText tokens={tokens}>{selected ? `${label} · ✓` : label}</AppText>
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 6,
+          borderWidth: 1,
+          borderColor: selected ? tokens.accentFill : tokens.muted,
+          backgroundColor: selected ? tokens.accentFill : tokens.surface,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {selected ? (
+          <AppText tokens={tokens} size="xs" weight="bold" tone="fill">
+            ✓
+          </AppText>
+        ) : null}
+      </View>
+      <AppText tokens={tokens}>{label}</AppText>
     </Pressable>
   );
 }

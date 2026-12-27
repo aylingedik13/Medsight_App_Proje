@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { Platform, useWindowDimensions } from 'react-native';
 
 import IndexScreen from '../app/index';
+import { writeLegalAccepted } from '../auth/legal-consent';
 import { useAppStore } from '../state/app-store';
 import { pickListingCamera, pickListingGallery } from '../upload/listing-photo';
 
@@ -95,6 +96,7 @@ function resetStore() {
     authenticated: true,
     profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
   });
+  void writeLegalAccepted(true);
 }
 
 describe('Faz 01 kabuk', () => {
@@ -1876,5 +1878,66 @@ describe('Faz 19 ilan fotoğraf izni', () => {
     expect(mockedPickCamera).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByText('Devam et'));
     expect(await screen.findByText('Ayarlara git')).toBeTruthy();
+  });
+});
+
+describe('Faz 21 yayın', () => {
+  beforeEach(() => {
+    cleanup();
+    resetStore();
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/sigi/articles')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            items: [
+              {
+                schema_version: 1,
+                id: 'src-heart-chambers',
+                title: 'Kalp odacıkları eğitim notu',
+                journal: 'MEDSIGHT izinli katalog',
+                year: 2019,
+                language: 'tr',
+                license: 'cc-by',
+                excerpt: 'Kalp dört odacıktan oluşur.',
+                url: 'https://example.edu/medsight/heart-chambers',
+                inPool: true,
+                translationSummary: false,
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('makaleler ekranı kaynaklı kart ve özet düğmesini gösterir', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'articles' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Kalp odacıkları eğitim notu')).toBeTruthy();
+    expect(screen.getByText('Havuzda')).toBeTruthy();
+    expect(screen.getByText('Özetle')).toBeTruthy();
+    expect(screen.getByText('Notlarıma ekle')).toBeTruthy();
+    expect(screen.getByLabelText('Makale, konu veya yazar ara')).toBeTruthy();
+  });
+
+  it('yasal metinler hukukçu onayı bekler', async () => {
+    await writeLegalAccepted(false);
+    useAppStore.setState({ onboardingComplete: true, authenticated: true });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Yasal metinler')).toBeTruthy();
+    expect(screen.getByText(/hukukçu onayını bekliyor/)).toBeTruthy();
+    expect(screen.getByText('Aydınlatma metni')).toBeTruthy();
+    expect(screen.getByText('Açık rıza')).toBeTruthy();
+    expect(screen.getByText('Kullanım koşulları')).toBeTruthy();
   });
 });

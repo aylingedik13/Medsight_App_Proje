@@ -301,7 +301,7 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
         ))}
         <View
           style={{
-            backgroundColor: tokens.accentSoft,
+            backgroundColor: tokens.badgeBg,
             borderRadius: radius.pill,
             paddingHorizontal: spacing.md,
             minHeight: touchTarget,
@@ -310,10 +310,10 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
             gap: spacing.sm,
           }}
         >
-          <AppText tokens={tokens} tone="accent">
+          <AppText tokens={tokens} style={{ color: tokens.badgeText }}>
             🔒
           </AppText>
-          <AppText tokens={tokens} size="sm" tone="accent" weight="semibold">
+          <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.badgeText }}>
             {Platform.OS === 'web' ? t('vaultWebBanner') : t('vaultBanner')}
           </AppText>
         </View>
@@ -416,12 +416,12 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
           width: 56,
           height: 56,
           borderRadius: 28,
-          backgroundColor: tokens.accent,
+          backgroundColor: tokens.accentFill,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <AppText tokens={tokens} size="xl" weight="bold" tone="inverse">
+        <AppText tokens={tokens} size="xl" weight="bold" tone="fill">
           +
         </AppText>
       </Pressable>
@@ -462,14 +462,14 @@ function NoteCard({
           <View
             key={tag}
             style={{
-              backgroundColor: tag === 'shift' ? tokens.accentSoft : tokens.surfaceMuted,
+              backgroundColor: tag === 'shift' ? tokens.badgeBg : tokens.surfaceMuted,
               borderRadius: radius.pill,
               paddingHorizontal: spacing.md,
               minHeight: 28,
               justifyContent: 'center',
             }}
           >
-            <AppText tokens={tokens} size="xs" weight="semibold">
+            <AppText tokens={tokens} size="xs" weight="semibold" style={{ color: tag === 'shift' ? tokens.badgeText : tokens.text }}>
               {t(tagKey[tag])}
             </AppText>
           </View>

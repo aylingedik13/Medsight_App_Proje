@@ -21,9 +21,9 @@ export function AppButton({
   style,
 }: Props) {
   const backgroundColor =
-    variant === 'primary' ? tokens.accent : variant === 'secondary' ? tokens.surface : 'transparent';
-  const borderColor = variant === 'ghost' ? 'transparent' : tokens.border;
-  const textTone = variant === 'primary' ? 'inverse' : variant === 'ghost' ? 'accent' : 'text';
+    variant === 'primary' ? tokens.accentFill : variant === 'secondary' ? tokens.surface : 'transparent';
+  const borderColor = variant === 'ghost' ? 'transparent' : variant === 'secondary' ? tokens.outlineBorder : tokens.accentFill;
+  const textTone = variant === 'primary' ? 'fill' : variant === 'ghost' ? 'accent' : 'outline';
 
   return (
     <Pressable
@@ -36,7 +36,7 @@ export function AppButton({
           minWidth: touchTarget,
           paddingHorizontal: 16,
           paddingVertical: 10,
-          borderRadius: radius.md,
+          borderRadius: radius.pill,
           borderWidth: 1,
           borderColor,
           backgroundColor,

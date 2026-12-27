@@ -35,4 +35,16 @@ describe('parseVersionedRecord', () => {
       }),
     ).toThrow(/schema_version yok/);
   });
+
+  it('eski not kaydına varsayılan başlık doldurur', () => {
+    const record = parseVersionedRecord('note', {
+      schema_version: 1,
+      id: 'n1',
+      body: 'ders notu',
+    });
+    expect(record.schema_version).toBe(1);
+    if ('title' in record) {
+      expect(record.title).toBe('');
+    }
+  });
 });

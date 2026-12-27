@@ -208,7 +208,12 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
         }}
       >
         <View style={{ position: 'absolute', right: spacing.md, top: spacing.md, gap: spacing.sm }}>
-          <ToolButton tokens={tokens} label={t('anatomyAddNote')} onPress={() => setSelectedPinId(pins[0]?.id ?? null)} />
+          <ToolButton
+            tokens={tokens}
+            label={t('anatomyAddNote')}
+            selected
+            onPress={() => setSelectedPinId(pins[0]?.id ?? null)}
+          />
           <ToolButton
             tokens={tokens}
             label={t('anatomyZoomIn')}
@@ -340,11 +345,11 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
               borderRadius: radius.pill,
               borderWidth: 1,
               borderColor: tokens.accent,
-              backgroundColor: layer.visible ? tokens.accentSoft : tokens.surface,
+              backgroundColor: layer.visible ? tokens.badgeBg : tokens.surface,
               justifyContent: 'center',
             }}
           >
-            <AppText tokens={tokens} size="sm">
+            <AppText tokens={tokens} size="sm" style={{ color: layer.visible ? tokens.badgeText : tokens.text }}>
               {layer.visible ? '◉' : '○'} {t(layerLabelKey[layer.id])}
             </AppText>
           </Pressable>
@@ -396,27 +401,30 @@ function ToolButton({
   tokens,
   label,
   onPress,
+  selected = false,
 }: {
   tokens: ThemeTokens;
   label: string;
   onPress: () => void;
+  selected?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ selected }}
       onPress={onPress}
       style={{
         minWidth: touchTarget,
         minHeight: touchTarget,
         borderRadius: radius.md,
-        backgroundColor: tokens.accent,
+        backgroundColor: selected ? tokens.accentFill : tokens.surfaceMuted,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: spacing.sm,
       }}
     >
-      <AppText tokens={tokens} size="sm" tone="inverse">
+      <AppText tokens={tokens} size="sm" tone={selected ? 'fill' : 'text'}>
         {label}
       </AppText>
     </Pressable>

@@ -50,4 +50,5 @@ export type AppRoute =
   | 'settings'
   | 'pool'
   | 'billing'
+  | 'legal'
   | DrawerItemId;

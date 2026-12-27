@@ -23,6 +23,20 @@ function sendError(error: unknown): { status: number; body: { error: string } } 
 }
 
 export async function registerSigiRoutes(app: FastifyInstance, sigi: SigiService) {
+  app.get('/sigi/articles', async (request, reply) => {
+    try {
+      const query = request.query as { q?: string; filter?: string; locale?: string };
+      return sigi.listArticles(bearer(request), {
+        ...(query.q ? { q: query.q } : {}),
+        ...(query.filter ? { filter: query.filter } : {}),
+        locale: query.locale === 'en' ? 'en' : 'tr',
+      });
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
   app.get('/sigi/quota', async (request, reply) => {
     try {
       return sigi.quota(bearer(request));

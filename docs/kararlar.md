@@ -118,3 +118,9 @@
 | 2026-12-27 | 20 | Uygulama içi satın alma yerelde mock belgedir. İptal dönem sonunda, iade hemen Pro kapatır; kullanıcı verisi silinmez | teknoloji.md mock kuralı ve mağaza kuralları |
 | 2026-12-27 | 20 | Önerilen fiyat: aylık maliyet / aktif kullanıcı × (1 + mağaza komisyonu + pay). Pro kotaları açık konudur; sayılar yapılandırmadan gelir | Maliyet kuralı |
 | 2026-12-27 | 20 | Docker yokken abonelik bellek deposundadır. Şema `0017_billing` ile durur. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 20 mobil adımı |
+| 2026-12-27 | 21 | Aydınlatma, açık rıza ve kullanım koşulları uygulamada gösterilir; hukukçu onayı gelmeden yayın metni sayılmaz | Faz 21 yasal madde; onay bu makinede alınamaz |
+| 2026-12-27 | 21 | İstemci `x-medsight-client` sürümünü gönderir; `1.0.0` altı 426 alır. Sağlık kontrolü eski istemcide de açık kalır | Eski istemci uç durumu |
+| 2026-12-27 | 21 | Kasa yedeği şifreli blob olarak alınır ve aynı cihaz anahtarıyla geri yüklenir. Anahtar yedeğe yazılmaz | Yedekten geri dönüş tatbikatı |
+| 2026-12-27 | 21 | Makaleler ekranı onaylı genel havuz kayıtlarını listeler. Görseller yerleşim içindir; bölüm seçimi iki kademeli karar durur | Açık tema karşılaştırması ve Faz 02 kararı |
+| 2026-12-27 | 21 | Zaman aşımında vaka yorumu, ilan metni ve mesaj şifreli taslakta kalır. Eski `schema_version: 1` kayıtlara varsayılan başlık doldurulur | Faz 21 taslak ve göç maddeleri |
+| 2026-12-27 | 21 | Koyu temada zemin lacivert kalır. Dolgu düğmeleri ve seçili çipler yeşil, yazı açık; bağlantı ve çerçeve için açık teal ayrı durur. Sponsor ve klinik etiketler amber, kırmızı ve mavi ton kullanır | Koyu tema görselleri ve WCAG AA kontrast |

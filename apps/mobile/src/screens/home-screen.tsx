@@ -26,6 +26,7 @@ import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
 import { pickAndPrepare } from '@/upload/pick-and-prepare';
+import { keepDraft } from '@/vault/drafts';
 import {
   BlockScreen,
   ListingComposer,
@@ -198,7 +199,7 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
                   paddingHorizontal: spacing.lg,
                   borderRadius: radius.pill,
                   borderWidth: 1,
-                  borderColor: tokens.border,
+                  borderColor: selected ? tokens.chipSelectedBg : tokens.border,
                   backgroundColor: selected ? tokens.chipSelectedBg : tokens.chipBg,
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -783,11 +784,15 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
       setMessage(t('feedNeedAuth'));
       return false;
     }
-    const response = await apiFetch(path, {
-      method: 'POST',
-      ...(payload ? { body: JSON.stringify(payload) } : {}),
-    });
-    return response.ok;
+    try {
+      const response = await apiFetch(path, {
+        method: 'POST',
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
   }
 
   async function reveal(post: FeedPostView) {
@@ -889,9 +894,10 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
             void act(`/feed/posts/${item.id}/comments`, {
               schema_version: 1,
               text: commentDrafts[item.id] ?? '',
-            }).then((ok) => {
+            }).then(async (ok) => {
               if (!ok) {
-                setMessage(t('feedPublishFailed'));
+                await keepDraft('comment', commentDrafts[item.id] ?? '');
+                setMessage(t('draftKept'));
                 return;
               }
               setCommentDrafts((current) => ({ ...current, [item.id]: '' }));
@@ -1020,12 +1026,12 @@ function FeedCard({
             width: 44,
             height: 44,
             borderRadius: 22,
-            backgroundColor: tokens.accentSoft,
+            backgroundColor: tokens.badgeBg,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <AppText tokens={tokens} size="sm" weight="semibold">
+          <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.badgeText }}>
             {initials}
           </AppText>
         </View>

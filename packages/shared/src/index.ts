@@ -5,8 +5,27 @@ export {
   schemaVersionSchema,
 } from './schema-version.ts';
 export {
+  CLIENT_OUTDATED_MESSAGE,
+  CLIENT_VERSION,
+  CLIENT_VERSION_HEADER,
+  MIN_CLIENT_VERSION,
+  compareClientVersions,
+  isClientVersionSupported,
+} from './client-version.ts';
+export {
+  LEGAL_LAWYER_APPROVED,
+  legalConsentSchema,
+  legalDocumentIds,
+  legalStatusSchema,
+  legalTexts,
+} from './legal.ts';
+export type { LegalConsentInput, LegalDocumentId, LegalStatus } from './legal.ts';
+export { articleFilterIds, articleItemSchema, articleListSchema } from './articles.ts';
+export type { ArticleFilterId, ArticleItem, ArticleList } from './articles.ts';
+export {
   RecordRejectedError,
   caseRecordSchema,
+  migrateVersionedRecord,
   noteRecordSchema,
   parseVersionedRecord,
   recordKindSchema,

@@ -12,10 +12,17 @@ const textPairs: Array<[keyof typeof themeTokens.light, keyof typeof themeTokens
   ['muted', 'bg'],
   ['accent', 'bg'],
   ['accentText', 'accent'],
+  ['accentFillText', 'accentFill'],
   ['selectedText', 'selectedBg'],
+  ['badgeText', 'badgeBg'],
+  ['bubbleText', 'bubbleBg'],
   ['chipText', 'chipBg'],
   ['chipSelectedText', 'chipSelectedBg'],
+  ['outlineText', 'bg'],
   ['warningText', 'warningBg'],
+  ['criticalText', 'criticalBg'],
+  ['infoText', 'infoBg'],
+  ['overlayText', 'overlay'],
   ['sensitiveText', 'sensitiveBg'],
 ];
 

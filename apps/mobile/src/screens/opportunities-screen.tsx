@@ -5,6 +5,8 @@ import { FlatList, Linking, View } from 'react-native';
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
+import { Pill } from '@/components/ui/pill';
+import { ScreenHeader } from '@/components/ui/screen-header';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { nextPermission, type RadarPermission } from '@/radar/permissions';
@@ -111,6 +113,7 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
   if (status !== 'ready' && status !== 'empty') {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg }}>
+        <ScreenHeader tokens={tokens} title={t('opportunities')} />
         <ScreenState tokens={tokens} status={status} onRetry={() => void load()} />
         {message ? (
           <AppText tokens={tokens} style={{ padding: spacing.lg }}>
@@ -122,6 +125,8 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
   }
 
   return (
+    <View style={{ flex: 1, backgroundColor: tokens.bg }}>
+      <ScreenHeader tokens={tokens} title={t('opportunities')} />
     <FlatList
       data={items}
       keyExtractor={(item) => item.id}
@@ -129,9 +134,6 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
       contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
       ListHeaderComponent={
         <View style={{ gap: spacing.md }}>
-          <AppText tokens={tokens} size="lg" weight="bold">
-            {t('opportunities')}
-          </AppText>
           <View style={{ padding: spacing.md, borderRadius: radius.md, backgroundColor: tokens.warningBg }}>
             <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.warningText }}>
               {t('educationWarning')}
@@ -160,7 +162,16 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
         cursor ? <AppButton tokens={tokens} variant="secondary" label={t('feedLoadMore')} onPress={() => void load(cursor)} /> : undefined
       }
       renderItem={({ item }) => (
-        <View style={{ backgroundColor: tokens.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm }}>
+        <View
+          style={{
+            backgroundColor: tokens.surface,
+            borderRadius: radius.lg,
+            padding: spacing.md,
+            gap: spacing.sm,
+            borderWidth: 1,
+            borderColor: tokens.border,
+          }}
+        >
           <AppText tokens={tokens} weight="semibold">
             {item.title}
           </AppText>
@@ -169,20 +180,15 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
           </AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {item.sponsored && item.labeledSponsored ? (
-              <AppText tokens={tokens} size="sm" weight="semibold">
-                {t('radarSponsored')}
-              </AppText>
+              <Pill tokens={tokens} label={t('radarSponsored')} tone="warning" />
             ) : (
-              <AppText tokens={tokens} size="sm" weight="semibold">
-                {t('radarVerified')}
-              </AppText>
+              <Pill tokens={tokens} label={t('radarVerified')} tone="accent" />
             )}
-            <AppText tokens={tokens} size="sm">
-              {item.scope === 'yurt_ici' ? t('oppScopeDomestic') : t('oppScopeAbroad')}
-            </AppText>
-            <AppText tokens={tokens} size="sm">
-              {item.kind === 'burs' ? t('oppKindBurs') : item.kind === 'staj' ? t('oppKindStaj') : t('oppKindKonferans')}
-            </AppText>
+            <Pill tokens={tokens} label={item.scope === 'yurt_ici' ? t('oppScopeDomestic') : t('oppScopeAbroad')} />
+            <Pill
+              tokens={tokens}
+              label={item.kind === 'burs' ? t('oppKindBurs') : item.kind === 'staj' ? t('oppKindStaj') : t('oppKindKonferans')}
+            />
           </View>
           <AppText tokens={tokens} size="sm">
             {t('oppDeadline')}: {item.deadlineLabel}
@@ -193,11 +199,24 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
             </AppText>
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            <AppButton tokens={tokens} variant="secondary" label={t('oppAddCalendar')} onPress={() => void addCalendar(item)} />
-            <AppButton tokens={tokens} variant="secondary" label={t('radarOpenSource')} onPress={() => void Linking.openURL(item.sourceUrl)} />
+            <AppButton
+              tokens={tokens}
+              variant="secondary"
+              label={t('oppAddCalendar')}
+              onPress={() => void addCalendar(item)}
+              style={{ flex: 1, borderRadius: radius.pill }}
+            />
+            <AppButton
+              tokens={tokens}
+              variant="secondary"
+              label={t('radarOpenSource')}
+              onPress={() => void Linking.openURL(item.sourceUrl)}
+              style={{ flex: 1, borderRadius: radius.pill }}
+            />
           </View>
         </View>
       )}
     />
+    </View>
   );
 }

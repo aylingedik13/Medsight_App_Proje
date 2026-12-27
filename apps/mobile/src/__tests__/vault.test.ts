@@ -81,4 +81,18 @@ describe('şifreli not kasası', () => {
     expect(cached?.body).toBe('önbellekteki slayt özeti');
     expect(await vault.containsPlaintext(['önbellekteki slayt özeti'])).toBe(false);
   });
+
+  it('şifreli yedek geri yüklenince notlar döner', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    await vault.upsert({ body: 'yedeklenecek nöbet notu' });
+    const backup = await vault.exportBackup();
+    expect(backup).not.toContain('yedeklenecek nöbet notu');
+    await vault.upsert({ body: 'sonradan yazılan not' });
+    await vault.restoreBackup(backup);
+    const listed = await vault.list();
+    expect(listed.some((note) => note.body === 'yedeklenecek nöbet notu')).toBe(true);
+    expect(listed.some((note) => note.body === 'sonradan yazılan not')).toBe(false);
+  });
 });

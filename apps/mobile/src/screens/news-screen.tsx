@@ -12,6 +12,8 @@ import { FlatList, Linking, Pressable, View } from 'react-native';
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
+import { Pill } from '@/components/ui/pill';
+import { ScreenHeader } from '@/components/ui/screen-header';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { nextPermission, type RadarPermission } from '@/radar/permissions';
@@ -108,6 +110,7 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
   if (status !== 'ready' && status !== 'empty') {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg }}>
+        <ScreenHeader tokens={tokens} title={t('news')} />
         <ScreenState tokens={tokens} status={status} onRetry={() => void load()} />
         {message ? (
           <AppText tokens={tokens} style={{ padding: spacing.lg }}>
@@ -119,6 +122,8 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
   }
 
   return (
+    <View style={{ flex: 1, backgroundColor: tokens.bg }}>
+      <ScreenHeader tokens={tokens} title={t('news')} />
     <FlatList
       data={items}
       keyExtractor={(item) => item.id}
@@ -126,9 +131,6 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
       contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
       ListHeaderComponent={
         <View style={{ gap: spacing.md }}>
-          <AppText tokens={tokens} size="lg" weight="bold">
-            {t('news')}
-          </AppText>
           <View style={{ padding: spacing.md, borderRadius: radius.md, backgroundColor: tokens.warningBg }}>
             <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.warningText }}>
               {t('educationWarning')}
@@ -149,7 +151,7 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
                   justifyContent: 'center',
                   backgroundColor: filter === item ? tokens.chipSelectedBg : tokens.chipBg,
                   borderWidth: 1,
-                  borderColor: tokens.border,
+                  borderColor: filter === item ? tokens.chipSelectedBg : tokens.border,
                 }}
               >
                 <AppText tokens={tokens} style={{ color: filter === item ? tokens.chipSelectedText : tokens.chipText }}>
@@ -174,7 +176,9 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
                 backgroundColor: source === null ? tokens.chipSelectedBg : tokens.chipBg,
               }}
             >
-              <AppText tokens={tokens}>{t('newsFilterSourceAll')}</AppText>
+              <AppText tokens={tokens} style={{ color: source === null ? tokens.chipSelectedText : tokens.chipText }}>
+                {t('newsFilterSourceAll')}
+              </AppText>
             </Pressable>
             {sources.map((name) => (
               <Pressable
@@ -190,7 +194,9 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
                   backgroundColor: source === name ? tokens.chipSelectedBg : tokens.chipBg,
                 }}
               >
-                <AppText tokens={tokens}>{name}</AppText>
+                <AppText tokens={tokens} style={{ color: source === name ? tokens.chipSelectedText : tokens.chipText }}>
+                  {name}
+                </AppText>
               </Pressable>
             ))}
           </View>
@@ -225,30 +231,47 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
         cursor ? <AppButton tokens={tokens} variant="secondary" label={t('feedLoadMore')} onPress={() => void load(cursor)} /> : undefined
       }
       renderItem={({ item }) => (
-        <View style={{ backgroundColor: tokens.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs }}>
-          <AppText tokens={tokens} size="sm" tone="muted">
-            {item.sourceName} · {item.publishedLabel}
-          </AppText>
-          <AppText tokens={tokens} weight="semibold">
-            {item.title}
-          </AppText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {item.sponsored && item.labeledSponsored ? (
-              <AppText tokens={tokens} size="sm" weight="semibold">
-                {t('radarSponsored')}
-              </AppText>
-            ) : (
-              <AppText tokens={tokens} size="sm" weight="semibold">
-                {t('radarVerified')}
-              </AppText>
-            )}
-            <AppText tokens={tokens} size="sm">
-              {item.translationSummary ? t('radarLangEnSummary') : t('radarLangTr')}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={item.title}
+          onPress={() => void Linking.openURL(item.sourceUrl)}
+          style={{
+            backgroundColor: tokens.surface,
+            borderRadius: radius.lg,
+            padding: spacing.md,
+            gap: spacing.sm,
+            borderWidth: 1,
+            borderColor: tokens.border,
+            flexDirection: 'row',
+          }}
+        >
+          <View
+            style={{
+              width: 72,
+              height: 72,
+              borderRadius: radius.md,
+              backgroundColor: tokens.cardMedia,
+            }}
+          />
+          <View style={{ flex: 1, gap: spacing.xs }}>
+            <AppText tokens={tokens} size="sm" tone="muted">
+              {item.sourceName} · {item.publishedLabel}
             </AppText>
+            <AppText tokens={tokens} weight="semibold">
+              {item.title}
+            </AppText>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              {item.sponsored && item.labeledSponsored ? (
+                <Pill tokens={tokens} label={t('radarSponsored')} tone="warning" />
+              ) : (
+                <Pill tokens={tokens} label={t('radarVerified')} tone="accent" />
+              )}
+              <Pill tokens={tokens} label={item.translationSummary ? t('radarLangEnSummary') : t('radarLangTr')} />
+            </View>
           </View>
-          <AppButton tokens={tokens} variant="secondary" label={t('radarOpenSource')} onPress={() => void Linking.openURL(item.sourceUrl)} />
-        </View>
+        </Pressable>
       )}
     />
+    </View>
   );
 }

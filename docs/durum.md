@@ -1,5 +1,7 @@
 # Durum
 
+Faz 21 ana bölümü yerelde uygulandı: açık ve koyu tema ekranları görsellerle hizalandı, Makaleler yer tutucusu kalktı, yasal metinler hukukçu onayı bekleyerek gösterilir, şifreli kasa yedeği ve geri yükleme vardır, eski istemci sürümü reddedilir, zaman aşımında taslak korunur. Ek 1-6 bu turda yapılmadı. EAS, gerçek cihaz, hukukçu onayı ve canlı sağlayıcı paneli tavanı bu makinede doğrulanmaz.
+
 Faz 20 Pro, abonelik ve kota kuruldu: Free/Pro sunucuda doğrulanır, mock satın alma ve geri yükleme vardır, kota dolunca yükseltme yolu açılır, fiyat ve kota yapılandırmadan okunur. İstemci Pro iddiası reddedilir; abonelik bitince Pro kapanır, veri silinmez.
 
 Faz 19 pazar yeri kuruldu: kitap/ekipman ilanı, durum etiketi, güvenlik listesi, mesajlaşma, yasaklı ürün denetimi, whitelist indirim ve dış bağlantı uyarısı. Konum kullanılmaz. Yasaklı ürün test setindeki ilan yayınlanamaz.

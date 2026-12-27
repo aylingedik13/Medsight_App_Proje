@@ -535,16 +535,18 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
               borderWidth: 1,
               borderStyle: 'dashed',
               borderColor: tokens.accent,
-              backgroundColor: tokens.accentSoft,
+              backgroundColor: tokens.badgeBg,
               borderRadius: radius.lg,
               padding: spacing.md,
               gap: spacing.sm,
             }}
           >
-            <AppText tokens={tokens} weight="semibold">
+            <AppText tokens={tokens} weight="semibold" style={{ color: tokens.badgeText }}>
               {t('sigiAdminMode')}
             </AppText>
-            <AppText tokens={tokens}>{t('sigiAdminHint')}</AppText>
+            <AppText tokens={tokens} style={{ color: tokens.badgeText }}>
+              {t('sigiAdminHint')}
+            </AppText>
             <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
               <AppButton tokens={tokens} label={t('sigiUploadFile')} onPress={() => setAdminOpen(true)} />
               <AppButton tokens={tokens} variant="secondary" label={t('sigiPasteLink')} onPress={() => setAdminOpen(true)} />
@@ -620,16 +622,16 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
                     style={{
                       alignSelf: 'flex-end',
                       maxWidth: '80%',
-                      backgroundColor: tokens.overlay,
+                      backgroundColor: tokens.bubbleBg,
                       borderRadius: radius.lg,
                       padding: spacing.md,
                       gap: spacing.xs,
                     }}
                   >
-                    <AppText tokens={tokens} tone="inverse" weight="semibold">
+                    <AppText tokens={tokens} weight="semibold" style={{ color: tokens.bubbleText }}>
                       {candidate.filename}
                     </AppText>
-                    <AppText tokens={tokens} tone="inverse" size="sm">
+                    <AppText tokens={tokens} size="sm" style={{ color: tokens.bubbleText }}>
                       {candidate.sizeBytes ? `${(candidate.sizeBytes / 1_000_000).toFixed(1)} MB` : 'PDF'}
                       {candidate.pageCount ? ` · ${candidate.pageCount} sayfa` : ''}
                     </AppText>
@@ -639,14 +641,14 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
                   <View
                     style={{
                       alignSelf: 'flex-start',
-                      backgroundColor: tokens.accentSoft,
+                      backgroundColor: tokens.badgeBg,
                       borderRadius: radius.pill,
                       paddingHorizontal: spacing.sm,
                       minHeight: touchTarget,
                       justifyContent: 'center',
                     }}
                   >
-                    <AppText tokens={tokens} weight="semibold">
+                    <AppText tokens={tokens} weight="semibold" style={{ color: tokens.badgeText }}>
                       {t('sigiVerifyDone')}
                     </AppText>
                   </View>
@@ -683,12 +685,12 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
               style={{
                 alignSelf: 'flex-end',
                 maxWidth: '85%',
-                backgroundColor: tokens.overlay,
+                backgroundColor: tokens.bubbleBg,
                 borderRadius: radius.lg,
                 padding: spacing.md,
               }}
             >
-              <AppText tokens={tokens} tone="inverse">
+              <AppText tokens={tokens} style={{ color: tokens.bubbleText }}>
                 {turn.text}
               </AppText>
             </View>
@@ -707,14 +709,19 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
                   <View
                     style={{
                       alignSelf: 'flex-start',
-                      backgroundColor: section.badge === 'general' ? tokens.warningBg : tokens.accentSoft,
+                      backgroundColor: section.badge === 'general' ? tokens.warningBg : tokens.badgeBg,
                       borderRadius: radius.pill,
                       paddingHorizontal: spacing.sm,
                       minHeight: touchTarget,
                       justifyContent: 'center',
                     }}
                   >
-                    <AppText tokens={tokens} size="sm" weight="semibold">
+                    <AppText
+                      tokens={tokens}
+                      size="sm"
+                      weight="semibold"
+                      style={{ color: section.badge === 'general' ? tokens.warningText : tokens.badgeText }}
+                    >
                       {t(badgeKey[section.badge])}
                     </AppText>
                   </View>
@@ -1077,12 +1084,12 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
               minWidth: touchTarget,
               minHeight: touchTarget,
               borderRadius: 22,
-              backgroundColor: tokens.accent,
+              backgroundColor: tokens.accentFill,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <AppText tokens={tokens} tone="inverse">
+            <AppText tokens={tokens} tone="fill">
               →
             </AppText>
           </Pressable>

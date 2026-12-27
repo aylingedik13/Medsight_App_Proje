@@ -1,4 +1,4 @@
-import { publicProfileSchema, type PublicProfileDto } from '@medsight/shared';
+import { CLIENT_VERSION, CLIENT_VERSION_HEADER, publicProfileSchema, type PublicProfileDto } from '@medsight/shared';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
@@ -86,6 +86,7 @@ export async function apiFetch(path: string, init: RequestInit = {}, timeoutMs =
   if (token) {
     headers.set('authorization', `Bearer ${token}`);
   }
+  headers.set(CLIENT_VERSION_HEADER, CLIENT_VERSION);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
@@ -116,6 +117,7 @@ export async function apiFetch(path: string, init: RequestInit = {}, timeoutMs =
   if (nextToken) {
     retryHeaders.set('authorization', `Bearer ${nextToken}`);
   }
+  retryHeaders.set(CLIENT_VERSION_HEADER, CLIENT_VERSION);
   return fetch(`${apiBase}${path}`, {
     ...init,
     credentials: 'include',

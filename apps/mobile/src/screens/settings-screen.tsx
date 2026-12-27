@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { apiFetch, clearTokens, saveTokens } from '@/auth/session';
+import { getNotesVault } from '@/vault/runtime';
 import { BranchPicker } from '@/components/branch-picker';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
@@ -48,6 +49,8 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
+  const [backupBlob, setBackupBlob] = useState('');
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const [cost, setCost] = useState<{
     spentTodayUsd: number;
     spentMonthUsd: number;
@@ -286,6 +289,52 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
         </View>
       ) : null}
       <AppButton tokens={tokens} variant="secondary" label={t('billingOpen')} onPress={() => setRoute('billing')} />
+      <AppButton tokens={tokens} variant="secondary" label={t('legalOpen')} onPress={() => setRoute('legal')} />
+      <AppButton
+        tokens={tokens}
+        variant="secondary"
+        label={t('backupExport')}
+        onPress={() => {
+          void (async () => {
+            try {
+              const vault = await getNotesVault();
+              setBackupBlob(await vault.exportBackup());
+              setMessage(t('backupExported'));
+            } catch {
+              setError(t('backupFailed'));
+            }
+          })();
+        }}
+      />
+      {backupBlob ? (
+        <AppText tokens={tokens} size="sm" tone="muted">
+          {backupBlob.slice(0, 24)}…
+        </AppText>
+      ) : null}
+      <Field tokens={tokens} label={t('backupPaste')} value={backupBlob} onChange={setBackupBlob} />
+      {confirmRestore ? (
+        <>
+          <AppText tokens={tokens}>{t('backupRestoreConfirm')}</AppText>
+          <AppButton
+            tokens={tokens}
+            label={t('backupRestore')}
+            onPress={() => {
+              void (async () => {
+                try {
+                  const vault = await getNotesVault();
+                  await vault.restoreBackup(backupBlob);
+                  setConfirmRestore(false);
+                  setMessage(t('backupRestored'));
+                } catch {
+                  setError(t('backupFailed'));
+                }
+              })();
+            }}
+          />
+        </>
+      ) : (
+        <AppButton tokens={tokens} variant="secondary" label={t('backupRestore')} onPress={() => setConfirmRestore(true)} />
+      )}
       {status === 'loading' ? <AppText tokens={tokens}>{t('loading')}</AppText> : null}
       {status === 'offline' ? (
         <>
