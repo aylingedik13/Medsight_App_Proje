@@ -193,7 +193,7 @@ export function createFeedService(deps: {
     [DEMO_MERT.id, DEMO_MERT],
   ]);
 
-  if (deps.seedDemo !== false) {
+  if (deps.seedDemo === true) {
     seedDemoPosts();
   }
 
@@ -560,7 +560,7 @@ export function createFeedService(deps: {
 
   return {
     listFeed(accessToken: string | undefined, query: { chip?: string; cursor?: string; limit?: number }) {
-      const viewer = optionalUser(accessToken);
+      const viewer = requireUser(accessToken);
       const chip = query.chip ?? 'all';
       const limit = Math.min(Math.max(query.limit ?? FEED_PAGE_SIZE, 1), FEED_PAGE_SIZE);
       const all = visiblePosts(viewer, chip);
@@ -576,7 +576,7 @@ export function createFeedService(deps: {
     },
 
     listStories(accessToken: string | undefined) {
-      const viewer = optionalUser(accessToken);
+      const viewer = requireUser(accessToken);
       const { blockedIds, mutedIds } = hiddenSets(viewer?.id ?? null);
       const at = now();
       const items = [...stories.values()]

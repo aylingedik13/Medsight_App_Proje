@@ -87,6 +87,8 @@ export type AppDeps = HealthDeps & {
   opportunityScanPerDay?: 1 | 2 | 24;
   opportunityScanDailyCapUsd?: number;
   opportunityScanMonthlyCapUsd?: number;
+  appEnv?: 'development' | 'production';
+  seedDemo?: boolean;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -113,10 +115,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   }
 
   const billingConfig = deps.billingConfig ?? billingConfigFromValues({});
+  const appEnv = deps.appEnv ?? 'development';
   const cost =
     deps.cost ??
     createCostService({
-      appEnv: 'development',
+      appEnv,
       paidFeaturesEnabled: deps.paidFeaturesEnabled ?? false,
       capUsd: deps.capUsd ?? 5,
       quota: billingConfig.quota,
@@ -287,6 +290,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       faces,
       cost,
       audit,
+      seedDemo: deps.seedDemo ?? appEnv === 'development',
     });
   academicApprovedOf = (userId) => feed.isAcademicApproved(userId);
   const purgeRelief = purgePersonal.run;

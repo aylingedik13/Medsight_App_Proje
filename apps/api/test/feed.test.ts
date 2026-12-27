@@ -100,11 +100,58 @@ describe('Faz 14 sosyal akış', () => {
     });
   }
 
+  it('akış oturum ister ve yayın ortamında örnek gönderi üretmez', async () => {
+    const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter());
+    const production = await buildApp({
+      pingDatabase: async () => true,
+      pingRedis: async () => true,
+      identity,
+      appEnv: 'production',
+    });
+    apps.push(production);
+    const anonymous = await production.inject({ method: 'GET', url: '/feed' });
+    expect(anonymous.statusCode).toBe(401);
+    const registered = await production.inject({
+      method: 'POST',
+      url: '/auth/register/email',
+      payload: registerBody({ email: 'uretim@example.com', username: 'uretim_med' }),
+    });
+    const token = registered.json().tokens.accessToken as string;
+    const listed = await production.inject({
+      method: 'GET',
+      url: '/feed',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json().items.some((item: { author: { username: string } }) => item.author.username.startsWith('ornek_'))).toBe(
+      false,
+    );
+    const stories = await production.inject({ method: 'GET', url: '/feed/stories' });
+    expect(stories.statusCode).toBe(401);
+  });
+
+  it('geliştirmede örnek akış gönderileri oturumla görünür', async () => {
+    const { app, token } = await setup();
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/feed',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(listed.statusCode).toBe(200);
+    const names = listed.json().items.map((item: { author: { username: string } }) => item.author.username);
+    expect(names).toContain('ornek_hemsire');
+    expect(names).toContain('ornek_ogrenci');
+  });
+
   it('temiz gönderi yayınlanır ve akışta görünür', async () => {
     const { app, token } = await setup();
     const created = await publish(app, token);
     expect(created.statusCode).toBe(201);
-    const listed = await app.inject({ method: 'GET', url: '/feed?chip=article' });
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/feed?chip=article',
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(listed.statusCode).toBe(200);
     expect(listed.json().items.some((item: { title: string }) => item.title === 'Kalp döngüsü')).toBe(true);
   });
@@ -113,7 +160,11 @@ describe('Faz 14 sosyal akış', () => {
     const { app, token } = await setup();
     const created = await publish(app, token, { text: 'Hasta telefonu 05551234567' });
     expect(created.statusCode).toBe(422);
-    const listed = await app.inject({ method: 'GET', url: '/feed?chip=article' });
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/feed?chip=article',
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(listed.json().items.some((item: { text: string }) => item.text.includes('05551234567'))).toBe(false);
   });
 
@@ -128,7 +179,11 @@ describe('Faz 14 sosyal akış', () => {
       payload: { schema_version: 1, text: 'TCKN 10000000146' },
     });
     expect(edited.statusCode).toBe(422);
-    const listed = await app.inject({ method: 'GET', url: '/feed?chip=article' });
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/feed?chip=article',
+      headers: { authorization: `Bearer ${token}` },
+    });
     const item = listed.json().items.find((row: { id: string }) => row.id === id);
     expect(item.text).toBe('Eğitim amaçlı özet.');
   });
@@ -332,7 +387,18 @@ describe('Faz 14 sosyal akış', () => {
     });
     expect(created.statusCode).toBe(201);
     clock += STORY_TTL_MS;
-    const listed = await app.inject({ method: 'GET', url: '/feed/stories' });
+    const refreshed = await app.inject({
+      method: 'POST',
+      url: '/auth/login/email',
+      payload: { email: 'ayse@example.com', password: 'GucluParola1', deviceId: device },
+    });
+    const nextToken = refreshed.json().tokens.accessToken as string;
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/feed/stories',
+      headers: { authorization: `Bearer ${nextToken}` },
+    });
+    expect(listed.statusCode).toBe(200);
     expect(listed.json().stories).toHaveLength(0);
   });
 
@@ -404,7 +470,13 @@ describe('Faz 14 sosyal akış', () => {
       headers: { authorization: `Bearer ${token}` },
       payload: { schema_version: 1, targetType: 'post', targetId: id, category: 'pii' },
     });
-    const listed = await app.inject({ method: 'GET', url: '/feed?chip=article' });
+    const other = await secondUser(app);
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/feed?chip=article',
+      headers: { authorization: `Bearer ${other.token}` },
+    });
+    expect(listed.statusCode).toBe(200);
     expect(listed.json().items.some((item: { id: string }) => item.id === id)).toBe(false);
   });
 });

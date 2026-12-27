@@ -111,6 +111,7 @@ async function main(): Promise<void> {
     sigiDailyLimit: env.SIGI_DAILY_LIMIT,
     sigiAdminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
     marketplacePhotosEnabled: env.MARKETPLACE_PHOTOS_ENABLED,
+    appEnv: env.APP_ENV,
     billingConfig,
     opportunityScanStore:
       env.IDENTITY_STORE === 'postgres'
