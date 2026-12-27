@@ -126,3 +126,12 @@ Açık kritik bulgu yoktur.
 - [ ] Hukuki metinler (gizlilik, rıza, kullanım şartları) ve "uzman onaylı" etiketli içerik makine çevirisiyle otomatik başka dile çevrilmesin. Yalnızca insan ve uzman onayından geçen çeviri gösterilsin, yoksa orijinal dil ve bir bilgi notu çıksın.
 - [ ] Testler: dil değişince metinler değişiyor, eksik çeviri yedeğe düşüyor, Sigi seçilen dilde cevap veriyor (sahte yanıtla).
 - [ ] Dil sırası notu: önce TR ve EN tam destek. İlk genişleme adayları: İspanyolca, Arapça, Fransızca, Portekizce. Sonra: Hintçe, Çince, Rusça, Almanca, Endonezce. Her yeni dilde çeviri kalitesi, tıbbi terim doğruluğu ve ülkenin veri ve sağlık içeriği kuralları ayrıca kontrol edilir. Bu fazda yalnızca altyapı kurulur, yeni dil eklenmez.
+
+## Ek 6: Ayarlar ekranı düzeni
+
+- [ ] Menüdeki ve ekrandaki dil (TR/EN) ve tema (Koyu) düğmelerini kaldır. Hepsi Ayarlar içine taşınsın.
+- [ ] Ayarlar bölümleri: Görünüm (tema, yazı boyutu), Dil (uygulama dili, Sigi cevap dili), Bildirimler (Haberler ve Fırsatlar ayrı anahtar, sessiz saatler), Gizlilik, Hesap ve güvenlik (şifre, 2FA, kurtarma kodları), Pro ve kota, Hakkında.
+- [ ] Ek 3 (tema), Ek 4 (bildirimler) ve Ek 5 (dil) ayarları bu ekranda toplansın, ayrı yerlerde tekrar etmesin.
+- [ ] Ayar değişiklikleri hemen uygulansın ve kalıcı olsun.
+- [ ] Ayarlar ekranı açık ve koyu temada, küçük ekranda ve büyük yazı boyutunda taşmadan görünsün.
+- [ ] Testler: her ayar değişince doğru uygulanıyor, uygulama yeniden açılınca korunuyor.
