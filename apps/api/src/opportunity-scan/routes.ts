@@ -25,7 +25,7 @@ function sendError(error: unknown): { status: number; body: { error: string } } 
 export async function registerOpportunityScanRoutes(app: FastifyInstance, scan: OpportunityScanService) {
   app.get('/opportunity-scan/published', async (request, reply) => {
     try {
-      return reply.send(scan.listPublished(bearer(request), request.query));
+      return reply.send(await scan.listPublished(bearer(request), request.query));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -34,7 +34,7 @@ export async function registerOpportunityScanRoutes(app: FastifyInstance, scan: 
 
   app.get('/admin/opportunity-scan/candidates', async (request, reply) => {
     try {
-      return reply.send(scan.listCandidates(bearer(request)));
+      return reply.send(await scan.listCandidates(bearer(request)));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -43,7 +43,7 @@ export async function registerOpportunityScanRoutes(app: FastifyInstance, scan: 
 
   app.get('/admin/opportunity-scan/status', async (request, reply) => {
     try {
-      return reply.send(scan.status(bearer(request)));
+      return reply.send(await scan.status(bearer(request)));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -52,7 +52,7 @@ export async function registerOpportunityScanRoutes(app: FastifyInstance, scan: 
 
   app.put('/admin/opportunity-scan/settings', async (request, reply) => {
     try {
-      return reply.send(scan.saveSettings(bearer(request), request.body));
+      return reply.send(await scan.saveSettings(bearer(request), request.body));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -71,7 +71,7 @@ export async function registerOpportunityScanRoutes(app: FastifyInstance, scan: 
   app.post('/admin/opportunity-scan/candidates/:id/review', async (request, reply) => {
     try {
       const params = request.params as { id: string };
-      return reply.send(scan.review(bearer(request), params.id, request.body));
+      return reply.send(await scan.review(bearer(request), params.id, request.body));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);

@@ -1,10 +1,11 @@
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
+import pg from 'pg';
 import { EnvValidationError, loadEnv, paidFeaturesAllowed } from '@medsight/shared';
 import { canRunJob, HEALTH_QUEUE } from './queue.ts';
 import { runPoolQualityJob } from './sigi-hourly.ts';
 import { runRadarHourlyScan } from './radar-hourly.ts';
-import { runOpportunityScanPass } from './opportunity-scan.ts';
+import { readOpportunityScanPool } from './opportunity-scan.ts';
 
 async function main(): Promise<void> {
   let env;
@@ -18,6 +19,7 @@ async function main(): Promise<void> {
 
   const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
   const queue = new Queue(HEALTH_QUEUE, { connection });
+  const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 2 });
   const paidEnabled = paidFeaturesAllowed({
     paidFeaturesEnabled: env.PAID_FEATURES_ENABLED,
     spentUsd: 0,
@@ -27,7 +29,7 @@ async function main(): Promise<void> {
   const hourly = setInterval(() => {
     runPoolQualityJob([]);
     runRadarHourlyScan();
-    runOpportunityScanPass([]);
+    void readOpportunityScanPool(pool);
   }, 60 * 60 * 1000);
 
   const worker = new Worker(
@@ -47,6 +49,7 @@ async function main(): Promise<void> {
     await worker.close();
     await queue.close();
     connection.disconnect();
+    await pool.end();
   };
 
   process.on('SIGINT', () => {

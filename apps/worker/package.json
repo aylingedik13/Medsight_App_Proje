@@ -13,10 +13,12 @@
   "dependencies": {
     "@medsight/shared": "workspace:*",
     "bullmq": "6.7.16",
-    "ioredis": "5.8.2"
+    "ioredis": "5.8.2",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

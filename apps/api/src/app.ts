@@ -57,6 +57,7 @@ import { registerScholarshipRoutes } from './scholarships/routes.ts';
 import { createScholarshipService, type ScholarshipService } from './scholarships/service.ts';
 import { registerOpportunityScanRoutes } from './opportunity-scan/routes.ts';
 import { createOpportunityScanService, type OpportunityScanService } from './opportunity-scan/service.ts';
+import type { OpportunityScanStore } from './opportunity-scan/store.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -82,6 +83,7 @@ export type AppDeps = HealthDeps & {
   legal?: LegalService;
   scholarships?: ScholarshipService;
   opportunityScan?: OpportunityScanService;
+  opportunityScanStore?: OpportunityScanStore;
   opportunityScanPerDay?: 1 | 2 | 24;
   opportunityScanDailyCapUsd?: number;
   opportunityScanMonthlyCapUsd?: number;
@@ -321,6 +323,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       cost,
       audit,
       capUsd: deps.capUsd ?? 5,
+      ...(deps.opportunityScanStore ? { store: deps.opportunityScanStore } : {}),
       ...(deps.now ? { now: deps.now } : {}),
       ...(deps.opportunityScanPerDay ? { scansPerDay: deps.opportunityScanPerDay } : {}),
       ...(deps.opportunityScanDailyCapUsd ? { dailyCapUsd: deps.opportunityScanDailyCapUsd } : {}),

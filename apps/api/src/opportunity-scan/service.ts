@@ -27,6 +27,12 @@ import {
   searchOpportunityProviders,
   type OpportunitySearchAdapter,
 } from './search.ts';
+import {
+  createMemoryOpportunityScanStore,
+  type OpportunityScanPersistedState,
+  type OpportunityScanStopRecord,
+  type OpportunityScanStore,
+} from './store.ts';
 
 export class OpportunityScanError extends Error {
   readonly status: number;
@@ -38,11 +44,7 @@ export class OpportunityScanError extends Error {
   }
 }
 
-export type OpportunityScanStopRecord = {
-  at: number;
-  reason: OpportunityScanStopReason;
-  detail: string;
-};
+export type { OpportunityScanStopRecord };
 
 function dayKey(at: number): string {
   return new Date(at).toISOString().slice(0, 10);
@@ -56,6 +58,7 @@ export function createOpportunityScanService(deps: {
   identity: IdentityService;
   cost: CostService;
   audit: AuditLog;
+  store?: OpportunityScanStore;
   adapters?: OpportunitySearchAdapter[];
   now?: () => number;
   capUsd?: number;
@@ -65,6 +68,7 @@ export function createOpportunityScanService(deps: {
   queryUsd?: number;
 }) {
   const now = deps.now ?? Date.now;
+  const store = deps.store ?? createMemoryOpportunityScanStore();
   const adapters = deps.adapters ?? createDefaultOpportunitySearchAdapters();
   const queryUsd = deps.queryUsd ?? OPPORTUNITY_SCAN_QUERY_USD;
   let settings = {
@@ -111,8 +115,43 @@ export function createOpportunityScanService(deps: {
     }
   }
 
-  function recordStop(reason: OpportunityScanStopReason, detail: string) {
+  async function persistState() {
+    const snapshot: OpportunityScanPersistedState = {
+      settings,
+      lastScanAt,
+      spentTodayUsd: spentToday,
+      spentMonthUsd: spentMonth,
+      lastStop: stops[stops.length - 1] ?? null,
+    };
+    await store.saveState(snapshot);
+  }
+
+  async function hydrate() {
+    const [rows, saved] = await Promise.all([store.listCandidates(), store.loadState()]);
+    candidates.clear();
+    hashes.clear();
+    for (const item of rows) {
+      candidates.set(item.fingerprint, item);
+      hashes.set(item.fingerprint, item.contentHash);
+    }
+    if (saved) {
+      settings = saved.settings;
+      lastScanAt = saved.lastScanAt;
+      spentToday = saved.spentTodayUsd;
+      spentMonth = saved.spentMonthUsd;
+      stops.length = 0;
+      if (saved.lastStop) stops.push(saved.lastStop);
+      if (saved.lastScanAt) {
+        todayKey = dayKey(saved.lastScanAt);
+        monthKeyValue = monthKey(saved.lastScanAt);
+      }
+    }
+    refreshSpendWindows();
+  }
+
+  async function recordStop(reason: OpportunityScanStopReason, detail: string) {
     stops.push({ at: now(), reason, detail });
+    await persistState();
   }
 
   function capStop(): OpportunityScanStopReason | null {
@@ -127,16 +166,16 @@ export function createOpportunityScanService(deps: {
   async function chargeQuery(): Promise<boolean> {
     refreshSpendWindows();
     if (spentToday + queryUsd > settings.dailyCapUsd) {
-      recordStop('daily_cap', 'Günlük tarama tavanı aşıldı');
+      await recordStop('daily_cap', 'Günlük tarama tavanı aşıldı');
       return false;
     }
     if (spentMonth + queryUsd > settings.monthlyCapUsd) {
-      recordStop('monthly_cap', 'Aylık tarama tavanı aşıldı');
+      await recordStop('monthly_cap', 'Aylık tarama tavanı aşıldı');
       return false;
     }
     const globalCap = deps.capUsd ?? 5;
     if (deps.cost.spentUsd() + queryUsd > globalCap) {
-      recordStop('global_cap', 'Küresel maliyet tavanı aşıldı');
+      await recordStop('global_cap', 'Küresel maliyet tavanı aşıldı');
       return false;
     }
     await deps.cost.runPaidCall({
@@ -149,28 +188,34 @@ export function createOpportunityScanService(deps: {
     });
     spentToday += queryUsd;
     spentMonth += queryUsd;
+    await persistState();
     return true;
   }
 
-  function ingest(hits: OpportunitySearchHit[]) {
+  async function ingest(hits: OpportunitySearchHit[]) {
     const merged = mergeOpportunityHits(hits, now());
-    let changed = 0;
+    const changedItems: OpportunityScanCandidate[] = [];
     for (const item of merged) {
       const previous = candidates.get(item.fingerprint);
       if (previous && previous.contentHash === item.contentHash && previous.status !== 'candidate') {
         continue;
       }
       const keptStatus = previous?.status === 'approved' || previous?.status === 'rejected' ? previous.status : item.status;
-      candidates.set(item.fingerprint, { ...item, id: previous?.id ?? item.id, status: keptStatus });
+      const next = { ...item, id: previous?.id ?? item.id, status: keptStatus };
+      candidates.set(item.fingerprint, next);
       hashes.set(item.fingerprint, item.contentHash);
-      changed += 1;
+      changedItems.push(next);
     }
-    return changed;
+    if (changedItems.length > 0) {
+      await store.upsertCandidates(changedItems);
+    }
+    return changedItems.length;
   }
 
   return {
-    listPublished(accessToken: string | undefined, query: unknown) {
+    async listPublished(accessToken: string | undefined, query: unknown) {
       requireUser(accessToken);
+      await hydrate();
       const parsed = opportunityScanListQuerySchema.parse(query ?? {});
       const items = userVisibleScanItems([...candidates.values()]);
       const page = paginateRadar(items, parsed.cursor);
@@ -181,16 +226,18 @@ export function createOpportunityScanService(deps: {
       };
     },
 
-    listCandidates(accessToken: string | undefined) {
+    async listCandidates(accessToken: string | undefined) {
       requireAdmin(accessToken);
+      await hydrate();
       return {
         schema_version: OPPORTUNITY_SCAN_SCHEMA_VERSION,
         items: [...candidates.values()].filter((item) => item.status !== 'approved' && item.status !== 'rejected'),
       };
     },
 
-    status(accessToken: string | undefined) {
+    async status(accessToken: string | undefined) {
       requireAdmin(accessToken);
+      await hydrate();
       return {
         schema_version: OPPORTUNITY_SCAN_SCHEMA_VERSION,
         settings,
@@ -203,10 +250,12 @@ export function createOpportunityScanService(deps: {
       };
     },
 
-    saveSettings(accessToken: string | undefined, body: unknown) {
+    async saveSettings(accessToken: string | undefined, body: unknown) {
       const admin = requireAdmin(accessToken);
+      await hydrate();
       const parsed = opportunityScanSettingsSchema.parse(body);
       settings = parsed;
+      await persistState();
       deps.audit.append({
         actorPseudonym: admin.id.slice(-6),
         action: 'opportunity_scan_settings',
@@ -215,8 +264,9 @@ export function createOpportunityScanService(deps: {
       return settings;
     },
 
-    review(accessToken: string | undefined, id: string, body: unknown) {
+    async review(accessToken: string | undefined, id: string, body: unknown) {
       const admin = requireAdmin(accessToken);
+      await hydrate();
       const parsed = opportunityScanReviewSchema.parse(body);
       const current = [...candidates.values()].find((item) => item.id === id);
       if (!current) throw new OpportunityScanError('Aday bulunamadı', 404);
@@ -229,6 +279,7 @@ export function createOpportunityScanService(deps: {
         }
         const next = { ...current, status: 'approved' as const };
         candidates.set(current.fingerprint, next);
+        await store.upsertCandidates([next]);
         deps.audit.append({
           actorPseudonym: admin.id.slice(-6),
           action: 'opportunity_scan_approve',
@@ -238,6 +289,7 @@ export function createOpportunityScanService(deps: {
       }
       const next = { ...current, status: 'rejected' as const };
       candidates.set(current.fingerprint, next);
+      await store.upsertCandidates([next]);
       deps.audit.append({
         actorPseudonym: admin.id.slice(-6),
         action: 'opportunity_scan_reject',
@@ -247,9 +299,10 @@ export function createOpportunityScanService(deps: {
     },
 
     async runScan(input?: { force?: boolean; branch?: string; department?: string }) {
+      await hydrate();
       const blocked = capStop();
       if (blocked) {
-        recordStop(blocked, 'Maliyet tavanı nedeniyle tarama durdu');
+        await recordStop(blocked, 'Maliyet tavanı nedeniyle tarama durdu');
         return {
           schema_version: OPPORTUNITY_SCAN_SCHEMA_VERSION,
           ran: false,
@@ -265,7 +318,7 @@ export function createOpportunityScanService(deps: {
           scansPerDay: settings.scansPerDay,
         })
       ) {
-        recordStop('frequency', 'Tarama sıklığı henüz dolmadı');
+        await recordStop('frequency', 'Tarama sıklığı henüz dolmadı');
         return {
           schema_version: OPPORTUNITY_SCAN_SCHEMA_VERSION,
           ran: false,
@@ -297,10 +350,10 @@ export function createOpportunityScanService(deps: {
             };
           }
         }
-        changed = ingest(collected);
+        changed = await ingest(collected);
       } catch (error) {
         if (error instanceof PaidCallError) {
-          recordStop('global_cap', 'Küresel maliyet tavanı aşıldı');
+          await recordStop('global_cap', 'Küresel maliyet tavanı aşıldı');
           return {
             schema_version: OPPORTUNITY_SCAN_SCHEMA_VERSION,
             ran: false,
@@ -308,7 +361,7 @@ export function createOpportunityScanService(deps: {
             changed,
           };
         }
-        recordStop('provider_error', 'Arama sağlayıcısı yanıt vermedi');
+        await recordStop('provider_error', 'Arama sağlayıcısı yanıt vermedi');
         return {
           schema_version: OPPORTUNITY_SCAN_SCHEMA_VERSION,
           ran: false,
@@ -317,6 +370,7 @@ export function createOpportunityScanService(deps: {
         };
       }
       lastScanAt = now();
+      await persistState();
       return {
         schema_version: OPPORTUNITY_SCAN_SCHEMA_VERSION,
         ran: true,

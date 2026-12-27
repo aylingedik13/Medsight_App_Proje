@@ -15,6 +15,8 @@ import { createNotesService } from './notes/service.ts';
 import { createMockLlmAdapter } from './sigi/llm.ts';
 import { createSigiService } from './sigi/service.ts';
 import { createStudyService } from './study/service.ts';
+import { createPostgresOpportunityScanStore } from './opportunity-scan/postgres-store.ts';
+import { createMemoryOpportunityScanStore } from './opportunity-scan/store.ts';
 
 function isPersistentStore(store: IdentityStore | PersistentIdentityStore): store is PersistentIdentityStore {
   return 'flush' in store;
@@ -103,6 +105,10 @@ async function main(): Promise<void> {
     sigiAdminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
     marketplacePhotosEnabled: env.MARKETPLACE_PHOTOS_ENABLED,
     billingConfig,
+    opportunityScanStore:
+      env.IDENTITY_STORE === 'postgres'
+        ? await createPostgresOpportunityScanStore(pool)
+        : createMemoryOpportunityScanStore(),
     opportunityScanPerDay:
       env.OPPORTUNITY_SCAN_PER_DAY === 1 || env.OPPORTUNITY_SCAN_PER_DAY === 24 ? env.OPPORTUNITY_SCAN_PER_DAY : 2,
     ...(env.OPPORTUNITY_SCAN_DAILY_CAP_USD !== undefined

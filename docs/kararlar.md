@@ -129,3 +129,4 @@
 | 2026-12-27 | 21 | Tarayıcı CORS izinli yöntemlerine PUT eklenir. Mobil istemci GET, POST, PUT, PATCH ve DELETE kullanır; özel başlıklar `content-type`, `authorization`, `x-medsight-client` ve `x-device-id` olarak kalır | Web’de bildirim tercihleri PUT ile kaydolsun |
 | 2026-12-27 | 21 | Burs verenler Fırsatlarım içinde örnek kurum kartlarıdır. Yalnızca doğrulanmış https kayıt yayınlanır; başvuru, öğrenci verisi, bağış ve ödeme yoktur | Faz 21 Ek 1; uygulama yalnızca bilgilendirir |
 | 2026-12-27 | 21 | Fırsat taraması yerelde mock arama adapter’ı kullanır; canlı Brave bağlanmaz. Aday havuzu, doğrulama ve 2FA’lı yönetici onayı olmadan yayın yoktur. Tavan aşılınca tarama durur | Faz 21 Ek 2 Parça 1 |
+| 2026-12-27 | 21 | Tarama aday havuzu ve yayın kayıtları Postgres’te durur; testlerde bellek deposu yedek kalır. API ve işçi aynı tabloları okur | Faz 21 Ek 2 kalıcılık |
