@@ -103,6 +103,14 @@ async function main(): Promise<void> {
     sigiAdminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
     marketplacePhotosEnabled: env.MARKETPLACE_PHOTOS_ENABLED,
     billingConfig,
+    opportunityScanPerDay:
+      env.OPPORTUNITY_SCAN_PER_DAY === 1 || env.OPPORTUNITY_SCAN_PER_DAY === 24 ? env.OPPORTUNITY_SCAN_PER_DAY : 2,
+    ...(env.OPPORTUNITY_SCAN_DAILY_CAP_USD !== undefined
+      ? { opportunityScanDailyCapUsd: env.OPPORTUNITY_SCAN_DAILY_CAP_USD }
+      : {}),
+    ...(env.OPPORTUNITY_SCAN_MONTHLY_CAP_USD !== undefined
+      ? { opportunityScanMonthlyCapUsd: env.OPPORTUNITY_SCAN_MONTHLY_CAP_USD }
+      : {}),
   });
   if (isPersistentStore(identityStore)) {
     app.addHook('onSend', async () => {

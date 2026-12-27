@@ -421,6 +421,52 @@ model MarketAudit {
   @@map("market_audit")
 }
 
+model OpportunityScanCandidate {
+  id               String    @id
+  fingerprint      String    @unique
+  channel          String
+  kind             String?
+  title            String
+  summary          String
+  sourceName       String    @map("source_name")
+  sourceUrl        String    @map("source_url")
+  officialUrl      String    @map("official_url")
+  sourceUrls       String    @map("source_urls")
+  country          String
+  online           Boolean
+  feeStatus        String    @map("fee_status")
+  deadlineAt       DateTime? @map("deadline_at")
+  publishedAt      DateTime  @map("published_at")
+  branch           String
+  department       String
+  lang             String
+  sponsored        Boolean
+  labeledSponsored Boolean   @map("labeled_sponsored")
+  contentHash      String    @map("content_hash")
+  status           String
+  reasons          String
+  expired          Boolean
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @default(now()) @map("updated_at")
+
+  @@map("opportunity_scan_candidates")
+}
+
+model OpportunityScanState {
+  id              String    @id
+  scansPerDay     Int       @map("scans_per_day")
+  dailyCapUsd     Float     @map("daily_cap_usd")
+  monthlyCapUsd   Float     @map("monthly_cap_usd")
+  lastScanAt      DateTime? @map("last_scan_at")
+  spentTodayUsd   Float     @map("spent_today_usd")
+  spentMonthUsd   Float     @map("spent_month_usd")
+  lastStopReason  String?   @map("last_stop_reason")
+  lastStopDetail  String?   @map("last_stop_detail")
+  updatedAt       DateTime  @default(now()) @map("updated_at")
+
+  @@map("opportunity_scan_state")
+}
+
 model BillingSubscription {
   userId    String    @id @map("user_id")
   plan      String

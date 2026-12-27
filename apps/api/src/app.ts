@@ -55,6 +55,8 @@ import { registerLegalRoutes } from './legal/routes.ts';
 import { createLegalService, type LegalService } from './legal/service.ts';
 import { registerScholarshipRoutes } from './scholarships/routes.ts';
 import { createScholarshipService, type ScholarshipService } from './scholarships/service.ts';
+import { registerOpportunityScanRoutes } from './opportunity-scan/routes.ts';
+import { createOpportunityScanService, type OpportunityScanService } from './opportunity-scan/service.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -79,6 +81,10 @@ export type AppDeps = HealthDeps & {
   billingConfig?: BillingConfig;
   legal?: LegalService;
   scholarships?: ScholarshipService;
+  opportunityScan?: OpportunityScanService;
+  opportunityScanPerDay?: 1 | 2 | 24;
+  opportunityScanDailyCapUsd?: number;
+  opportunityScanMonthlyCapUsd?: number;
   llm?: LlmAdapter;
   paidFeaturesEnabled?: boolean;
   capUsd?: number;
@@ -308,6 +314,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await registerRadarRoutes(app, radar);
   const scholarships = deps.scholarships ?? createScholarshipService({ identity });
   await registerScholarshipRoutes(app, scholarships);
+  const opportunityScan =
+    deps.opportunityScan ??
+    createOpportunityScanService({
+      identity,
+      cost,
+      audit,
+      capUsd: deps.capUsd ?? 5,
+      ...(deps.now ? { now: deps.now } : {}),
+      ...(deps.opportunityScanPerDay ? { scansPerDay: deps.opportunityScanPerDay } : {}),
+      ...(deps.opportunityScanDailyCapUsd ? { dailyCapUsd: deps.opportunityScanDailyCapUsd } : {}),
+      ...(deps.opportunityScanMonthlyCapUsd ? { monthlyCapUsd: deps.opportunityScanMonthlyCapUsd } : {}),
+    });
+  await registerOpportunityScanRoutes(app, opportunityScan);
   const market =
     deps.market ??
     createMarketService({

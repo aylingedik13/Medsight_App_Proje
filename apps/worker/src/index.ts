@@ -4,6 +4,7 @@ import { EnvValidationError, loadEnv, paidFeaturesAllowed } from '@medsight/shar
 import { canRunJob, HEALTH_QUEUE } from './queue.ts';
 import { runPoolQualityJob } from './sigi-hourly.ts';
 import { runRadarHourlyScan } from './radar-hourly.ts';
+import { runOpportunityScanPass } from './opportunity-scan.ts';
 
 async function main(): Promise<void> {
   let env;
@@ -26,6 +27,7 @@ async function main(): Promise<void> {
   const hourly = setInterval(() => {
     runPoolQualityJob([]);
     runRadarHourlyScan();
+    runOpportunityScanPass([]);
   }, 60 * 60 * 1000);
 
   const worker = new Worker(

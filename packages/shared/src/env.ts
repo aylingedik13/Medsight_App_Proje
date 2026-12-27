@@ -86,6 +86,16 @@ export const envSchema = z
     FREE_MONTHLY_QUOTA: optionalPositiveNumberFromEnv,
     PRO_DAILY_QUOTA: optionalPositiveNumberFromEnv,
     PRO_MONTHLY_QUOTA: optionalPositiveNumberFromEnv,
+    OPPORTUNITY_SCAN_PROVIDER: z.enum(['mock']).optional().default('mock'),
+    OPPORTUNITY_SCAN_PER_DAY: z
+      .string()
+      .optional()
+      .transform((value) => (value === undefined || value === '' ? 2 : Number(value)))
+      .refine((value) => value === 1 || value === 2 || value === 24, {
+        message: 'OPPORTUNITY_SCAN_PER_DAY 1, 2 veya 24 olmalıdır',
+      }),
+    OPPORTUNITY_SCAN_DAILY_CAP_USD: optionalPositiveNumberFromEnv,
+    OPPORTUNITY_SCAN_MONTHLY_CAP_USD: optionalPositiveNumberFromEnv,
   })
   .superRefine((value, ctx) => {
     if (value.LLM_API_KEY_DEV === value.LLM_API_KEY_PROD) {
