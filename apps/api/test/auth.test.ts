@@ -102,6 +102,13 @@ describe('kimlik', () => {
     });
     expect(updated.statusCode).toBe(200);
     expect(updated.json().branch).toBe('anesthesia');
+    const me = await app.inject({
+      method: 'GET',
+      url: '/me',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(me.statusCode).toBe(200);
+    expect(me.json().branch).toBe('anesthesia');
     const invalid = await app.inject({
       method: 'PATCH',
       url: '/me',

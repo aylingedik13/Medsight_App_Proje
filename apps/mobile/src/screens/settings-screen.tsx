@@ -282,6 +282,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
     await clearTokens();
     setAuthenticated(false);
     setProfile(null);
+    useAppStore.setState({ onboardingComplete: false, selectedDepartments: [] });
     setRoute('home');
   }
 

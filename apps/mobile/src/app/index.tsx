@@ -18,6 +18,7 @@ export default function IndexScreen() {
   const { tokens } = useAppTheme();
   const { t } = useCopy();
   const onboardingComplete = useAppStore((state) => state.onboardingComplete);
+  const profile = useAppStore((state) => state.profile);
   const authenticated = useAppStore((state) => state.authenticated);
   const setAuthenticated = useAppStore((state) => state.setAuthenticated);
   const setProfile = useAppStore((state) => state.setProfile);
@@ -83,7 +84,7 @@ export default function IndexScreen() {
   if (!legalAccepted) {
     return <LegalScreen tokens={tokens} onAccepted={() => setLegalAccepted(true)} />;
   }
-  if (!onboardingComplete) {
+  if (!profile?.branch && !onboardingComplete) {
     return <OnboardingScreen tokens={tokens} />;
   }
   return <AppShell />;

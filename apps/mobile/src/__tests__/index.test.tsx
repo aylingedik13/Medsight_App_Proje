@@ -252,7 +252,11 @@ describe('Faz 01 kabuk', () => {
   });
 
   it('girişten sonra bölüm seçimi gösterir', async () => {
-    useAppStore.setState({ authenticated: true, onboardingComplete: false });
+    useAppStore.setState({
+      authenticated: true,
+      onboardingComplete: false,
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med' },
+    });
     await render(<IndexScreen />);
     expect(screen.getByText('Bölümünü seç')).toBeTruthy();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
@@ -310,7 +314,11 @@ describe('Faz 01 kabuk', () => {
       }
       return { ok: true, status: 200, json: async () => ({ notes: [], conflicts: [] }) };
     }) as unknown as typeof fetch;
-    useAppStore.setState({ authenticated: true, onboardingComplete: false });
+    useAppStore.setState({
+      authenticated: true,
+      onboardingComplete: false,
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med' },
+    });
     await render(<IndexScreen />);
     await fireEvent.press(await screen.findByText('Ön lisans'));
     await fireEvent.press(screen.getByText('Anestezi'));
@@ -341,7 +349,11 @@ describe('Faz 01 kabuk', () => {
       }
       return { ok: true, status: 200, json: async () => ({}) };
     }) as unknown as typeof fetch;
-    useAppStore.setState({ authenticated: true, onboardingComplete: false });
+    useAppStore.setState({
+      authenticated: true,
+      onboardingComplete: false,
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med' },
+    });
     await render(<IndexScreen />);
     await fireEvent.press(await screen.findByText('Lisans'));
     await fireEvent.press(screen.getByText('Hemşirelik'));
@@ -351,6 +363,60 @@ describe('Faz 01 kabuk', () => {
     });
     expect(useAppStore.getState().onboardingComplete).toBe(false);
     expect(screen.getByText('Bölümünü seç')).toBeTruthy();
+  });
+
+  it('girişli kullanıcı kayıtlı bölümle sayfa yenilense bölüm ekranı göstermez', async () => {
+    let releaseMe: (() => void) | undefined;
+    const meReady = new Promise<void>((resolve) => {
+      releaseMe = resolve;
+    });
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/branches') && !url.includes('suggest')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            categories: ['lisans', 'onlisans', 'health_worker', 'other'],
+            branches: seedBranchCatalog,
+          }),
+        };
+      }
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        await meReady;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'user-1',
+            username: 'ayse_med',
+            displayName: 'Ayşe Yılmaz',
+            declaredRole: 'student',
+            role: 'user',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: false,
+            academicApproved: false,
+            email: 'ayse@example.com',
+            phone: null,
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ notes: [], conflicts: [], items: [], nextCursor: null }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ authenticated: false, profile: null, onboardingComplete: false });
+    await render(<IndexScreen />);
+    expect(screen.getByText('Oturum kontrol ediliyor')).toBeTruthy();
+    expect(screen.queryByText('Bölümünü seç')).toBeNull();
+    releaseMe?.();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Menüyü aç')).toBeTruthy();
+    });
+    expect(screen.queryByText('Bölümünü seç')).toBeNull();
+    expect(useAppStore.getState().authenticated).toBe(true);
+    expect(useAppStore.getState().profile?.branch).toBe('nursing');
   });
 
   it('ana kabukta menü, çipler ve Takip et vardır', async () => {

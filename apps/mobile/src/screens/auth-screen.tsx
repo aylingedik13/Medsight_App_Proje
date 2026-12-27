@@ -30,6 +30,8 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
   const setAuthenticated = useAppStore((state) => state.setAuthenticated);
   const setProfile = useAppStore((state) => state.setProfile);
+  const setSelectedBranch = useAppStore((state) => state.setSelectedBranch);
+  const completeOnboarding = useAppStore((state) => state.completeOnboarding);
   const selectedDepartments = useAppStore((state) => state.selectedDepartments);
   const [mode, setMode] = useState<'login' | 'register' | 'otp' | 'unfreeze'>('login');
   const [email, setEmail] = useState('');
@@ -53,6 +55,10 @@ export function AuthScreen({ tokens }: { tokens: ThemeTokens }) {
     }
     await saveTokens(parsed.data.tokens);
     setProfile(parsed.data.profile);
+    if (parsed.data.profile.branch) {
+      setSelectedBranch(parsed.data.profile.branch);
+      completeOnboarding();
+    }
     setAuthenticated(true);
   }
 
