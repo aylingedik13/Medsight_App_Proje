@@ -18,6 +18,7 @@ const itemGlyph: Record<string, GlyphName> = {
   staffTools: 'cases',
   myNotes: 'myNotes',
   opportunities: 'opportunities',
+  market: 'opportunities',
   news: 'news',
 };
 

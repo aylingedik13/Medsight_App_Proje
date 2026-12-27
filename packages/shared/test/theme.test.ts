@@ -64,6 +64,7 @@ describe('çekmece maddeleri', () => {
       'staffTools',
       'myNotes',
       'opportunities',
+      'market',
       'news',
     ]);
   });

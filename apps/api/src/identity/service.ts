@@ -207,6 +207,7 @@ export function createIdentityService(
         tokenVersion: 1,
         deletionRequestedAt: null,
         privateNotes: [],
+        adultConfirmed: parsed.adultConfirmed === true,
         createdAt: now(),
       };
       if (!store.createUser(user)) {
@@ -314,6 +315,7 @@ export function createIdentityService(
           tokenVersion: 1,
           deletionRequestedAt: null,
           privateNotes: [],
+          adultConfirmed: parsed.adultConfirmed === true,
           createdAt: now(),
         };
         if (!store.createUser(user)) {

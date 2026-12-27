@@ -22,6 +22,7 @@ import { CasesScreen } from '@/screens/cases-screen';
 import { StaffToolsScreen } from '@/screens/staff-tools-screen';
 import { NewsScreen } from '@/screens/news-screen';
 import { OpportunitiesScreen } from '@/screens/opportunities-screen';
+import { MarketScreen } from '@/screens/market-screen';
 import { useAppStore } from '@/state/app-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { getNotesVault } from '@/vault/runtime';
@@ -35,6 +36,7 @@ const placeholderTitle: Record<string, MessageKey> = {
   staffTools: 'staffTools',
   myNotes: 'myNotes',
   opportunities: 'opportunities',
+  market: 'market',
   news: 'news',
   profile: 'profile',
   settings: 'settings',
@@ -92,6 +94,7 @@ export function AppShell() {
   else if (route === 'staffTools') body = <StaffToolsScreen tokens={tokens} />;
   else if (route === 'news') body = <NewsScreen tokens={tokens} />;
   else if (route === 'opportunities') body = <OpportunitiesScreen tokens={tokens} />;
+  else if (route === 'market') body = <MarketScreen tokens={tokens} />;
   else if (route !== 'home') {
     body = <PlaceholderScreen tokens={tokens} titleKey={placeholderTitle[route] ?? 'home'} />;
   }

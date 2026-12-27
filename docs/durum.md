@@ -1,5 +1,7 @@
 # Durum
 
+Faz 19 pazar yeri kuruldu: kitap/ekipman ilanı, durum etiketi, güvenlik listesi, mesajlaşma, yasaklı ürün denetimi, whitelist indirim ve dış bağlantı uyarısı. Konum kullanılmaz. Yasaklı ürün test setindeki ilan yayınlanamaz.
+
 Faz 18 haber ve fırsat akışı kuruldu: mock FINSIGHT taraması, doğrulanmış kaynak, sponsor etiketi, saatlik tekrar ayıklama, bildirim tercihleri ve takvim kaydı. Haberler tek ekranda ülke/kaynak/branş filtresi taşır; Fırsatlarım ayrı menüde tür etiketiyle durur. İzin reddedilince uygulama çalışır.
 
 Faz 17 çalışan araçları kuruldu: kurum/sürüm/tarihli rehber taraması, kimliksiz vardiya devri, meslektaş soru-görüş paylaşımı, mesleki gündem ve bölgeye göre kültürel rehber. Süresi geçmiş rehber uyarılır; devir notuna ad veya protokol yazılamaz; desteklenmeyen dilde yazılı telaffuz gösterilir. Sık işler ana sayfadan bir dokunuşla açılır.

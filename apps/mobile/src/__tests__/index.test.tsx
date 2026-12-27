@@ -1623,3 +1623,111 @@ describe('Faz 18 haber ve fırsat', () => {
     expect(await screen.findByText('El hijyeni hatırlatması güncellendi')).toBeTruthy();
   });
 });
+
+describe('Faz 19 pazar yeri', () => {
+  beforeEach(() => {
+    cleanup();
+    resetStore();
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  function marketFetch() {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/market/listings')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            listings: [
+              {
+                id: 'listing-market-01',
+                category: 'book',
+                title: 'Fizyoloji ders kitabı',
+                text: 'Az kullanılmış eğitim kitabı',
+                condition: 'lightly_used',
+                defectNote: 'Kapakta küçük çizik',
+                author: { id: 'seller-01', displayName: 'Mert Kaya' },
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes('/market/discounts')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'disc-atlas-01',
+                title: 'Anatomi atlası',
+                priceTry: 450,
+                discountPercent: 15,
+                url: 'https://kitap.medsight.local/atlas',
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes('/cases/summary')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            empty: false,
+            solvedCount: 2,
+            averageStars: 4,
+            averageAccuracy: 80,
+            topTopics: ['kalp'],
+            repeatedNotes: ['Kalp notu'],
+            repeatedCards: ['Kapakçıklar'],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+  }
+
+  it('pazar yerinde ilan, durum etiketi ve güvenlik listesi görünür', async () => {
+    marketFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'market' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('İkinci el pazar yeri')).toBeTruthy();
+    expect(screen.getByText('Fizyoloji ders kitabı')).toBeTruthy();
+    expect(screen.getByText('Günlük çalışma özeti')).toBeTruthy();
+    await fireEvent.press(screen.getByText('İlan ver'));
+    expect(screen.getByText('Sıfır / hiç kullanılmamış')).toBeTruthy();
+    expect(screen.getByText('Kart veya IBAN paylaşmayın.')).toBeTruthy();
+    expect(screen.getByText('Ön ödeme ve kapora risklidir.')).toBeTruthy();
+    expect(screen.getByText('Yüz yüze teslimatta kampüs veya kamuya açık güvenli alan seçin.')).toBeTruthy();
+  });
+
+  it('dış mağaza bağlantısında uyarı ister', async () => {
+    marketFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'market' });
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByLabelText('Anatomi atlası Mağazayı aç'));
+    expect(screen.getByText('Dış mağaza bağlantısı açılacak. Kart veya IBAN paylaşmayın; ön ödeme yapmayın.')).toBeTruthy();
+  });
+
+  it('çalışan araçlarından pazar panosuna geçilir', async () => {
+    marketFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'staffTools' });
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByText('Pazar panosu'));
+    expect(useAppStore.getState().route).toBe('market');
+  });
+
+  it('%200 yazıda pazar başlığı görünür kalır', async () => {
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
+    marketFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'market', themeOverride: 'dark' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('İkinci el pazar yeri')).toBeTruthy();
+  });
+});

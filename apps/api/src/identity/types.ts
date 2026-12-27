@@ -20,6 +20,7 @@ export type UserRecord = {
   tokenVersion: number;
   deletionRequestedAt: number | null;
   privateNotes: string[];
+  adultConfirmed: boolean;
   createdAt: number;
 };
 

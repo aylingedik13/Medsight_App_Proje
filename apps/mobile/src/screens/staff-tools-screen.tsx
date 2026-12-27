@@ -74,6 +74,7 @@ export function StaffToolsScreen({ tokens }: { tokens: ThemeTokens }) {
   const connection = useAppStore((state) => state.connection);
   const authenticated = useAppStore((state) => state.authenticated);
   const initialTool = useAppStore((state) => state.staffTool);
+  const setRoute = useAppStore((state) => state.setRoute);
   const [tool, setTool] = useState<StaffToolId>(initialTool);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
   const [message, setMessage] = useState<string | null>(null);
@@ -211,6 +212,7 @@ export function StaffToolsScreen({ tokens }: { tokens: ThemeTokens }) {
       <AppText tokens={tokens} size="lg" weight="bold">
         {t('staffTitle')}
       </AppText>
+      <AppButton tokens={tokens} variant="secondary" label={t('marketBoardLink')} onPress={() => setRoute('market')} />
       <View
         style={{
           padding: spacing.md,

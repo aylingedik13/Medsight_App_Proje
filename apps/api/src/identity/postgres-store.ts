@@ -28,6 +28,7 @@ type UserRow = {
   private_notes: string;
   token_version: number;
   deletion_requested_at: Date | null;
+  adult_confirmed: boolean;
   created_at: Date;
 };
 
@@ -60,6 +61,7 @@ export async function ensureIdentitySchema(pool: pg.Pool): Promise<void> {
   );
   const sql = await readFile(migrationPath, 'utf8');
   await pool.query(sql);
+  await pool.query('ALTER TABLE "user_accounts" ADD COLUMN IF NOT EXISTS "adult_confirmed" BOOLEAN NOT NULL DEFAULT true');
 }
 
 export async function createPostgresStore(pool: pg.Pool): Promise<PersistentIdentityStore> {
@@ -145,9 +147,9 @@ async function upsertUser(pool: pg.Pool, user: UserRecord): Promise<void> {
     `INSERT INTO user_accounts (
       id, email, phone, username, display_name, password_hash, declared_role, role, branch,
       class_year, status, totp_secret, totp_enabled, recovery_code_hashes, private_notes,
-      token_version, deletion_requested_at, created_at
+      token_version, deletion_requested_at, adult_confirmed, created_at
     ) VALUES (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19
     )
     ON CONFLICT (id) DO UPDATE SET
       email = EXCLUDED.email,
@@ -165,7 +167,8 @@ async function upsertUser(pool: pg.Pool, user: UserRecord): Promise<void> {
       recovery_code_hashes = EXCLUDED.recovery_code_hashes,
       private_notes = EXCLUDED.private_notes,
       token_version = EXCLUDED.token_version,
-      deletion_requested_at = EXCLUDED.deletion_requested_at`,
+      deletion_requested_at = EXCLUDED.deletion_requested_at,
+      adult_confirmed = EXCLUDED.adult_confirmed`,
     [
       user.id,
       user.email,
@@ -184,6 +187,7 @@ async function upsertUser(pool: pg.Pool, user: UserRecord): Promise<void> {
       JSON.stringify(user.privateNotes),
       user.tokenVersion,
       user.deletionRequestedAt ? new Date(user.deletionRequestedAt) : null,
+      user.adultConfirmed,
       new Date(user.createdAt),
     ],
   );
@@ -257,6 +261,7 @@ function userFromRow(row: UserRow): UserRecord {
     privateNotes: parseStringArray(row.private_notes),
     tokenVersion: row.token_version,
     deletionRequestedAt: row.deletion_requested_at ? row.deletion_requested_at.getTime() : null,
+    adultConfirmed: row.adult_confirmed !== false,
     createdAt: row.created_at.getTime(),
   };
 }

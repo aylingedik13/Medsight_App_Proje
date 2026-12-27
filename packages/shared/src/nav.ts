@@ -12,7 +12,7 @@ export const drawerGroups = [
   {
     id: 'personal',
     titleKey: 'groupPersonal',
-    items: ['myNotes', 'opportunities'],
+    items: ['myNotes', 'opportunities', 'market'],
   },
   {
     id: 'current',
@@ -30,6 +30,7 @@ export const drawerItemIds = [
   'staffTools',
   'myNotes',
   'opportunities',
+  'market',
   'news',
 ] as const;
 

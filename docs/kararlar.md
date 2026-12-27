@@ -107,3 +107,8 @@
 | 2026-12-26 | 18 | Haberler tek ekranda yurt içi/yurt dışı, kaynak ve branş filtresi taşır. Fırsatlarım ayrı menüdür; Burs/Staj/Konferans yalnızca kart etiketidir | Faz 18 menü kuralı; koyu fırsat görselindeki süzgeç çubuğu uygulanmaz |
 | 2026-12-26 | 18 | Bildirim ve takvim izni uygulama içinde sorulur. `expo-notifications` ve `expo-calendar` teknoloji listesinde olmadığı için native izin paketi eklenmez. İzin reddedilince listeler açık kalır | Sürüm kuralı ve izin reddi |
 | 2026-12-26 | 18 | Docker yokken radar bellek deposundadır. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 18 mobil adımı |
+| 2026-12-27 | 19 | Pazar yeri kitap ve ekipman ilanı, durum etiketi, güvenlik listesi ve alıcı-satıcı mesajı ister. Yasaklı ürün yazım oyunuyla da yayınlanamaz; şüpheli ilan insan incelemesinde kalır | Bitti ölçütü ve fail-closed yayın |
+| 2026-12-27 | 19 | İndirim yalnızca whitelist mağaza ve sıfır ürün içindir. Alan adı taklidi, http ve iç içe yönlendirme reddedilir; dış bağlantı uyarı ister | Mağaza sahteciliği |
+| 2026-12-27 | 19 | Pazar yerinde konum kullanılmaz. 18 yaş onayı sunucuda saklanır; onay yoksa ilan ve mesaj yoktur. Dolandırıcılık şikâyeti ilanı incelemeye kadar gizler | Yaş ve dolandırıcılık uç durumu |
+| 2026-12-27 | 19 | Faz metnindeki “Faz 10 çalışan araçları” çalışan araçları ekranına bağlanır; panoya geçiş oradadır. Günlük çalışma özeti kartı pazar yerinde de durur | Faz 19 bağlantı ve ek madde |
+| 2026-12-27 | 19 | Docker yokken pazar bellek deposundadır. Şema `0015_market` ile durur. Gerçek cihaz ve EAS bu makinede doğrulanmaz | Yerel ortam ve Faz 19 mobil adımı |

@@ -30,6 +30,7 @@ import {
   piiScanFailedClosed,
   reportKey,
   safetyChecklistIds,
+  scanBannedProduct,
   scanModeration,
   shouldHideForReports,
   storyExpired,
@@ -847,6 +848,10 @@ export function createFeedService(deps: {
       }
       const parsed = feedListingSchema.parse(body);
       const defectNote = parsed.defectNote ?? '';
+      const banned = scanBannedProduct(`${parsed.title}\n${parsed.text}\n${defectNote}`);
+      if (banned.blocked) {
+        throw new FeedError('Yasaklı ürün ilanı yayınlanamaz.', 422, { reasons: banned.kinds });
+      }
       await scanOrThrow({ userId: user.id, text: `${parsed.title}\n${parsed.text}\n${defectNote}` });
       const listing: StoredListing = {
         id: randomUUID(),

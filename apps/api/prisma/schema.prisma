@@ -53,6 +53,7 @@ model UserAccount {
   privateNotes         String    @default("[]") @map("private_notes")
   tokenVersion         Int       @map("token_version")
   deletionRequestedAt  DateTime? @map("deletion_requested_at")
+  adultConfirmed       Boolean   @default(true) @map("adult_confirmed")
   createdAt            DateTime  @default(now()) @map("created_at")
 
   @@map("user_accounts")
@@ -379,4 +380,40 @@ model RadarCalendarAdd {
 
   @@id([ownerId, itemId])
   @@map("radar_calendar_adds")
+}
+
+model MarketListing {
+  id            String   @id
+  schemaVersion Int      @map("schema_version")
+  ownerId       String   @map("owner_id")
+  category      String
+  title         String
+  body          String
+  condition     String
+  defectNote    String   @default("") @map("defect_note")
+  visibility    String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("market_listings")
+}
+
+model MarketMessage {
+  id        String   @id
+  listingId String   @map("listing_id")
+  fromId    String   @map("from_id")
+  toId      String   @map("to_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("market_messages")
+}
+
+model MarketAudit {
+  id              String   @id
+  actorPseudonym  String   @map("actor_pseudonym")
+  action          String
+  detail          String
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@map("market_audit")
 }
