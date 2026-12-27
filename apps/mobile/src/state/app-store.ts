@@ -44,6 +44,7 @@ type AppState = {
     classYear?: number | null;
     declaredRole?: string;
     role?: string;
+    academicApproved?: boolean;
   } | null;
   setAuthenticated: (authenticated: boolean) => void;
   setProfile: (
@@ -54,6 +55,7 @@ type AppState = {
       classYear?: number | null;
       declaredRole?: string;
       role?: string;
+      academicApproved?: boolean;
     } | null,
   ) => void;
   setLocale: (locale: Locale) => void;

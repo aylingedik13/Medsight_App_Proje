@@ -366,6 +366,32 @@ describe('Faz 14 sosyal akış', () => {
     expect(granted.statusCode).toBe(200);
     const created = await publish(app, adminToken);
     expect(created.json().author.academicApproved).toBe(true);
+    const unverified = await app.inject({
+      method: 'GET',
+      url: '/me',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(unverified.statusCode).toBe(401);
+    const approved = await app.inject({
+      method: 'GET',
+      url: '/me',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(approved.statusCode).toBe(200);
+    expect(approved.json().academicApproved).toBe(true);
+  });
+
+  it('doğrulanmamış hesapta akademik onay kapalıdır', async () => {
+    const { app, token } = await setup();
+    const me = await app.inject({
+      method: 'GET',
+      url: '/me',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(me.statusCode).toBe(200);
+    expect(me.json().academicApproved).toBe(false);
+    const anonymous = await app.inject({ method: 'GET', url: '/me' });
+    expect(anonymous.statusCode).toBe(401);
   });
 
   it('PII şikâyeti içeriği incelemeye kadar gizler', async () => {

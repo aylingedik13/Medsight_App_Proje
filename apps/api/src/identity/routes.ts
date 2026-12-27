@@ -42,7 +42,19 @@ function applyCors(request: FastifyRequest, reply: FastifyReply) {
   }
 }
 
-export async function registerAuthRoutes(app: FastifyInstance, identity: IdentityService) {
+export async function registerAuthRoutes(
+  app: FastifyInstance,
+  identity: IdentityService,
+  academicApprovedOf: (userId: string) => boolean = () => false,
+) {
+  function withAcademic<T extends { id: string }>(profile: T): T & { academicApproved: boolean } {
+    return { ...profile, academicApproved: academicApprovedOf(profile.id) };
+  }
+
+  function withAuthAcademic<T extends { profile: { id: string } }>(result: T): T {
+    return { ...result, profile: withAcademic(result.profile) };
+  }
+
   app.addHook('onRequest', async (request, reply) => {
     applyCors(request, reply);
     if (request.method === 'OPTIONS') {
@@ -56,7 +68,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
     try {
       const result = await identity.registerEmail(request.body);
       setAuthCookies(reply, result.tokens);
-      return reply.code(201).send(result);
+      return reply.code(201).send(withAuthAcademic(result));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -67,7 +79,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
     try {
       const result = await identity.loginEmail(request.body);
       setAuthCookies(reply, result.tokens);
-      return result;
+      return withAuthAcademic(result);
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -87,7 +99,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
     try {
       const result = await identity.verifyOtp(request.body);
       setAuthCookies(reply, result.tokens);
-      return result;
+      return withAuthAcademic(result);
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -103,7 +115,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
       });
       const result = identity.refresh(parsed);
       setAuthCookies(reply, result.tokens);
-      return result;
+      return withAuthAcademic(result);
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -112,7 +124,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
 
   app.get('/me', async (request, reply) => {
     try {
-      return identity.me(bearer(request));
+      return withAcademic(identity.me(bearer(request)));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -121,7 +133,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
 
   app.patch('/me', async (request, reply) => {
     try {
-      return identity.updateProfile(bearer(request), request.body);
+      return withAcademic(identity.updateProfile(bearer(request), request.body));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -173,7 +185,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
     try {
       const result = await identity.changePassword(bearer(request), request.body);
       setAuthCookies(reply, result.tokens);
-      return result;
+      return withAuthAcademic(result);
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -194,7 +206,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
       const parsed = totpEnableSchema.parse(request.body);
       const result = await identity.enableTotp(bearer(request), parsed.code);
       setAuthCookies(reply, result.tokens);
-      return result;
+      return withAuthAcademic(result);
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -216,7 +228,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
     try {
       const result = await identity.unfreeze(request.body);
       setAuthCookies(reply, result.tokens);
-      return result;
+      return withAuthAcademic(result);
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);
@@ -245,7 +257,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
     try {
       const result = await identity.confirmPhoneChange(bearer(request), request.body);
       setAuthCookies(reply, result.tokens);
-      return result;
+      return withAuthAcademic(result);
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);

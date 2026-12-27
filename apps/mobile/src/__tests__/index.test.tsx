@@ -289,6 +289,33 @@ describe('Faz 01 kabuk', () => {
     expect(useAppStore.getState().drawerOpen).toBe(false);
   });
 
+  it('çekmece giriş yapan hesabın adını gösterir, yer tutucu kullanmaz', async () => {
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByLabelText('Menüyü aç'));
+    expect(screen.getByText('Ayşe Yılmaz')).toBeTruthy();
+    expect(screen.getByText('@ayse_med')).toBeTruthy();
+    expect(screen.queryByText('@ornek_kullanici')).toBeNull();
+    expect(screen.queryByText('Hemşirelik · Akademik onaylı')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Menüyü kapat'));
+  });
+
+  it('çekmece akademik onayı yalnızca doğrulanmış hesapta gösterir', async () => {
+    useAppStore.setState({
+      onboardingComplete: true,
+      profile: {
+        displayName: 'Ayşe Yılmaz',
+        username: 'ayse_med',
+        branch: 'nursing',
+        academicApproved: true,
+      },
+    });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByLabelText('Menüyü aç'));
+    expect(screen.getByText('Hemşirelik · Akademik onaylı')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Menüyü kapat'));
+  });
+
   it('bilinmeyen dil İngilizceye düşer', () => {
     expect(t('de', 'follow')).toBe('Follow');
   });
@@ -504,6 +531,7 @@ describe('Faz 01 kabuk', () => {
             classYear: null,
             status: 'active',
             totpEnabled: false,
+            academicApproved: false,
             email: 'ayse@example.com',
             phone: null,
           }),
@@ -575,6 +603,7 @@ describe('Faz 01 kabuk', () => {
             classYear: null,
             status: 'active',
             totpEnabled: true,
+            academicApproved: false,
             email: 'ayse@example.com',
             phone: null,
           }),
@@ -667,6 +696,7 @@ describe('Faz 01 kabuk', () => {
             classYear: null,
             status: 'active',
             totpEnabled: false,
+            academicApproved: false,
             email: 'ayse@example.com',
             phone: null,
           }),
@@ -745,6 +775,7 @@ describe('Faz 01 kabuk', () => {
             classYear: null,
             status: 'active',
             totpEnabled: false,
+            academicApproved: false,
             email: 'ayse@example.com',
             phone: null,
           }),
@@ -954,6 +985,7 @@ describe('Faz 01 kabuk', () => {
             classYear: null,
             status: 'active',
             totpEnabled: false,
+            academicApproved: false,
             email: 'ayse@example.com',
             phone: null,
           }),
@@ -1803,6 +1835,7 @@ describe('Faz 18 haber ve fırsat', () => {
             classYear: null,
             status: 'active',
             totpEnabled: true,
+            academicApproved: false,
             adultConfirmed: true,
           }),
         };

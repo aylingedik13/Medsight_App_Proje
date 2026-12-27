@@ -127,6 +127,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   let branchCatalog = deps.branches;
   const purgePersonal: { run?: (userId: string) => void } = {};
   const audit = deps.audit ?? createMemoryAuditLog();
+  let academicApprovedOf: (userId: string) => boolean = () => false;
   const identity =
     deps.identity ??
     createIdentityService(createMemoryStore(), sms, Date.now, {
@@ -145,6 +146,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         purgePersonal.run?.(userId);
       },
       isActiveBranch: (id) => (branchCatalog ? branchCatalog.isActive(id) : true),
+      isAcademicApproved: (userId) => academicApprovedOf(userId),
       onTotpFailure: (event) => {
         audit.append({
           actorPseudonym: event.actorPseudonym,
@@ -155,7 +157,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     });
   const branches = deps.branches ?? createBranchService(identity);
   branchCatalog = branches;
-  await registerAuthRoutes(app, identity);
+  await registerAuthRoutes(app, identity, (userId) => academicApprovedOf(userId));
   await registerBranchRoutes(app, branches);
   const notes = deps.notes ?? createNotesService(notesStore, identity);
   await registerNotesRoutes(app, notes);
@@ -286,6 +288,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       cost,
       audit,
     });
+  academicApprovedOf = (userId) => feed.isAcademicApproved(userId);
   const purgeRelief = purgePersonal.run;
   purgePersonal.run = (userId) => {
     purgeRelief?.(userId);

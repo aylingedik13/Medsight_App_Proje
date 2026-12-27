@@ -284,6 +284,10 @@ export function createFeedService(deps: {
     };
   }
 
+  function isAcademicApproved(userId: string): boolean {
+    return academic.has(userId);
+  }
+
   function hiddenSets(viewerId: string | null) {
     return {
       blockedIds: viewerId ? (blocks.get(viewerId) ?? new Set<string>()) : new Set<string>(),
@@ -949,6 +953,8 @@ export function createFeedService(deps: {
         safetyChecklist: [...safetyChecklistIds],
       };
     },
+
+    isAcademicApproved,
 
     setAcademic(accessToken: string | undefined, body: unknown) {
       const admin = requireAdmin(accessToken);

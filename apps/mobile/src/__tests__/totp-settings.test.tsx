@@ -55,6 +55,7 @@ describe('2FA sonuç mesajı', () => {
             classYear: null,
             status: 'active',
             totpEnabled: false,
+            academicApproved: false,
             email: 'ayse@example.com',
             phone: null,
           }),

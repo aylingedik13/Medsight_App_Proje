@@ -141,6 +141,7 @@ export const publicProfileSchema = z.object({
   classYear: z.number().int().nullable(),
   status: z.enum(['active', 'frozen', 'pending_deletion', 'anonymized']),
   totpEnabled: z.boolean(),
+  academicApproved: z.boolean(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
 });

@@ -59,22 +59,6 @@ export type AuthTokens = {
 
 export type IdentityService = ReturnType<typeof createIdentityService>;
 
-function publicProfile(user: UserRecord): PublicProfile {
-  return {
-    id: user.id,
-    username: user.username,
-    displayName: user.displayName,
-    declaredRole: user.declaredRole,
-    role: user.role,
-    branch: user.branch,
-    classYear: user.classYear,
-    status: user.status,
-    totpEnabled: user.totpEnabled,
-    email: user.email,
-    phone: user.phone,
-  };
-}
-
 export function createIdentityService(
   store: IdentityStore,
   sms: SmsAdapter,
@@ -83,11 +67,29 @@ export function createIdentityService(
     beforeSms?: (phone: string) => Promise<void>;
     onAnonymized?: (userId: string) => void;
     isActiveBranch?: (id: string) => boolean;
+    isAcademicApproved?: (userId: string) => boolean;
     adminEmail?: string | undefined;
     onTotpFailure?: (event: { reason: 'code' | 'clock' | 'session'; actorPseudonym: string }) => void;
   },
 ) {
   const adminEmail = hooks?.adminEmail?.trim().toLowerCase() || undefined;
+
+  function publicProfile(user: UserRecord): PublicProfile {
+    return {
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      declaredRole: user.declaredRole,
+      role: user.role,
+      branch: user.branch,
+      classYear: user.classYear,
+      status: user.status,
+      totpEnabled: user.totpEnabled,
+      academicApproved: hooks?.isAcademicApproved?.(user.id) ?? false,
+      email: user.email,
+      phone: user.phone,
+    };
+  }
 
   function applyOwnerAdmin(user: UserRecord): UserRecord {
     if (!adminEmail || !user.email || user.email !== adminEmail || !user.totpEnabled) {

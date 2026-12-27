@@ -61,6 +61,7 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
             classYear: 'classYear' in body && typeof body.classYear === 'number' ? body.classYear : null,
             declaredRole: 'declaredRole' in body && typeof body.declaredRole === 'string' ? body.declaredRole : undefined,
             role: 'role' in body && typeof body.role === 'string' ? body.role : undefined,
+            academicApproved: 'academicApproved' in body && body.academicApproved === true,
           });
         }
         try {

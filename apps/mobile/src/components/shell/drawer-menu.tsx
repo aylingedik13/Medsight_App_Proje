@@ -1,4 +1,13 @@
-import { drawerGroups, radius, spacing, touchTarget, type ThemeTokens } from '@medsight/shared';
+import {
+  branchLabel,
+  drawerGroups,
+  findBranch,
+  radius,
+  seedBranchCatalog,
+  spacing,
+  touchTarget,
+  type ThemeTokens,
+} from '@medsight/shared';
 import { useEffect } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 
@@ -22,11 +31,16 @@ const itemGlyph: Record<string, GlyphName> = {
 };
 
 export function DrawerMenu({ tokens }: { tokens: ThemeTokens }) {
-  const { t } = useCopy();
+  const { t, locale } = useCopy();
   const open = useAppStore((state) => state.drawerOpen);
   const route = useAppStore((state) => state.route);
+  const profile = useAppStore((state) => state.profile);
   const setDrawerOpen = useAppStore((state) => state.setDrawerOpen);
   const setRoute = useAppStore((state) => state.setRoute);
+  const branchRecord = profile?.branch ? findBranch(seedBranchCatalog, profile.branch) : undefined;
+  const branchName = branchRecord ? branchLabel(locale, branchRecord) : (profile?.branch ?? '');
+  const yearLabel = profile?.classYear ? `${branchName}-${profile.classYear}` : branchName;
+  const academicApproved = profile?.academicApproved === true;
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') {
@@ -96,10 +110,13 @@ export function DrawerMenu({ tokens }: { tokens: ThemeTokens }) {
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <AppText tokens={tokens} weight="bold">
-                  {t('placeholderUser')}
+                  {profile?.displayName ?? t('displayName')}
                 </AppText>
                 <AppText tokens={tokens} tone="muted" size="sm">
-                  {t('placeholderBranch')} · {t('academicApproved')}
+                  @{profile?.username ?? ''}
+                </AppText>
+                <AppText tokens={tokens} tone="muted" size="sm">
+                  {academicApproved ? `${yearLabel} · ${t('academicApproved')}` : yearLabel}
                 </AppText>
                 <AppText tokens={tokens} tone="accent" size="sm" weight="semibold">
                   {t('addPhoto')}

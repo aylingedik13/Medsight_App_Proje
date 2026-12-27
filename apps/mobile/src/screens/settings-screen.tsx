@@ -178,6 +178,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
         branch: 'branch' in body ? String(body.branch) : branch,
         classYear: 'classYear' in body && typeof body.classYear === 'number' ? body.classYear : year ?? null,
         declaredRole: role,
+        academicApproved: 'academicApproved' in body && body.academicApproved === true,
       });
       setMessage(t('saveProfile'));
     }

@@ -56,6 +56,7 @@ export type PublicProfile = {
   classYear: number | null;
   status: AccountStatus;
   totpEnabled: boolean;
+  academicApproved: boolean;
   email: string | null;
   phone: string | null;
 };
