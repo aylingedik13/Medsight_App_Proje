@@ -41,10 +41,14 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const setSigiReplyLocale = useAppStore((state) => state.setSigiReplyLocale);
   const quietHours = useAppStore((state) => state.quietHours);
   const setQuietHours = useAppStore((state) => state.setQuietHours);
+  const openRadarTarget = useAppStore((state) => state.openRadarTarget);
   const [newsEnabled, setNewsEnabled] = useState(true);
   const [opportunityEnabled, setOpportunityEnabled] = useState(true);
   const [notifyPermission, setNotifyPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
   const [calendarPermission, setCalendarPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
+  const [mockNotes, setMockNotes] = useState<
+    Array<{ id: string; itemId: string; channel: 'news' | 'opportunity'; route: 'news' | 'opportunities'; title: string }>
+  >([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -126,6 +130,14 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
             setOpportunityEnabled(prefsBody.opportunityEnabled);
             setNotifyPermission(prefsBody.notifyPermission);
             setCalendarPermission(prefsBody.calendarPermission);
+            if (typeof prefsBody.quietHours === 'boolean') setQuietHours(prefsBody.quietHours);
+          }
+        }
+        const inboxResponse = await apiFetch('/radar/notifications');
+        if (inboxResponse.ok) {
+          const inboxBody: unknown = await inboxResponse.json();
+          if (inboxBody && typeof inboxBody === 'object' && 'items' in inboxBody && Array.isArray(inboxBody.items) && !cancelled) {
+            setMockNotes(inboxBody.items.filter(isMockNotification));
           }
         }
         if (!cancelled) setStatus('ready');
@@ -261,13 +273,15 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
     setRoute('home');
   }
 
-  async function saveRadarPrefs(next: { newsEnabled?: boolean; opportunityEnabled?: boolean }) {
+  async function saveRadarPrefs(next: { newsEnabled?: boolean; opportunityEnabled?: boolean; quietHours?: boolean }) {
     const payload = {
       schema_version: 1 as const,
       newsEnabled: next.newsEnabled ?? newsEnabled,
       opportunityEnabled: next.opportunityEnabled ?? opportunityEnabled,
       notifyPermission,
       calendarPermission,
+      quietHours: next.quietHours ?? quietHours,
+      timeZone: 'Europe/Istanbul',
     };
     const response = await apiFetch('/radar/prefs', {
       method: 'PUT',
@@ -405,13 +419,45 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
         tokens={tokens}
         variant={quietHours ? 'primary' : 'secondary'}
         label={quietHours ? t('quietHoursNight') : t('quietHoursOff')}
-        onPress={() => setQuietHours(!quietHours)}
+        onPress={() => {
+          const next = !quietHours;
+          setQuietHours(next);
+          void saveRadarPrefs({ quietHours: next });
+        }}
       />
       {notifyPermission === 'denied' ? (
         <AppText tokens={tokens} size="sm">
-          {t('radarPermissionDenied')}
+          {t('radarPermissionOff')}
         </AppText>
       ) : null}
+      <AppText tokens={tokens} size="sm" tone="muted">
+        {t('radarMockPushNote')}
+      </AppText>
+      <AppText tokens={tokens} weight="semibold">
+        {t('radarMockInbox')}
+      </AppText>
+      {mockNotes.map((note) => (
+        <Pressable
+          key={note.id}
+          accessibilityRole="button"
+          accessibilityLabel={note.channel === 'news' ? t('radarOpenNewsItem') : t('radarOpenOppItem')}
+          onPress={() => openRadarTarget(note.route, note.itemId)}
+          style={{
+            minHeight: touchTarget,
+            borderWidth: 1,
+            borderColor: tokens.border,
+            borderRadius: radius.md,
+            padding: spacing.md,
+            backgroundColor: tokens.surface,
+            gap: spacing.xs,
+          }}
+        >
+          <AppText tokens={tokens} size="sm" tone="muted">
+            {note.channel === 'news' ? t('radarChannelNews') : t('radarChannelOpp')}
+          </AppText>
+          <AppText tokens={tokens}>{note.title}</AppText>
+        </Pressable>
+      ))}
       <AppText tokens={tokens} weight="semibold">
         {t('settingsPrivacySection')}
       </AppText>
@@ -797,6 +843,7 @@ function isRadarPrefs(value: unknown): value is {
   opportunityEnabled: boolean;
   notifyPermission: 'unknown' | 'granted' | 'denied';
   calendarPermission: 'unknown' | 'granted' | 'denied';
+  quietHours?: boolean;
 } {
   return Boolean(
     value &&
@@ -807,6 +854,29 @@ function isRadarPrefs(value: unknown): value is {
       'calendarPermission' in value &&
       typeof value.newsEnabled === 'boolean' &&
       typeof value.opportunityEnabled === 'boolean',
+  );
+}
+
+function isMockNotification(value: unknown): value is {
+  id: string;
+  itemId: string;
+  channel: 'news' | 'opportunity';
+  route: 'news' | 'opportunities';
+  title: string;
+} {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      'id' in value &&
+      'itemId' in value &&
+      'channel' in value &&
+      'route' in value &&
+      'title' in value &&
+      typeof value.id === 'string' &&
+      typeof value.itemId === 'string' &&
+      (value.channel === 'news' || value.channel === 'opportunity') &&
+      (value.route === 'news' || value.route === 'opportunities') &&
+      typeof value.title === 'string',
   );
 }
 

@@ -43,6 +43,7 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t, locale } = useCopy();
   const connection = useAppStore((state) => state.connection);
   const authenticated = useAppStore((state) => state.authenticated);
+  const radarFocusItemId = useAppStore((state) => state.radarFocusItemId);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
   const [filter, setFilter] = useState<NewsFilterId>('all');
   const [source, setSource] = useState<string | null>(null);
@@ -90,6 +91,24 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void apiFetch('/radar/prefs')
+      .then(async (response) => {
+        if (!response.ok || cancelled) return;
+        const body: unknown = await response.json();
+        if (!body || typeof body !== 'object') return;
+        if ('notifyPermission' in body && (body.notifyPermission === 'granted' || body.notifyPermission === 'denied' || body.notifyPermission === 'unknown')) {
+          setNotifyPermission(body.notifyPermission);
+        }
+        if ('newsEnabled' in body && typeof body.newsEnabled === 'boolean') setNewsEnabled(body.newsEnabled);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function savePermission(allow: boolean) {
     const next = nextPermission(notifyPermission, allow);
@@ -223,6 +242,11 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
               <AppButton tokens={tokens} variant="secondary" label={t('radarNotifyDeny')} onPress={() => void savePermission(false)} />
             </View>
           ) : null}
+          {notifyPermission === 'denied' ? (
+            <AppText tokens={tokens} size="sm">
+              {t('radarPermissionOff')}
+            </AppText>
+          ) : null}
           {notifyPermission === 'denied' || message ? (
             <AppText tokens={tokens} size="sm">
               {message ?? t('radarPermissionDenied')}
@@ -242,14 +266,15 @@ export function NewsScreen({ tokens }: { tokens: ThemeTokens }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={item.title}
+          accessibilityState={{ selected: radarFocusItemId === item.id }}
           onPress={() => void Linking.openURL(item.sourceUrl)}
           style={{
             backgroundColor: tokens.surface,
             borderRadius: radius.lg,
             padding: spacing.md,
             gap: spacing.sm,
-            borderWidth: 1,
-            borderColor: tokens.border,
+            borderWidth: radarFocusItemId === item.id ? 2 : 1,
+            borderColor: radarFocusItemId === item.id ? tokens.accent : tokens.border,
             flexDirection: 'row',
           }}
         >

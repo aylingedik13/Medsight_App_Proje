@@ -9,6 +9,11 @@ import {
   scanRadarCatalog,
   seedRadarCatalog,
   shouldNotifyOnce,
+  isDeadlineReminderDue,
+  isRadarQuietHour,
+  radarMatchesBranch,
+  radarNotifyDedupeKey,
+  radarNotifyRoute,
   zonedOffsetMinutes,
 } from '../src/radar.ts';
 
@@ -52,6 +57,31 @@ describe('Faz 18 haber ve fırsat kuralları', () => {
     expect(shouldNotifyOnce('news-tr-hygiene', seen)).toBe(true);
     seen.add('news-tr-hygiene');
     expect(shouldNotifyOnce('news-tr-hygiene', seen)).toBe(false);
+  });
+
+  it('haber ve fırsat yinelenme anahtarını ayrı tutar', () => {
+    expect(radarNotifyDedupeKey('news', 'same-id')).not.toBe(radarNotifyDedupeKey('opportunity', 'same-id'));
+    expect(radarNotifyRoute('news')).toBe('news');
+    expect(radarNotifyRoute('opportunity')).toBe('opportunities');
+  });
+
+  it('sessiz saatleri iki kanal için hesaplar', () => {
+    const night = Date.parse('2026-12-26T20:30:00.000Z');
+    const noon = Date.parse('2026-12-26T12:00:00.000Z');
+    expect(isRadarQuietHour(night, 'Europe/Istanbul', true)).toBe(true);
+    expect(isRadarQuietHour(noon, 'Europe/Istanbul', true)).toBe(false);
+    expect(isRadarQuietHour(night, 'Europe/Istanbul', false)).toBe(false);
+  });
+
+  it('yalnızca kullanıcının branşına uyan içeriği eşler', () => {
+    expect(radarMatchesBranch('nursing', 'nursing')).toBe(true);
+    expect(radarMatchesBranch('medicine', 'nursing')).toBe(false);
+  });
+
+  it('son başvuru hatırlatmasını süre dolmadan açar', () => {
+    expect(isDeadlineReminderDue('2026-12-30T12:00:00.000Z', now)).toBe(true);
+    expect(isDeadlineReminderDue('2027-03-01T21:00:00.000Z', now)).toBe(false);
+    expect(isDeadlineReminderDue('2026-11-01T20:59:00.000Z', now)).toBe(false);
   });
 
   it('geçmiş son başvuruyu işaretler', () => {

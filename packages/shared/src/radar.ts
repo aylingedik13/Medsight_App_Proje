@@ -17,7 +17,17 @@ export type NewsFilterId = (typeof newsFilterIds)[number];
 export const RADAR_UNVERIFIED = 'Kaynağı doğrulanamayan içerik yayınlanmaz.';
 export const RADAR_UNLABELED_SPONSORED = 'Sponsorlu içerik etiketsiz yayınlanamaz.';
 export const RADAR_DEADLINE_PASSED = 'Son başvuru tarihi geçmiş.';
-export const RADAR_NOTIFY_DUPLICATE = 'Bu haber daha önce bildirildi.';
+export const RADAR_NOTIFY_DUPLICATE = 'Bu içerik daha önce bildirildi.';
+export const RADAR_NOTIFY_CHANNEL_MISMATCH = 'Bildirim türü içerikle uyuşmuyor.';
+export const RADAR_DAILY_NOTIFY_LIMIT = 5;
+export const RADAR_DEADLINE_REMINDER_DAYS = 7;
+export const RADAR_QUIET_START_HOUR = 22;
+export const RADAR_QUIET_END_HOUR = 8;
+export const radarNotifyChannels = ['news', 'opportunity'] as const;
+export const radarNotifyPurposes = ['new', 'deadline'] as const;
+
+export type RadarNotifyChannel = (typeof radarNotifyChannels)[number];
+export type RadarNotifyPurpose = (typeof radarNotifyPurposes)[number];
 
 const httpsUrl = z
   .string()
@@ -70,11 +80,15 @@ export const radarPrefsSchema = z.object({
   opportunityEnabled: z.boolean(),
   notifyPermission: z.enum(['unknown', 'granted', 'denied']),
   calendarPermission: z.enum(['unknown', 'granted', 'denied']),
+  quietHours: z.boolean().optional(),
+  timeZone: z.string().min(1).optional(),
 });
 
 export const radarNotifySchema = z.object({
   schema_version: z.literal(RADAR_SCHEMA_VERSION),
   itemId: z.string().min(1),
+  channel: z.enum(radarNotifyChannels),
+  purpose: z.enum(radarNotifyPurposes).optional().default('new'),
 });
 
 export const radarCalendarSchema = z.object({
@@ -164,6 +178,59 @@ export function formatRadarDate(iso: string, timeZone: string, locale: string): 
 
 export function shouldNotifyOnce(itemId: string, alreadyNotified: ReadonlySet<string>): boolean {
   return !alreadyNotified.has(itemId);
+}
+
+export function radarNotifyDedupeKey(
+  channel: RadarNotifyChannel,
+  itemId: string,
+  purpose: RadarNotifyPurpose = 'new',
+): string {
+  return `${channel}:${itemId}:${purpose}`;
+}
+
+export function radarNotifyRoute(channel: RadarNotifyChannel): 'news' | 'opportunities' {
+  return channel === 'news' ? 'news' : 'opportunities';
+}
+
+export function radarMatchesBranch(itemBranch: string, userBranch: string): boolean {
+  return itemBranch.trim() === userBranch.trim();
+}
+
+export function radarHourInZone(nowMs: number, timeZone: string): number {
+  const hour = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(nowMs));
+  return Number(hour);
+}
+
+export function isRadarQuietHour(nowMs: number, timeZone: string, quietHours: boolean): boolean {
+  if (!quietHours) return false;
+  const hour = radarHourInZone(nowMs, timeZone);
+  return hour >= RADAR_QUIET_START_HOUR || hour < RADAR_QUIET_END_HOUR;
+}
+
+export function radarDayKey(nowMs: number, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(nowMs));
+}
+
+export function isDeadlineReminderDue(
+  deadlineAt: string | null | undefined,
+  nowMs: number,
+  reminderDays = RADAR_DEADLINE_REMINDER_DAYS,
+): boolean {
+  if (!deadlineAt) return false;
+  if (isDeadlinePassed(deadlineAt, nowMs)) return false;
+  const deadline = Date.parse(deadlineAt);
+  if (Number.isNaN(deadline)) return false;
+  const daysLeft = (deadline - nowMs) / 86_400_000;
+  return daysLeft >= 0 && daysLeft <= reminderDays;
 }
 
 export function publishRadarCatalog(raw: RadarRawItem[], nowMs: number): RadarPublishedItem[] {

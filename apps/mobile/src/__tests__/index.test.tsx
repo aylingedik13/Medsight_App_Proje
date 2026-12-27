@@ -98,6 +98,7 @@ async function resetStore() {
     anatomySceneId: 'heart',
     anatomyQuery: 'kalp',
     staffTool: 'guides',
+    radarFocusItemId: null,
     authenticated: true,
     profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
     themePreference: 'system',
@@ -1700,6 +1701,135 @@ describe('Faz 18 haber ve fırsat', () => {
     await fireEvent.press(await screen.findByLabelText('Bildirim iznini reddet'));
     expect(await screen.findByText('İzin verilmedi; uygulama çalışmaya devam eder.')).toBeTruthy();
     expect(screen.getByText('El hijyeni hatırlatması güncellendi')).toBeTruthy();
+  });
+
+  it('haber ve fırsat bildirim anahtarları ayarlarda ayrı durur', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/radar/prefs')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            newsEnabled: true,
+            opportunityEnabled: true,
+            notifyPermission: 'denied',
+            calendarPermission: 'unknown',
+            quietHours: false,
+          }),
+        };
+      }
+      if (url.includes('/radar/notifications')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            mock: true,
+            items: [
+              {
+                id: 'n1',
+                itemId: 'news-tr-hygiene',
+                channel: 'news',
+                route: 'news',
+                title: 'El hijyeni hatırlatması güncellendi',
+              },
+              {
+                id: 'n2',
+                itemId: 'opp-staj-home',
+                channel: 'opportunity',
+                route: 'opportunities',
+                title: 'Klinik gözlem stajı',
+              },
+            ],
+          }),
+        };
+      }
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return { ok: false, status: 401, json: async () => ({ error: 'Oturum yok' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ sessions: [] }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'settings' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Bildirimler')).toBeTruthy();
+    expect(screen.getByText(/Haber bildirimleri/)).toBeTruthy();
+    expect(screen.getByText(/Fırsat bildirimleri/)).toBeTruthy();
+    expect(screen.getByText('Bildirim izni kapalı')).toBeTruthy();
+    expect(screen.getByText('Haberler')).toBeTruthy();
+    expect(screen.getByText('Fırsatlar')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Haberi aç'));
+    expect(useAppStore.getState().route).toBe('news');
+    expect(useAppStore.getState().radarFocusItemId).toBe('news-tr-hygiene');
+  });
+
+  it('fırsat bildirimine basınca Fırsatlarım ekranına gider', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/radar/prefs')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            newsEnabled: true,
+            opportunityEnabled: true,
+            notifyPermission: 'granted',
+            calendarPermission: 'unknown',
+          }),
+        };
+      }
+      if (url.includes('/radar/notifications')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'n2',
+                itemId: 'opp-staj-home',
+                channel: 'opportunity',
+                route: 'opportunities',
+                title: 'Klinik gözlem stajı',
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes('/opportunities')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                id: 'opp-staj-home',
+                title: 'Klinik gözlem stajı',
+                institution: 'Örnek Hastane',
+                country: 'TR',
+                kind: 'staj',
+                scope: 'yurt_ici',
+                sourceUrl: 'https://example.edu/opp/clinic-intern',
+                verified: true,
+                sponsored: false,
+                labeledSponsored: false,
+                deadlineLabel: '15 Şub 2027 23:59',
+                expired: false,
+              },
+            ],
+            nextCursor: null,
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ sessions: [] }) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'settings' });
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByLabelText('Fırsatı aç'));
+    expect(useAppStore.getState().route).toBe('opportunities');
+    expect(useAppStore.getState().radarFocusItemId).toBe('opp-staj-home');
+    expect(await screen.findByText('Klinik gözlem stajı')).toBeTruthy();
   });
 
   it('%200 yazıda haber başlığı görünür kalır', async () => {

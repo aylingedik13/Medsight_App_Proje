@@ -125,3 +125,4 @@
 | 2026-12-27 | 21 | Zaman aşımında vaka yorumu, ilan metni ve mesaj şifreli taslakta kalır. Eski `schema_version: 1` kayıtlara varsayılan başlık doldurulur | Faz 21 taslak ve göç maddeleri |
 | 2026-12-27 | 21 | Koyu temada zemin lacivert kalır. Dolgu düğmeleri ve seçili çipler yeşil, yazı açık; bağlantı ve çerçeve için açık teal ayrı durur. Sponsor ve klinik etiketler amber, kırmızı ve mavi ton kullanır | Koyu tema görselleri ve WCAG AA kontrast |
 | 2026-12-27 | 21 | Dil seçimi Ayarlar ve giriş/kayıt küresindedir. İlk açılış cihaz dilini kullanır; TR/EN dışı İngilizceye düşer. Yalnızca TR ve EN tam çalışır, planlanan diller Yakında kalır. Hukuki metin makine çevirisiyle yayınlanmaz | Faz 21 Ek 5 |
+| 2026-12-27 | 21 | Haber ve fırsat bildirimleri ayrı kanaldır. Tür yüklemede açık yazılır; sessiz saat ve günlük sınır iki kanalda da geçerlidir. Push bu fazda sahte kalır | Faz 21 Ek 4 |

@@ -101,16 +101,16 @@ Açık kritik bulgu yoktur.
 
 ## Ek 4: Haber ve fırsat bildirimlerini ayır
 
-- [ ] Önce mevcut durumu kontrol et: haber ve fırsat bildirimleri ayrı mı, birleşik mi? Birleşikse ayır.
-- [ ] Ayrı bildirim kanalı ve kategorisi: "Haberler" ve "Fırsatlar".
-- [ ] Ayarlar'da iki ayrı anahtar: haber bildirimleri, fırsat bildirimleri. Biri kapalıyken diğeri çalışsın.
-- [ ] Yinelenme kontrolü ayrı tutulsun: aynı haber veya aynı fırsat iki kez bildirilmesin.
-- [ ] Bildirime basınca doğru ekrana gitsin: haber Haberler'e, fırsat Fırsatlarım'a, ilgili karta.
-- [ ] Her tür için günlük üst sınır ve sessiz saatler olsun.
-- [ ] Fırsatlarda ayrıca son başvuru hatırlatması (örnek: son tarihe belirli gün kala), süresi geçmiş fırsat için bildirim gitmesin.
-- [ ] Bildirim yalnızca kullanıcının bölüm ve branşına uyan içerik için gitsin.
-- [ ] İzin verilmezse listeler açık kalsın, ayarlarda "bildirim izni kapalı" bilgisi görünsün.
-- [ ] Testler: iki tür ayrı çalışıyor, birini kapatınca diğeri etkilenmiyor, yinelenme kuralı her türde geçerli.
+- [x] Önce mevcut durumu kontrol et: haber ve fırsat bildirimleri ayrı mı, birleşik mi? Birleşikse ayır.
+- [x] Ayrı bildirim kanalı ve kategorisi: "Haberler" ve "Fırsatlar".
+- [x] Ayarlar'da iki ayrı anahtar: haber bildirimleri, fırsat bildirimleri. Biri kapalıyken diğeri çalışsın.
+- [x] Yinelenme kontrolü ayrı tutulsun: aynı haber veya aynı fırsat iki kez bildirilmesin.
+- [x] Bildirime basınca doğru ekrana gitsin: haber Haberler'e, fırsat Fırsatlarım'a, ilgili karta.
+- [x] Her tür için günlük üst sınır ve sessiz saatler olsun.
+- [x] Fırsatlarda ayrıca son başvuru hatırlatması (örnek: son tarihe belirli gün kala), süresi geçmiş fırsat için bildirim gitmesin.
+- [x] Bildirim yalnızca kullanıcının bölüm ve branşına uyan içerik için gitsin.
+- [x] İzin verilmezse listeler açık kalsın, ayarlarda "bildirim izni kapalı" bilgisi görünsün.
+- [x] Testler: iki tür ayrı çalışıyor, birini kapatınca diğeri etkilenmiyor, yinelenme kuralı her türde geçerli.
 
 ## Ek 5: Dil seçimi ve çok dilli yapı
 

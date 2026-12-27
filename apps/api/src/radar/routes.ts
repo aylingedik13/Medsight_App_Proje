@@ -67,6 +67,15 @@ export async function registerRadarRoutes(app: FastifyInstance, radar: RadarServ
     }
   });
 
+  app.get('/radar/notifications', async (request, reply) => {
+    try {
+      return reply.send(radar.listNotifications(bearer(request)));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
   app.post('/opportunities/:id/calendar', async (request, reply) => {
     try {
       const params = request.params as { id: string };

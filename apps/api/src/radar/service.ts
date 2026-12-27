@@ -1,17 +1,26 @@
 import {
+  RADAR_DAILY_NOTIFY_LIMIT,
   RADAR_DEADLINE_PASSED,
+  RADAR_NOTIFY_CHANNEL_MISMATCH,
   RADAR_NOTIFY_DUPLICATE,
   RADAR_SCHEMA_VERSION,
   formatRadarDate,
   isDeadlinePassed,
+  isDeadlineReminderDue,
+  isRadarQuietHour,
   newsListQuerySchema,
   opportunityListQuerySchema,
   paginateRadar,
   radarCalendarSchema,
+  radarDayKey,
+  radarMatchesBranch,
+  radarNotifyDedupeKey,
+  radarNotifyRoute,
   radarNotifySchema,
   radarPrefsSchema,
   scanRadarCatalog,
-  shouldNotifyOnce,
+  type RadarNotifyChannel,
+  type RadarNotifyPurpose,
   type RadarPrefs,
   type RadarPublishedItem,
 } from '@medsight/shared';
@@ -29,12 +38,27 @@ export class RadarError extends Error {
   }
 }
 
+export type RadarMockNotification = {
+  schema_version: typeof RADAR_SCHEMA_VERSION;
+  id: string;
+  itemId: string;
+  channel: RadarNotifyChannel;
+  purpose: RadarNotifyPurpose;
+  category: RadarNotifyChannel;
+  route: 'news' | 'opportunities';
+  title: string;
+  mock: true;
+  createdAt: number;
+};
+
 const defaultPrefs: RadarPrefs = {
   schema_version: RADAR_SCHEMA_VERSION,
   newsEnabled: true,
   opportunityEnabled: true,
   notifyPermission: 'unknown',
   calendarPermission: 'unknown',
+  quietHours: false,
+  timeZone: 'Europe/Istanbul',
 };
 
 export function createRadarService(deps: {
@@ -46,7 +70,10 @@ export function createRadarService(deps: {
   const finsight = deps.finsight ?? createMockFinsightAdapter();
   let catalog: RadarPublishedItem[] = scanRadarCatalog(undefined, now());
   const prefs = new Map<string, RadarPrefs>();
-  const notified = new Map<string, Set<string>>();
+  const notifiedNews = new Map<string, Set<string>>();
+  const notifiedOpportunity = new Map<string, Set<string>>();
+  const dailyCounts = new Map<string, number>();
+  const inbox = new Map<string, RadarMockNotification[]>();
   const calendarAdds = new Map<string, Set<string>>();
 
   function requireUser(accessToken: string | undefined): UserRecord {
@@ -54,7 +81,7 @@ export function createRadarService(deps: {
   }
 
   function userPrefs(userId: string): RadarPrefs {
-    return prefs.get(userId) ?? defaultPrefs;
+    return { ...defaultPrefs, ...prefs.get(userId) };
   }
 
   function view(item: RadarPublishedItem, timeZone: string, locale: string) {
@@ -63,6 +90,13 @@ export function createRadarService(deps: {
       publishedLabel: formatRadarDate(item.publishedAt, timeZone, locale),
       deadlineLabel: item.deadlineAt ? formatRadarDate(item.deadlineAt, timeZone, locale) : null,
     };
+  }
+
+  function notifiedSet(userId: string, channel: RadarNotifyChannel): Set<string> {
+    const store = channel === 'news' ? notifiedNews : notifiedOpportunity;
+    const current = store.get(userId) ?? new Set<string>();
+    store.set(userId, current);
+    return current;
   }
 
   async function refresh() {
@@ -121,8 +155,24 @@ export function createRadarService(deps: {
     savePrefs(accessToken: string | undefined, body: unknown) {
       const user = requireUser(accessToken);
       const parsed = radarPrefsSchema.parse(body);
-      prefs.set(user.id, parsed);
-      return parsed;
+      const current = userPrefs(user.id);
+      const next: RadarPrefs = {
+        ...current,
+        ...parsed,
+        quietHours: parsed.quietHours ?? current.quietHours ?? false,
+        timeZone: parsed.timeZone ?? current.timeZone ?? 'Europe/Istanbul',
+      };
+      prefs.set(user.id, next);
+      return next;
+    },
+
+    listNotifications(accessToken: string | undefined) {
+      const user = requireUser(accessToken);
+      return {
+        schema_version: RADAR_SCHEMA_VERSION,
+        mock: true as const,
+        items: inbox.get(user.id) ?? [],
+      };
     },
 
     notify(accessToken: string | undefined, body: unknown) {
@@ -130,23 +180,81 @@ export function createRadarService(deps: {
       const parsed = radarNotifySchema.parse(body);
       const item = catalog.find((entry) => entry.id === parsed.itemId);
       if (!item) throw new RadarError('İçerik bulunamadı', 404);
+      if (item.channel !== parsed.channel) {
+        throw new RadarError(RADAR_NOTIFY_CHANNEL_MISMATCH, 400);
+      }
       const current = userPrefs(user.id);
+      const timeZone = current.timeZone ?? 'Europe/Istanbul';
+      const channel = parsed.channel;
+      const purpose = parsed.purpose ?? 'new';
+      const base = {
+        schema_version: RADAR_SCHEMA_VERSION,
+        delivered: false as const,
+        itemId: item.id,
+        channel,
+        purpose,
+        category: channel,
+        route: radarNotifyRoute(channel),
+        mock: true as const,
+      };
       if (current.notifyPermission === 'denied') {
-        return { schema_version: RADAR_SCHEMA_VERSION, delivered: false, reason: 'permission_denied' };
+        return { ...base, reason: 'permission_denied' };
       }
-      if (item.channel === 'news' && !current.newsEnabled) {
-        return { schema_version: RADAR_SCHEMA_VERSION, delivered: false, reason: 'pref_off' };
+      if (channel === 'news' && !current.newsEnabled) {
+        return { ...base, reason: 'pref_off' };
       }
-      if (item.channel === 'opportunity' && !current.opportunityEnabled) {
-        return { schema_version: RADAR_SCHEMA_VERSION, delivered: false, reason: 'pref_off' };
+      if (channel === 'opportunity' && !current.opportunityEnabled) {
+        return { ...base, reason: 'pref_off' };
       }
-      const seen = notified.get(user.id) ?? new Set<string>();
-      if (!shouldNotifyOnce(item.id, seen)) {
+      if (!radarMatchesBranch(item.branch, user.branch)) {
+        return { ...base, reason: 'branch_mismatch' };
+      }
+      if (channel === 'opportunity' && isDeadlinePassed(item.deadlineAt, now())) {
+        return { ...base, reason: 'expired' };
+      }
+      if (purpose === 'deadline') {
+        if (channel !== 'opportunity' || !isDeadlineReminderDue(item.deadlineAt, now())) {
+          return { ...base, reason: 'reminder_not_due' };
+        }
+      }
+      if (isRadarQuietHour(now(), timeZone, current.quietHours === true)) {
+        return { ...base, reason: 'quiet_hours' };
+      }
+      const dayCountKey = `${user.id}:${channel}:${radarDayKey(now(), timeZone)}`;
+      const sentToday = dailyCounts.get(dayCountKey) ?? 0;
+      if (sentToday >= RADAR_DAILY_NOTIFY_LIMIT) {
+        return { ...base, reason: 'daily_limit' };
+      }
+      const seen = notifiedSet(user.id, channel);
+      const dedupeKey = radarNotifyDedupeKey(channel, item.id, purpose);
+      if (seen.has(dedupeKey)) {
         throw new RadarError(RADAR_NOTIFY_DUPLICATE, 409);
       }
-      seen.add(item.id);
-      notified.set(user.id, seen);
-      return { schema_version: RADAR_SCHEMA_VERSION, delivered: true, itemId: item.id };
+      seen.add(dedupeKey);
+      dailyCounts.set(dayCountKey, sentToday + 1);
+      const record: RadarMockNotification = {
+        schema_version: RADAR_SCHEMA_VERSION,
+        id: `${user.id}:${dedupeKey}`,
+        itemId: item.id,
+        channel,
+        purpose,
+        category: channel,
+        route: radarNotifyRoute(channel),
+        title: item.title,
+        mock: true,
+        createdAt: now(),
+      };
+      inbox.set(user.id, [...(inbox.get(user.id) ?? []), record]);
+      return {
+        schema_version: RADAR_SCHEMA_VERSION,
+        delivered: true as const,
+        itemId: item.id,
+        channel,
+        purpose,
+        category: channel,
+        route: radarNotifyRoute(channel),
+        mock: true as const,
+      };
     },
 
     addCalendar(accessToken: string | undefined, opportunityId: string, body: unknown) {
@@ -194,8 +302,13 @@ export function createRadarService(deps: {
 
     deleteByOwner(userId: string) {
       prefs.delete(userId);
-      notified.delete(userId);
+      notifiedNews.delete(userId);
+      notifiedOpportunity.delete(userId);
+      inbox.delete(userId);
       calendarAdds.delete(userId);
+      for (const key of dailyCounts.keys()) {
+        if (key.startsWith(`${userId}:`)) dailyCounts.delete(key);
+      }
     },
   };
 }

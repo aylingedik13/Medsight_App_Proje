@@ -31,6 +31,7 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t, locale } = useCopy();
   const connection = useAppStore((state) => state.connection);
   const authenticated = useAppStore((state) => state.authenticated);
+  const radarFocusItemId = useAppStore((state) => state.radarFocusItemId);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
   const [items, setItems] = useState<OpportunityItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -77,13 +78,36 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
     const next = nextPermission(calendarPermission, allow);
     setCalendarPermission(next);
     if (next === 'denied') setMessage(t('radarPermissionDenied'));
+    let newsEnabled = true;
+    let opportunityEnabled = true;
+    let notifyPermission: RadarPermission = 'unknown';
+    try {
+      const current = await apiFetch('/radar/prefs');
+      if (current.ok) {
+        const body: unknown = await current.json();
+        if (body && typeof body === 'object') {
+          if ('newsEnabled' in body && typeof body.newsEnabled === 'boolean') newsEnabled = body.newsEnabled;
+          if ('opportunityEnabled' in body && typeof body.opportunityEnabled === 'boolean') {
+            opportunityEnabled = body.opportunityEnabled;
+          }
+          if (
+            'notifyPermission' in body &&
+            (body.notifyPermission === 'granted' || body.notifyPermission === 'denied' || body.notifyPermission === 'unknown')
+          ) {
+            notifyPermission = body.notifyPermission;
+          }
+        }
+      }
+    } catch {
+      newsEnabled = true;
+    }
     await apiFetch('/radar/prefs', {
       method: 'PUT',
       body: JSON.stringify({
         schema_version: 1,
-        newsEnabled: true,
-        opportunityEnabled: true,
-        notifyPermission: 'unknown',
+        newsEnabled,
+        opportunityEnabled,
+        notifyPermission,
         calendarPermission: next,
       }),
     });
@@ -163,13 +187,14 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
       }
       renderItem={({ item }) => (
         <View
+          accessibilityState={{ selected: radarFocusItemId === item.id }}
           style={{
             backgroundColor: tokens.surface,
             borderRadius: radius.lg,
             padding: spacing.md,
             gap: spacing.sm,
-            borderWidth: 1,
-            borderColor: tokens.border,
+            borderWidth: radarFocusItemId === item.id ? 2 : 1,
+            borderColor: radarFocusItemId === item.id ? tokens.accent : tokens.border,
           }}
         >
           <AppText tokens={tokens} weight="semibold">
