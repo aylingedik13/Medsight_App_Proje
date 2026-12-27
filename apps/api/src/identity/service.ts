@@ -1,5 +1,6 @@
 import {
   ACCESS_TOKEN_TTL_MS,
+  ADMIN_REFRESH_TOKEN_TTL_MS,
   DELETION_GRACE_MS,
   GENERIC_AUTH_ERROR,
   OTP_MAX_ATTEMPTS,
@@ -111,7 +112,7 @@ export function createIdentityService(
       accessTokenHash: hashToken(accessToken),
       refreshTokenHash: hashToken(refreshToken),
       accessExpiresAt: issuedAt + ACCESS_TOKEN_TTL_MS,
-      refreshExpiresAt: issuedAt + REFRESH_TOKEN_TTL_MS,
+      refreshExpiresAt: issuedAt + (user.role === 'admin' ? ADMIN_REFRESH_TOKEN_TTL_MS : REFRESH_TOKEN_TTL_MS),
       tokenVersion: user.tokenVersion,
       createdAt: issuedAt,
       revokedAt: null,
@@ -351,7 +352,11 @@ export function createIdentityService(
       if (!user || session.tokenVersion !== user.tokenVersion) {
         throw new AuthError(GENERIC_AUTH_ERROR, 401);
       }
-      store.saveSession({ ...session, revokedAt: now() });
+      const latest = store.getSessionByRefreshHash(hashToken(parsed.refreshToken));
+      if (!latest || latest.revokedAt) {
+        throw new AuthError(GENERIC_AUTH_ERROR, 401);
+      }
+      store.saveSession({ ...latest, revokedAt: now() });
       return { profile: publicProfile(user), tokens: issueSession(user, parsed.deviceId) };
     },
 

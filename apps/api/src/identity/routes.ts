@@ -6,7 +6,7 @@ import {
   totpSetupResponseSchema,
 } from '@medsight/shared';
 import { z, ZodError } from 'zod';
-import { AuthError, type IdentityService } from './service.ts';
+import { AuthError, type AuthTokens, type IdentityService } from './service.ts';
 
 const allowedOrigins = new Set([
   'http://localhost:8081',
@@ -55,7 +55,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
   app.post('/auth/register/email', async (request, reply) => {
     try {
       const result = await identity.registerEmail(request.body);
-      setAuthCookies(reply, result.tokens.accessToken, result.tokens.refreshToken);
+      setAuthCookies(reply, result.tokens);
       return reply.code(201).send(result);
     } catch (error) {
       const mapped = sendError(error);
@@ -66,7 +66,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
   app.post('/auth/login/email', async (request, reply) => {
     try {
       const result = await identity.loginEmail(request.body);
-      setAuthCookies(reply, result.tokens.accessToken, result.tokens.refreshToken);
+      setAuthCookies(reply, result.tokens);
       return result;
     } catch (error) {
       const mapped = sendError(error);
@@ -86,7 +86,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
   app.post('/auth/otp/verify', async (request, reply) => {
     try {
       const result = await identity.verifyOtp(request.body);
-      setAuthCookies(reply, result.tokens.accessToken, result.tokens.refreshToken);
+      setAuthCookies(reply, result.tokens);
       return result;
     } catch (error) {
       const mapped = sendError(error);
@@ -102,7 +102,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
         deviceId: body.deviceId ?? 'web-device',
       });
       const result = identity.refresh(parsed);
-      setAuthCookies(reply, result.tokens.accessToken, result.tokens.refreshToken);
+      setAuthCookies(reply, result.tokens);
       return result;
     } catch (error) {
       const mapped = sendError(error);
@@ -172,7 +172,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
   app.post('/auth/password', async (request, reply) => {
     try {
       const result = await identity.changePassword(bearer(request), request.body);
-      setAuthCookies(reply, result.tokens.accessToken, result.tokens.refreshToken);
+      setAuthCookies(reply, result.tokens);
       return result;
     } catch (error) {
       const mapped = sendError(error);
@@ -193,7 +193,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
     try {
       const parsed = totpEnableSchema.parse(request.body);
       const result = await identity.enableTotp(bearer(request), parsed.code);
-      setAuthCookies(reply, result.tokens.accessToken, result.tokens.refreshToken);
+      setAuthCookies(reply, result.tokens);
       return result;
     } catch (error) {
       const mapped = sendError(error);
@@ -215,7 +215,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
   app.post('/auth/unfreeze', async (request, reply) => {
     try {
       const result = await identity.unfreeze(request.body);
-      setAuthCookies(reply, result.tokens.accessToken, result.tokens.refreshToken);
+      setAuthCookies(reply, result.tokens);
       return result;
     } catch (error) {
       const mapped = sendError(error);
@@ -244,7 +244,7 @@ export async function registerAuthRoutes(app: FastifyInstance, identity: Identit
   app.post('/auth/phone/confirm', async (request, reply) => {
     try {
       const result = await identity.confirmPhoneChange(bearer(request), request.body);
-      setAuthCookies(reply, result.tokens.accessToken, result.tokens.refreshToken);
+      setAuthCookies(reply, result.tokens);
       return result;
     } catch (error) {
       const mapped = sendError(error);
@@ -258,18 +258,19 @@ const refreshBodySchema = z.object({
   deviceId: z.string().trim().min(8).max(80).optional(),
 });
 
-function cookieOptions() {
+function cookieOptions(expiresAt: number) {
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
     path: '/',
     secure: process.env.NODE_ENV === 'production',
+    maxAge: Math.max(1, Math.floor((expiresAt - Date.now()) / 1000)),
   };
 }
 
-function setAuthCookies(reply: FastifyReply, accessToken: string, refreshToken: string) {
-  reply.setCookie('medsight_access', accessToken, cookieOptions());
-  reply.setCookie('medsight_refresh', refreshToken, cookieOptions());
+function setAuthCookies(reply: FastifyReply, tokens: AuthTokens) {
+  reply.setCookie('medsight_access', tokens.accessToken, cookieOptions(tokens.accessExpiresAt));
+  reply.setCookie('medsight_refresh', tokens.refreshToken, cookieOptions(tokens.refreshExpiresAt));
 }
 
 function clearAuthCookies(reply: FastifyReply) {

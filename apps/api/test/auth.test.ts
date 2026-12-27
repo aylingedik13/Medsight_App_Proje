@@ -1,4 +1,4 @@
-import { GENERIC_AUTH_ERROR } from '@medsight/shared';
+import { ADMIN_REFRESH_TOKEN_TTL_MS, GENERIC_AUTH_ERROR, REFRESH_TOKEN_TTL_MS } from '@medsight/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { totpCode } from '../src/identity/crypto.ts';
@@ -306,6 +306,76 @@ describe('kimlik', () => {
       },
     });
     expect(limited.statusCode).toBe(429);
+  });
+
+  it('giriş çerezleri kalıcıdır ve HttpOnly SameSite taşır', async () => {
+    const { app } = await setup();
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    const cookies = registered.headers['set-cookie'];
+    const list = Array.isArray(cookies) ? cookies : cookies ? [cookies] : [];
+    const joined = list.join('\n');
+    expect(joined).toMatch(/medsight_access=/);
+    expect(joined).toMatch(/medsight_refresh=/);
+    expect(joined).toMatch(/HttpOnly/i);
+    expect(joined).toMatch(/SameSite=Lax/i);
+    expect(joined).toMatch(/Max-Age=/i);
+    const refreshCookie = list.find((item) => item.startsWith('medsight_refresh='));
+    expect(refreshCookie).toBeTruthy();
+    const maxAge = Number(/Max-Age=(\d+)/i.exec(refreshCookie ?? '')?.[1]);
+    expect(maxAge).toBeGreaterThan(REFRESH_TOKEN_TTL_MS / 1000 - 5);
+    expect(maxAge).toBeLessThanOrEqual(REFRESH_TOKEN_TTL_MS / 1000);
+  });
+
+  it('eşzamanlı yenilemede yalnızca bir istek başarılı olur ve kart değişir', async () => {
+    const { app } = await setup();
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    const refresh = registered.json().tokens.refreshToken as string;
+    const [first, second] = await Promise.all([
+      app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken: refresh, deviceId: device } }),
+      app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken: refresh, deviceId: device } }),
+    ]);
+    const codes = [first.statusCode, second.statusCode].sort();
+    expect(codes).toEqual([200, 401]);
+    const winner = first.statusCode === 200 ? first : second;
+    expect(winner.json().tokens.refreshToken).not.toBe(refresh);
+  });
+
+  it('yönetici oturumu 12 saat sürer, normal kullanıcı 30 gün kalır', async () => {
+    let current = Date.parse('2026-12-27T12:00:00.000Z');
+    const { app, identity } = await setup(() => current);
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    expect(registered.json().tokens.refreshExpiresAt).toBe(current + REFRESH_TOKEN_TTL_MS);
+    const userId = registered.json().profile.id as string;
+    const token = registered.json().tokens.accessToken as string;
+    const setupTotp = await app.inject({
+      method: 'POST',
+      url: '/auth/2fa/setup',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const secret = setupTotp.json().secret as string;
+    await app.inject({
+      method: 'POST',
+      url: '/auth/2fa/enable',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { code: totpCode(secret, current) },
+    });
+    identity.promoteAdmin(userId);
+    const adminLogin = await app.inject({
+      method: 'POST',
+      url: '/auth/login/email',
+      payload: { email: 'ayse@example.com', password: 'GucluParola1', deviceId: device, totp: totpCode(secret, current) },
+    });
+    expect(adminLogin.statusCode).toBe(200);
+    expect(adminLogin.json().profile.role).toBe('admin');
+    expect(adminLogin.json().tokens.refreshExpiresAt).toBe(current + ADMIN_REFRESH_TOKEN_TTL_MS);
+    current += 60 * 60 * 1000;
+    const renewed = await app.inject({
+      method: 'POST',
+      url: '/auth/refresh',
+      payload: { refreshToken: adminLogin.json().tokens.refreshToken, deviceId: device },
+    });
+    expect(renewed.statusCode).toBe(200);
+    expect(renewed.json().tokens.refreshExpiresAt).toBe(current + ADMIN_REFRESH_TOKEN_TTL_MS);
   });
 
   it('yenileme eski erişim tokenını geçersiz kılar ve tüm cihaz çıkışı çalışır', async () => {

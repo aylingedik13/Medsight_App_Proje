@@ -10,6 +10,7 @@ type TokenPair = { accessToken: string; refreshToken: string };
 
 let memoryTokens: TokenPair | null = null;
 let memoryDevice: string | null = null;
+let refreshInFlight: Promise<boolean> | null = null;
 
 function nativeStore() {
   if (Platform.OS === 'web') {
@@ -126,6 +127,14 @@ export async function apiFetch(path: string, init: RequestInit = {}, timeoutMs =
 }
 
 export async function refreshSession(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = runRefresh().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+async function runRefresh(): Promise<boolean> {
   const deviceId = await getDeviceId();
   const refreshToken = await readRefreshToken();
   const response = await fetch(`${apiBase}/auth/refresh`, {
