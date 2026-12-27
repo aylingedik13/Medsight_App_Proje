@@ -51,4 +51,5 @@ export type AppRoute =
   | 'pool'
   | 'billing'
   | 'legal'
+  | 'scanReview'
   | DrawerItemId;

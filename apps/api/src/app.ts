@@ -330,6 +330,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       cost,
       audit,
       capUsd: deps.capUsd ?? 5,
+      onApproved: (item) => {
+        radar.notifyScanOpportunity({
+          id: item.id,
+          title: item.title,
+          branch: item.branch,
+          department: item.department,
+          deadlineAt: item.deadlineAt,
+        });
+      },
       ...(deps.opportunityScanStore ? { store: deps.opportunityScanStore } : {}),
       ...(deps.now ? { now: deps.now } : {}),
       ...(deps.opportunityScanPerDay ? { scansPerDay: deps.opportunityScanPerDay } : {}),

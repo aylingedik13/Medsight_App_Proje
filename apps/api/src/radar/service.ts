@@ -257,6 +257,50 @@ export function createRadarService(deps: {
       };
     },
 
+    notifyScanOpportunity(item: {
+      id: string;
+      title: string;
+      branch: string;
+      department: string;
+      deadlineAt: string | null;
+    }) {
+      const delivered: string[] = [];
+      for (const user of deps.identity.store.listUsers()) {
+        if (user.status !== 'active') continue;
+        const current = userPrefs(user.id);
+        const timeZone = current.timeZone ?? 'Europe/Istanbul';
+        if (current.notifyPermission === 'denied') continue;
+        if (!current.opportunityEnabled) continue;
+        if (!radarMatchesBranch(item.branch, user.branch)) continue;
+        if (item.department !== user.declaredRole) continue;
+        if (isDeadlinePassed(item.deadlineAt, now())) continue;
+        if (isRadarQuietHour(now(), timeZone, current.quietHours === true)) continue;
+        const dayCountKey = `${user.id}:opportunity:${radarDayKey(now(), timeZone)}`;
+        const sentToday = dailyCounts.get(dayCountKey) ?? 0;
+        if (sentToday >= RADAR_DAILY_NOTIFY_LIMIT) continue;
+        const seen = notifiedSet(user.id, 'opportunity');
+        const dedupeKey = radarNotifyDedupeKey('opportunity', item.id, 'new');
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        dailyCounts.set(dayCountKey, sentToday + 1);
+        const record: RadarMockNotification = {
+          schema_version: RADAR_SCHEMA_VERSION,
+          id: `${user.id}:${dedupeKey}`,
+          itemId: item.id,
+          channel: 'opportunity',
+          purpose: 'new',
+          category: 'opportunity',
+          route: 'opportunities',
+          title: item.title,
+          mock: true,
+          createdAt: now(),
+        };
+        inbox.set(user.id, [...(inbox.get(user.id) ?? []), record]);
+        delivered.push(user.id);
+      }
+      return { schema_version: RADAR_SCHEMA_VERSION, deliveredCount: delivered.length, mock: true as const };
+    },
+
     addCalendar(accessToken: string | undefined, opportunityId: string, body: unknown) {
       const user = requireUser(accessToken);
       const parsed = radarCalendarSchema.parse(body);

@@ -209,6 +209,25 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
           {poolPending} {t('pendingReview')}
         </AppText>
       </Pressable>
+      {profile?.role === 'admin' ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('scanReviewOpen')}
+          onPress={() => setRoute('scanReview')}
+          style={{
+            minHeight: touchTarget,
+            paddingHorizontal: spacing.lg,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: tokens.surface,
+            borderBottomWidth: 1,
+            borderBottomColor: tokens.border,
+          }}
+        >
+          <AppText tokens={tokens}>{t('scanReviewOpen')}</AppText>
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('billingOpen')}

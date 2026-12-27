@@ -66,6 +66,7 @@ export function createOpportunityScanService(deps: {
   dailyCapUsd?: number;
   monthlyCapUsd?: number;
   queryUsd?: number;
+  onApproved?: (item: OpportunityScanCandidate) => void;
 }) {
   const now = deps.now ?? Date.now;
   const store = deps.store ?? createMemoryOpportunityScanStore();
@@ -285,6 +286,7 @@ export function createOpportunityScanService(deps: {
           action: 'opportunity_scan_approve',
           detail: current.id,
         });
+        deps.onApproved?.(next);
         return next;
       }
       const next = { ...current, status: 'rejected' as const };

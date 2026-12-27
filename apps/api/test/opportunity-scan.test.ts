@@ -9,6 +9,7 @@ import { createMemoryAuditLog } from '../src/privacy/audit.ts';
 import { createCostService } from '../src/privacy/cost-service.ts';
 import { createOpportunityScanService } from '../src/opportunity-scan/service.ts';
 import { createMockOpportunitySearchAdapter } from '../src/opportunity-scan/search.ts';
+import { createRadarService } from '../src/radar/service.ts';
 
 const device = 'device-scan-001';
 
@@ -41,12 +42,26 @@ describe('Faz 21 Ek 2 tarama hattı', () => {
       capUsd: options?.capUsd ?? 5,
     });
     const audit = createMemoryAuditLog();
+    const radar = createRadarService({
+      identity,
+      now: () => Date.parse('2026-12-27T12:00:00.000Z'),
+    });
+    await radar.ready;
     const scan = createOpportunityScanService({
       identity,
       cost,
       audit,
       now: () => Date.parse('2026-12-27T12:00:00.000Z'),
       capUsd: options?.capUsd ?? 5,
+      onApproved: (item) => {
+        radar.notifyScanOpportunity({
+          id: item.id,
+          title: item.title,
+          branch: item.branch,
+          department: item.department,
+          deadlineAt: item.deadlineAt,
+        });
+      },
       ...(options?.dailyCapUsd !== undefined ? { dailyCapUsd: options.dailyCapUsd } : {}),
     });
     const app = await buildApp({
@@ -55,6 +70,7 @@ describe('Faz 21 Ek 2 tarama hattı', () => {
       identity,
       cost,
       audit,
+      radar,
       opportunityScan: scan,
     });
     apps.push(app);
@@ -170,6 +186,35 @@ describe('Faz 21 Ek 2 tarama hattı', () => {
     });
     expect(after.json().items.some((item: { title: string }) => item.title === 'Dijital sağlık hackathon')).toBe(true);
     expect(after.json().items.every((item: { summary: string }) => !item.summary.includes('tam metin'))).toBe(true);
+
+    const inbox = await app.inject({
+      method: 'GET',
+      url: '/radar/notifications',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(inbox.statusCode).toBe(200);
+    expect(inbox.json().items.some((item: { title: string; channel: string }) => item.title === 'Dijital sağlık hackathon' && item.channel === 'opportunity')).toBe(
+      true,
+    );
+
+    const rejectedPending = queue.json().items.find((item: { title: string }) => item.title === 'Hızlı kabul kongresi');
+    expect(rejectedPending).toBeTruthy();
+    if (!rejectedPending) return;
+    const rejected = await app.inject({
+      method: 'POST',
+      url: `/admin/opportunity-scan/candidates/${rejectedPending.id}/review`,
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { schema_version: OPPORTUNITY_SCAN_SCHEMA_VERSION, decision: 'reject' },
+    });
+    expect(rejected.statusCode).toBe(200);
+    const afterReject = await app.inject({
+      method: 'GET',
+      url: '/opportunity-scan/published',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(afterReject.statusCode).toBe(200);
+    expect(afterReject.json().items.some((item: { title: string }) => item.title === 'Hızlı kabul kongresi')).toBe(false);
+    expect(afterReject.json().items.some((item: { title: string }) => item.title === 'Dijital sağlık hackathon')).toBe(true);
   });
 
   it('yönetici API 2FA olmadan açılmaz', async () => {

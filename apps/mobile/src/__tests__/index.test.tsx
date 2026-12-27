@@ -1627,6 +1627,44 @@ describe('Faz 18 haber ve fırsat', () => {
       if (url.includes('/opportunities/') && url.includes('/calendar')) {
         return { ok: false, status: 422, json: async () => ({ error: 'Son başvuru tarihi geçmiş.' }) };
       }
+      if (url.includes('/opportunity-scan/published')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                schema_version: 1,
+                id: 'scan-hackathon',
+                fingerprint: 'fp-hackathon',
+                channel: 'opportunity',
+                kind: 'hackathon',
+                title: 'Dijital sağlık hackathon',
+                summary: 'Başvuru formu ve son tarih vardır.',
+                sourceName: 'TÜBİTAK',
+                sourceUrl: 'https://www.tubitak.gov.tr/hackathon-saglik',
+                officialUrl: 'https://www.tubitak.gov.tr/hackathon-saglik',
+                sourceUrls: ['https://www.tubitak.gov.tr/hackathon-saglik'],
+                country: 'TR',
+                online: true,
+                feeStatus: 'free',
+                deadlineAt: '2027-04-01T20:59:00.000Z',
+                publishedAt: '2026-12-19T08:00:00.000Z',
+                branch: 'nursing',
+                department: 'student',
+                lang: 'tr',
+                sponsored: false,
+                labeledSponsored: false,
+                contentHash: 'hash-hackathon',
+                status: 'approved',
+                reasons: [],
+                expired: false,
+              },
+            ],
+            nextCursor: null,
+          }),
+        };
+      }
       if (url.includes('/scholarship-providers')) {
         return {
           ok: true,
@@ -1730,13 +1768,105 @@ describe('Faz 18 haber ve fırsat', () => {
     expect(screen.getByText('Son başvuru tarihi geçmiş.')).toBeTruthy();
   });
 
+  it('fırsat kartında tür, çevrimiçi, tarih, ücret, son başvuru ve örnek etiketi görünür', async () => {
+    radarFetch();
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'opportunities' });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Dijital sağlık hackathon')).toBeTruthy();
+    expect(screen.getByText('Hackathon')).toBeTruthy();
+    expect(screen.getByText(/Çevrimiçi/)).toBeTruthy();
+    expect(screen.getByText(/Tarih:/)).toBeTruthy();
+    expect(screen.getByText(/Ücret: Ücretsiz/)).toBeTruthy();
+    expect(screen.getAllByText(/Son başvuru:/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Örnek').length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('Bölümüm')).toBeNull();
+  });
+
+  it('yönetici aday ekranında neden, onay ve red görünür', async () => {
+    const originalOs = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/me') || url.includes('/me?')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'admin-1',
+            email: 'admin@example.com',
+            phone: null,
+            username: 'admin_med',
+            displayName: 'Yönetici',
+            declaredRole: 'student',
+            role: 'admin',
+            branch: 'nursing',
+            classYear: null,
+            status: 'active',
+            totpEnabled: true,
+            adultConfirmed: true,
+          }),
+        };
+      }
+      if (url.includes('/admin/opportunity-scan/candidates')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: [
+              {
+                schema_version: 1,
+                id: 'scan-pending',
+                fingerprint: 'fp-pending',
+                channel: 'opportunity',
+                kind: 'konferans',
+                title: 'Hızlı kabul kongresi',
+                summary: 'Guaranteed acceptance',
+                sourceName: 'Unknown Congress Ltd',
+                sourceUrl: 'https://fast-congress.example/call',
+                officialUrl: 'https://fast-congress.example/call',
+                sourceUrls: ['https://fast-congress.example/call'],
+                country: 'US',
+                online: true,
+                feeStatus: 'paid',
+                deadlineAt: '2027-06-01T00:00:00.000Z',
+                publishedAt: '2026-12-16T08:00:00.000Z',
+                branch: 'medicine',
+                department: 'student',
+                lang: 'en',
+                sponsored: false,
+                labeledSponsored: false,
+                contentHash: 'hash-pending',
+                status: 'needs_review',
+                reasons: ['predatory'],
+                expired: false,
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'scanReview',
+      profile: { displayName: 'Yönetici', username: 'admin_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Hızlı kabul kongresi')).toBeTruthy();
+    expect(screen.getByText(/Neden: predatory/)).toBeTruthy();
+    expect(screen.getByLabelText('Onayla')).toBeTruthy();
+    expect(screen.getByLabelText('Reddet')).toBeTruthy();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
+  });
+
   it('fırsatlarımda örnek burs veren kartını uyarı ve doğrulama tarihiyle gösterir', async () => {
     radarFetch();
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'opportunities' });
     await render(<IndexScreen />);
     expect(await screen.findByText('Burs verenler')).toBeTruthy();
     expect(screen.getByText('Örnek Kampüs Burs Masası')).toBeTruthy();
-    expect(screen.getByText('Örnek')).toBeTruthy();
+    expect(screen.getAllByText('Örnek').length).toBeGreaterThan(0);
     expect(screen.getByText('Bilgi amaçlıdır, resmî siteden doğrula')).toBeTruthy();
     expect(screen.getByText(/Son doğrulama:/)).toBeTruthy();
     expect(screen.getByLabelText('Resmî sayfayı aç')).toBeTruthy();

@@ -22,6 +22,7 @@ import { CasesScreen } from '@/screens/cases-screen';
 import { StaffToolsScreen } from '@/screens/staff-tools-screen';
 import { NewsScreen } from '@/screens/news-screen';
 import { OpportunitiesScreen } from '@/screens/opportunities-screen';
+import { ScanReviewScreen } from '@/screens/scan-review-screen';
 import { MarketScreen } from '@/screens/market-screen';
 import { BillingScreen } from '@/screens/billing-screen';
 import { ArticlesScreen } from '@/screens/articles-screen';
@@ -97,6 +98,7 @@ export function AppShell() {
   else if (route === 'staffTools') body = <StaffToolsScreen tokens={tokens} />;
   else if (route === 'news') body = <NewsScreen tokens={tokens} />;
   else if (route === 'opportunities') body = <OpportunitiesScreen tokens={tokens} />;
+  else if (route === 'scanReview') body = <ScanReviewScreen tokens={tokens} />;
   else if (route === 'market') body = <MarketScreen tokens={tokens} />;
   else if (route === 'billing') body = <BillingScreen tokens={tokens} />;
   else if (route === 'articles') body = <ArticlesScreen tokens={tokens} />;

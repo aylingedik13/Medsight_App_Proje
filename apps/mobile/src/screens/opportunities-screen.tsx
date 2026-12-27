@@ -1,4 +1,11 @@
-import { formatLocaleDate, radius, spacing, type ScholarshipProviderView, type ThemeTokens } from '@medsight/shared';
+import {
+  formatLocaleDate,
+  radius,
+  spacing,
+  type OpportunityScanPublished,
+  type ScholarshipProviderView,
+  type ThemeTokens,
+} from '@medsight/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Linking, View } from 'react-native';
 
@@ -17,15 +24,64 @@ type OpportunityItem = {
   title: string;
   institution?: string;
   country: string;
-  kind: 'burs' | 'staj' | 'konferans';
-  scope: 'yurt_ici' | 'yurt_disi';
+  kind: string;
+  scope?: 'yurt_ici' | 'yurt_disi';
   sourceUrl: string;
   verified: boolean;
   sponsored: boolean;
   labeledSponsored: boolean;
   deadlineLabel: string | null;
   expired: boolean;
+  online?: boolean;
+  feeStatus?: 'free' | 'paid' | 'unknown';
+  publishedAt?: string;
+  publishedLabel?: string;
+  sample?: boolean;
+  fromScan?: boolean;
 };
+
+function kindLabel(kind: string, t: (key: 'oppKindBurs' | 'oppKindStaj' | 'oppKindKonferans' | 'oppKindHackathon' | 'oppKindHibe' | 'oppKindDegisim' | 'oppKindKurs' | 'oppKindGirisim' | 'oppKindBulusma') => string): string {
+  if (kind === 'burs') return t('oppKindBurs');
+  if (kind === 'staj') return t('oppKindStaj');
+  if (kind === 'konferans') return t('oppKindKonferans');
+  if (kind === 'hackathon') return t('oppKindHackathon');
+  if (kind === 'hibe') return t('oppKindHibe');
+  if (kind === 'degisim') return t('oppKindDegisim');
+  if (kind === 'kurs') return t('oppKindKurs');
+  if (kind === 'girisim') return t('oppKindGirisim');
+  if (kind === 'bulusma') return t('oppKindBulusma');
+  return kind;
+}
+
+function feeLabel(
+  fee: OpportunityItem['feeStatus'],
+  t: (key: 'oppFeeFree' | 'oppFeePaid' | 'oppFeeUnknown') => string,
+): string {
+  if (fee === 'free') return t('oppFeeFree');
+  if (fee === 'paid') return t('oppFeePaid');
+  return t('oppFeeUnknown');
+}
+
+function scanToItem(item: OpportunityScanPublished, locale: string): OpportunityItem {
+  return {
+    id: item.id,
+    title: item.title,
+    institution: item.sourceName,
+    country: item.country,
+    kind: item.kind ?? 'burs',
+    sourceUrl: item.officialUrl,
+    verified: true,
+    sponsored: item.sponsored,
+    labeledSponsored: item.labeledSponsored,
+    deadlineLabel: item.deadlineAt ? formatLocaleDate(item.deadlineAt, locale) : null,
+    expired: item.expired,
+    online: item.online,
+    feeStatus: item.feeStatus,
+    publishedAt: item.publishedAt,
+    sample: true,
+    fromScan: true,
+  };
+}
 
 export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t, locale } = useCopy();
@@ -61,8 +117,17 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
           return;
         }
         const body = (await response.json()) as { items?: OpportunityItem[]; nextCursor?: string | null };
-        const nextItems = body.items ?? [];
-        setItems((current) => (nextCursor ? [...current, ...nextItems] : nextItems));
+        const radarItems = (body.items ?? []).map((item) => ({ ...item, sample: item.sample ?? false }));
+        let scanItems: OpportunityItem[] = [];
+        if (!nextCursor) {
+          const scanResponse = await apiFetch('/opportunity-scan/published');
+          if (scanResponse.ok) {
+            const scanBody = (await scanResponse.json()) as { items?: OpportunityScanPublished[] };
+            scanItems = (scanBody.items ?? []).map((item) => scanToItem(item, locale));
+          }
+        }
+        const nextItems = nextCursor ? radarItems : [...scanItems, ...radarItems];
+        setItems((current) => (nextCursor ? [...current, ...radarItems] : nextItems));
         setCursor(body.nextCursor ?? null);
         setStatus(nextItems.length === 0 && !nextCursor ? 'empty' : 'ready');
       } catch {
@@ -296,20 +361,28 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
             {item.title}
           </AppText>
           <AppText tokens={tokens} size="sm" tone="muted">
-            {item.institution} · {item.country}
+            {item.institution} · {item.online ? t('oppOnline') : item.country}
           </AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {item.sample ? <Pill tokens={tokens} label={t('oppSample')} /> : null}
             {item.sponsored && item.labeledSponsored ? (
               <Pill tokens={tokens} label={t('radarSponsored')} tone="warning" />
             ) : (
               <Pill tokens={tokens} label={t('radarVerified')} tone="accent" />
             )}
-            <Pill tokens={tokens} label={item.scope === 'yurt_ici' ? t('oppScopeDomestic') : t('oppScopeAbroad')} />
-            <Pill
-              tokens={tokens}
-              label={item.kind === 'burs' ? t('oppKindBurs') : item.kind === 'staj' ? t('oppKindStaj') : t('oppKindKonferans')}
-            />
+            {item.scope ? (
+              <Pill tokens={tokens} label={item.scope === 'yurt_ici' ? t('oppScopeDomestic') : t('oppScopeAbroad')} />
+            ) : null}
+            <Pill tokens={tokens} label={kindLabel(item.kind, t)} />
           </View>
+          {item.publishedLabel || item.publishedAt ? (
+            <AppText tokens={tokens} size="sm">
+              {t('oppDate')}: {item.publishedLabel ?? (item.publishedAt ? formatLocaleDate(item.publishedAt, locale) : '')}
+            </AppText>
+          ) : null}
+          <AppText tokens={tokens} size="sm">
+            {t('oppFee')}: {feeLabel(item.feeStatus, t)}
+          </AppText>
           <AppText tokens={tokens} size="sm">
             {t('oppDeadline')}: {item.deadlineLabel}
           </AppText>
@@ -319,13 +392,15 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
             </AppText>
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            <AppButton
-              tokens={tokens}
-              variant="secondary"
-              label={t('oppAddCalendar')}
-              onPress={() => void addCalendar(item)}
-              style={{ flex: 1, borderRadius: radius.pill }}
-            />
+            {item.fromScan ? null : (
+              <AppButton
+                tokens={tokens}
+                variant="secondary"
+                label={t('oppAddCalendar')}
+                onPress={() => void addCalendar(item)}
+                style={{ flex: 1, borderRadius: radius.pill }}
+              />
+            )}
             <AppButton
               tokens={tokens}
               variant="secondary"
