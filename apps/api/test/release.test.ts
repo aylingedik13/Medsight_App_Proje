@@ -193,4 +193,33 @@ describe('Faz 21 yayın kapıları', () => {
     });
     expect(listed.statusCode).toBe(200);
   });
+
+  it('tarayıcı ön kontrolünde x-medsight-client başlığına izin verir', async () => {
+    const { app } = await setup();
+    const preflight = await app.inject({
+      method: 'OPTIONS',
+      url: '/opportunities',
+      headers: {
+        origin: 'http://localhost:8081',
+        'access-control-request-method': 'GET',
+        'access-control-request-headers': 'authorization,content-type,x-medsight-client,x-device-id',
+      },
+    });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe('http://localhost:8081');
+    expect(String(preflight.headers['access-control-allow-headers']).toLowerCase()).toContain('x-medsight-client');
+    expect(String(preflight.headers['access-control-allow-headers']).toLowerCase()).toContain('x-device-id');
+
+    const news = await app.inject({
+      method: 'OPTIONS',
+      url: '/news',
+      headers: {
+        origin: 'http://localhost:8081',
+        'access-control-request-method': 'GET',
+        'access-control-request-headers': 'x-medsight-client',
+      },
+    });
+    expect(news.statusCode).toBe(204);
+    expect(String(news.headers['access-control-allow-headers']).toLowerCase()).toContain('x-medsight-client');
+  });
 });
