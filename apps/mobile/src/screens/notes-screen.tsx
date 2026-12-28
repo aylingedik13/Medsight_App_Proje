@@ -1,4 +1,6 @@
 import {
+  groupModelNotes,
+  parseModelNote,
   radius,
   spacing,
   touchTarget,
@@ -21,16 +23,18 @@ import { disableScreenshotGuard, enableScreenshotGuard } from '@/vault/screensho
 import { syncNotesVault } from '@/vault/sync';
 import { VaultKeyLossError } from '@/vault/crypto-key';
 
-const tagKey: Record<NoteTag, 'tagShift' | 'tagEncrypted' | 'tagLesson' | 'tagSigiSummary'> = {
+const tagKey: Record<NoteTag, 'tagShift' | 'tagEncrypted' | 'tagLesson' | 'tagSigiSummary' | 'tagModelSketch'> = {
   shift: 'tagShift',
   encrypted: 'tagEncrypted',
   lesson: 'tagLesson',
   sigiSummary: 'tagSigiSummary',
+  modelSketch: 'tagModelSketch',
 };
 
 export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
   const setRoute = useAppStore((state) => state.setRoute);
+  const openPlantCell = useAppStore((state) => state.openPlantCell);
   const connection = useAppStore((state) => state.connection);
   const setConnection = useAppStore((state) => state.setConnection);
   const [notes, setNotes] = useState<VaultNote[]>([]);
@@ -44,6 +48,8 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [studyCards, setStudyCards] = useState<Array<{ id: string; prompt: string; answer: string }>>([]);
   const [openStudyCard, setOpenStudyCard] = useState<string | null>(null);
+  const [sketchOnly, setSketchOnly] = useState(false);
+  const [groupByModel, setGroupByModel] = useState(false);
   const mounted = useRef(true);
 
   const load = useCallback(async () => {
@@ -96,8 +102,21 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
     };
   }, [load, loadStudy]);
 
-  const pinned = useMemo(() => notes.filter((note) => note.pinned), [notes]);
-  const rest = useMemo(() => notes.filter((note) => !note.pinned), [notes]);
+  const visible = useMemo(
+    () => (sketchOnly ? notes.filter((note) => note.tags.includes('modelSketch')) : notes),
+    [notes, sketchOnly],
+  );
+  const pinned = useMemo(() => visible.filter((note) => note.pinned), [visible]);
+  const rest = useMemo(() => visible.filter((note) => !note.pinned), [visible]);
+  const grouped = useMemo(() => {
+    const parsed = rest
+      .map((note) => {
+        const body = parseModelNote(note.body);
+        return body ? { ...body, vault: note } : null;
+      })
+      .filter((note): note is NonNullable<typeof note> => note !== null);
+    return groupModelNotes(parsed);
+  }, [rest]);
 
   async function savePaste(pin: boolean) {
     const body = paste.trim();
@@ -322,6 +341,28 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
             {t('screenshotBlocked')}
           </AppText>
         ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <AppButton
+            tokens={tokens}
+            variant={sketchOnly ? 'secondary' : 'primary'}
+            label={t('sketchFilterAll')}
+            onPress={() => setSketchOnly(false)}
+          />
+          <AppButton
+            tokens={tokens}
+            variant={sketchOnly ? 'primary' : 'secondary'}
+            label={t('sketchNotesTab')}
+            onPress={() => setSketchOnly(true)}
+          />
+          {sketchOnly ? (
+            <AppButton
+              tokens={tokens}
+              variant={groupByModel ? 'primary' : 'secondary'}
+              label={t('sketchGroupByModel')}
+              onPress={() => setGroupByModel((value) => !value)}
+            />
+          ) : null}
+        </View>
         {searchOpen ? (
           <TextInput
             accessibilityLabel={t('notesSearch')}
@@ -400,9 +441,32 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
         <AppText tokens={tokens} weight="bold">
           {t('allNotes')}
         </AppText>
-        {rest.map((note) => (
-          <NoteCard key={note.id} tokens={tokens} note={note} onQuiz={() => void quizNote(note)} />
-        ))}
+        {sketchOnly && groupByModel
+          ? Object.entries(grouped).map(([modelId, items]) => (
+              <View key={modelId} style={{ gap: spacing.sm }}>
+                <AppText tokens={tokens} weight="semibold">
+                  {items[0]?.modelName ?? modelId}
+                </AppText>
+                {items.map((item) => (
+                  <NoteCard
+                    key={item.vault.id}
+                    tokens={tokens}
+                    note={item.vault}
+                    onQuiz={() => void quizNote(item.vault)}
+                    onOpenSketch={() => openPlantCell(item.vault.id)}
+                  />
+                ))}
+              </View>
+            ))
+          : rest.map((note) => (
+              <NoteCard
+                key={note.id}
+                tokens={tokens}
+                note={note}
+                onQuiz={() => void quizNote(note)}
+                onOpenSketch={note.tags.includes('modelSketch') ? () => openPlantCell(note.id) : undefined}
+              />
+            ))}
         <AppButton tokens={tokens} variant="ghost" label={t('uploadFile')} onPress={() => setShowUpload(true)} />
       </ScrollView>
       <Pressable
@@ -433,13 +497,18 @@ function NoteCard({
   tokens,
   note,
   onQuiz,
+  onOpenSketch,
 }: {
   tokens: ThemeTokens;
   note: VaultNote;
   onQuiz: () => void;
+  onOpenSketch?: () => void;
 }) {
   const { t } = useCopy();
-  const preview = note.body.split(/\r?\n/).find((line) => line.trim().length > 0) ?? t('notePreviewFallback');
+  const sketch = parseModelNote(note.body);
+  const preview = sketch
+    ? sketch.text || sketch.modelName
+    : (note.body.split(/\r?\n/).find((line) => line.trim().length > 0) ?? t('notePreviewFallback'));
   return (
     <View
       style={{
@@ -475,7 +544,11 @@ function NoteCard({
           </View>
         ))}
       </View>
-      <AppButton tokens={tokens} variant="secondary" label={t('studyQuiz')} onPress={onQuiz} />
+      {onOpenSketch ? (
+        <AppButton tokens={tokens} label={t('plantCellOpen')} onPress={onOpenSketch} />
+      ) : (
+        <AppButton tokens={tokens} variant="secondary" label={t('studyQuiz')} onPress={onQuiz} />
+      )}
     </View>
   );
 }

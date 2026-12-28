@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { apiFetch, clearTokens, saveTokens } from '@/auth/session';
-import { getNotesVault } from '@/vault/runtime';
+import { getNotesVault, wipeNotesVault } from '@/vault/runtime';
 import { BranchPicker } from '@/components/branch-picker';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
@@ -295,6 +295,7 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   }
 
   async function leave() {
+    await wipeNotesVault();
     await clearTokens();
     setAuthenticated(false);
     setProfile(null);

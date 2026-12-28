@@ -4,4 +4,7 @@ module.exports = {
   testMatch: ['**/src/**/*.test.ts', '**/src/**/*.test.tsx'],
   testTimeout: 20000,
   cache: false,
+  moduleNameMapper: {
+    '\\.glb$': '<rootDir>/src/__tests__/glb-mock.js',
+  },
 };

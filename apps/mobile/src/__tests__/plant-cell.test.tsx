@@ -1,0 +1,339 @@
+import { encodeModelNote, plantCellModel, type ModelNote } from '@medsight/shared';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { useWindowDimensions } from 'react-native';
+
+import IndexScreen from '../app/index';
+import { writeLegalAccepted } from '../auth/legal-consent';
+import { useAppStore } from '../state/app-store';
+import { getNotesVault, wipeNotesVault } from '../vault/runtime';
+
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
+  default: () => 'light',
+}));
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  default: jest.fn(() => ({ width: 390, height: 844, scale: 2, fontScale: 1 })),
+}));
+
+jest.mock('../i18n/detect-device-locale', () => ({
+  detectDeviceLocale: jest.fn(() => 'tr'),
+}));
+
+const mockedDimensions = useWindowDimensions as unknown as jest.Mock;
+
+function sampleNote(overrides: Partial<ModelNote> = {}): ModelNote {
+  return {
+    schema_version: 1,
+    kind: 'model-sketch',
+    modelId: plantCellModel.id,
+    modelName: plantCellModel.name,
+    title: 'Çekirdek notu',
+    text: 'Nükleus',
+    image: 'data:image/jpeg;base64,aaa',
+    strokes: [],
+    createdAt: 10,
+    updatedAt: 10,
+    ...overrides,
+  };
+}
+
+async function openPlantCell(extra: Record<string, unknown> = {}) {
+  useAppStore.setState({
+    locale: 'tr',
+    onboardingComplete: true,
+    authenticated: true,
+    route: 'plantCell',
+    plantCellNoteId: null,
+    connection: 'online',
+    themePreference: 'light',
+    themeOverride: 'light',
+    fontScale: 1,
+    profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
+    ...extra,
+  });
+  await writeLegalAccepted(true);
+  await render(<IndexScreen />);
+}
+
+describe('Faz 23 bitki hücresi', () => {
+  beforeEach(async () => {
+    globalThis.__MEDSIGHT_PLANT_CELL_FAIL = false;
+    mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    await wipeNotesVault();
+    globalThis.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ notes: [], conflicts: [] }),
+    })) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('atıf, kaynak ve lisansı gösterir', async () => {
+    await openPlantCell();
+    expect(screen.getByText('Bitki Hücresi, Organellere Göre Renk Kodlaması')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Plant Cell, Color Coded by Organelle, Julian Neagu (VisionVix), CC BY 4.0, NIH 3D 3DPX-024218. Boyut için küçültülmüştür.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Kaynak: NIH 3D · Lisans: CC BY 4.0')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+    expect(await screen.findByText('Sıfırla')).toBeTruthy();
+    expect(screen.getByText('Not al')).toBeTruthy();
+    expect(screen.getByLabelText('Başlığa göre ara')).toBeTruthy();
+    expect(screen.queryByText('Web’de çevrimdışı destek sınırlıdır; internet kesilince taslak bu oturumda korunur.')).toBeNull();
+    expect(screen.queryByText('Aynı not iki yerde değişirse en son değiştirilen geçerlidir.')).toBeNull();
+  });
+
+  it('not alır, kaydeder ve listeler', async () => {
+    await openPlantCell();
+    await fireEvent.press(await screen.findByText('Not al'));
+    await fireEvent.changeText(screen.getByLabelText('Başlık'), 'Çekirdek notu');
+    await fireEvent.changeText(screen.getByLabelText('Yazı notu'), 'Nükleus');
+    await fireEvent.press(screen.getByText('Notu kaydet'));
+    expect(await screen.findByText('3D not kaydedildi.')).toBeTruthy();
+    expect(await screen.findByText('Çekirdek notu')).toBeTruthy();
+    expect(await screen.findByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeTruthy();
+  });
+
+  it('aynı modelden ikinci notu ayrı kaydeder', async () => {
+    await openPlantCell();
+    await fireEvent.press(await screen.findByText('Not al'));
+    await fireEvent.changeText(screen.getByLabelText('Başlık'), 'Birinci not');
+    await fireEvent.press(screen.getByText('Notu kaydet'));
+    expect(await screen.findByText('Birinci not')).toBeTruthy();
+    await fireEvent.press(await screen.findByText('Not al'));
+    await fireEvent.changeText(screen.getByLabelText('Başlık'), 'İkinci not');
+    await fireEvent.press(screen.getByText('Notu kaydet'));
+    expect(await screen.findByText('İkinci not')).toBeTruthy();
+    expect(screen.getByText('Birinci not')).toBeTruthy();
+    expect(screen.getByText('Bu modelin notları (2/50)')).toBeTruthy();
+  });
+
+  it('kayıtlı notu açar, yazıyı değiştirir ve onayla siler', async () => {
+    const vault = await getNotesVault();
+    const saved = await vault.upsert({
+      title: 'Çekirdek notu',
+      body: encodeModelNote(sampleNote()),
+      tags: ['modelSketch', 'encrypted'],
+    });
+    await openPlantCell({ plantCellNoteId: saved.id });
+    expect(await screen.findByDisplayValue('Çekirdek notu')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Yazı notu'), 'Güncel nükleus');
+    await fireEvent.press(screen.getByText('Notu kaydet'));
+    expect(await screen.findByText('3D not kaydedildi.')).toBeTruthy();
+    await fireEvent.press(await screen.findByText('Çekirdek notu'));
+    expect(await screen.findByDisplayValue('Güncel nükleus')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Notu sil'));
+    expect(screen.getByText('Bu 3D not silinecek. Onaylıyor musunuz?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Notu sil'));
+    expect(await screen.findByText('3D not silindi.')).toBeTruthy();
+    await waitFor(async () => {
+      expect(await vault.list()).toHaveLength(0);
+    });
+  });
+
+  it('başlığa göre arar', async () => {
+    const vault = await getNotesVault();
+    await vault.upsert({
+      title: 'Çekirdek notu',
+      body: encodeModelNote(sampleNote()),
+      tags: ['modelSketch', 'encrypted'],
+    });
+    await vault.upsert({
+      title: 'Kloroplast notu',
+      body: encodeModelNote(sampleNote({ title: 'Kloroplast notu', text: 'Kloroplast' })),
+      tags: ['modelSketch', 'encrypted'],
+    });
+    await openPlantCell();
+    expect(await screen.findByText('Çekirdek notu')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Başlığa göre ara'), 'kloro');
+    expect(screen.getByText('Kloroplast notu')).toBeTruthy();
+    expect(screen.queryByText('Çekirdek notu')).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Başlığa göre ara'), 'yokboyle');
+    expect(screen.getByText('Bu model için henüz not yok.')).toBeTruthy();
+  });
+
+  it('çizim araçlarını gösterir', async () => {
+    await openPlantCell();
+    await fireEvent.press(await screen.findByText('Not al'));
+    expect(screen.getByText('Kalem')).toBeTruthy();
+    expect(screen.getByText('Silgi')).toBeTruthy();
+    expect(screen.getByText('Koyu')).toBeTruthy();
+    expect(screen.getByText('Vurgu')).toBeTruthy();
+    expect(screen.getByText('Uyarı')).toBeTruthy();
+    expect(screen.getByText('Kalınlık 3')).toBeTruthy();
+    expect(screen.getByText('Geri al')).toBeTruthy();
+    expect(screen.getByText('İleri al')).toBeTruthy();
+    expect(screen.getByText('Temizle')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Silgi'));
+    await fireEvent.press(screen.getByText('Kalınlık 3'));
+    expect(screen.getByText('Kalınlık 5')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Geri al'));
+    await fireEvent.press(screen.getByText('İleri al'));
+    await fireEvent.press(screen.getByText('Temizle'));
+    await fireEvent.press(screen.getByText('Notu kaydet'));
+    expect(await screen.findByText('3D not kaydedildi.')).toBeTruthy();
+  });
+
+  it('model yüklenemezse hata ve Tekrar Dene gösterir', async () => {
+    globalThis.__MEDSIGHT_PLANT_CELL_FAIL = true;
+    await openPlantCell();
+    expect(await screen.findByText('Model yüklenemedi.')).toBeTruthy();
+    globalThis.__MEDSIGHT_PLANT_CELL_FAIL = false;
+    await fireEvent.press(screen.getByText('Tekrar Dene'));
+    expect(await screen.findByLabelText('plant-cell-stage')).toBeTruthy();
+  });
+
+  it('sıfırla düğmesi görünür ve sahne etiketini ilk haline getirir', async () => {
+    await openPlantCell();
+    expect(await screen.findByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Sıfırla'));
+    expect(screen.getByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeTruthy();
+  });
+
+  it('Notlarım içinde 3D notları ayrı gösterir', async () => {
+    const vault = await getNotesVault();
+    await vault.upsert({
+      title: 'Çekirdek notu',
+      body: encodeModelNote(sampleNote()),
+      tags: ['modelSketch', 'encrypted'],
+    });
+    useAppStore.setState({
+      locale: 'tr',
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'myNotes',
+      connection: 'online',
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
+    });
+    await writeLegalAccepted(true);
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByText('3D notlar'));
+    expect(await screen.findByText('Çekirdek notu')).toBeTruthy();
+    expect(screen.getByText('3D not')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Modele göre'));
+    expect(screen.getByText('Plant Cell, Color Coded by Organelle')).toBeTruthy();
+  });
+
+  it('karanlık temada ve %200 yazıda araçlar durur', async () => {
+    mockedDimensions.mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 });
+    await openPlantCell({ themePreference: 'dark', themeOverride: 'dark', fontScale: 2 });
+    await fireEvent.press(await screen.findByText('Not al'));
+    expect(screen.getByText('Kalem')).toBeTruthy();
+    expect(screen.getByLabelText('Yazı notu')).toBeTruthy();
+    expect(screen.getByText('Notu kaydet')).toBeTruthy();
+    expect(screen.getByText('Bitki Hücresi, Organellere Göre Renk Kodlaması')).toBeTruthy();
+  });
+
+  it('açık temada çizim araçları ve not metni durur', async () => {
+    await openPlantCell({ themePreference: 'light', themeOverride: 'light' });
+    await fireEvent.press(await screen.findByText('Not al'));
+    expect(screen.getByText('Kalem')).toBeTruthy();
+    expect(screen.getByLabelText('Yazı notu')).toBeTruthy();
+    expect(screen.getByText('Notu kaydet')).toBeTruthy();
+  });
+
+  it('çevrimdışı bayrak kapalıyken taslak yazılmaz ve taslak metni görünmez', async () => {
+    await openPlantCell({ connection: 'offline' });
+    await fireEvent.press(await screen.findByText('Not al'));
+    await fireEvent.changeText(screen.getByLabelText('Başlık'), 'Yarım not');
+    const vault = await getNotesVault();
+    expect(await vault.listDrafts()).toHaveLength(0);
+    expect(screen.queryByText('Yarım çizim yerel taslakta duruyor.')).toBeNull();
+    expect(screen.queryByText('Bekleyen 3D notlar gönderiliyor.')).toBeNull();
+  });
+
+  it('çevrimdışı bayrak kapalıyken eski taslak sahneyi kapatmaz', async () => {
+    const vault = await getNotesVault();
+    await vault.saveDraft(encodeModelNote(sampleNote({ title: 'Yarım not' })), 'note');
+    await openPlantCell();
+    expect(await screen.findByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Yarım not')).toBeNull();
+    expect(screen.queryByText('Yarım çizim yerel taslakta duruyor.')).toBeNull();
+  });
+
+  it('model not sınırına gelince anlaşılır mesaj çıkar', async () => {
+    const vault = await getNotesVault();
+    for (let index = 0; index < 50; index += 1) {
+      await vault.upsert({
+        title: `Not ${index}`,
+        body: encodeModelNote(sampleNote({ title: `Not ${index}`, createdAt: index + 1, updatedAt: index + 1 })),
+        tags: ['modelSketch', 'encrypted'],
+      });
+    }
+    await openPlantCell();
+    expect(await screen.findByText('Bu modelin notları (50/50)')).toBeTruthy();
+    await fireEvent.press(await screen.findByText('Not al'));
+    await fireEvent.press(screen.getByText('Notu kaydet'));
+    expect(await screen.findByText('Bu model için en fazla 50 not kaydedilebilir.')).toBeTruthy();
+  });
+
+  it('çevrimdışıyken kayıtlı 3D not listelenir', async () => {
+    const vault = await getNotesVault();
+    await vault.upsert({
+      title: 'Çekirdek notu',
+      body: encodeModelNote(sampleNote()),
+      tags: ['modelSketch', 'encrypted'],
+    });
+    await openPlantCell({ connection: 'offline' });
+    expect(await screen.findByText('Çekirdek notu')).toBeTruthy();
+    await fireEvent.press(await screen.findByText('Not al'));
+    expect(screen.getByText('Kalem')).toBeTruthy();
+  });
+
+  it('çıkış yapılınca cihazdaki 3D notlar silinir', async () => {
+    const vault = await getNotesVault();
+    await vault.upsert({
+      title: 'Çekirdek notu',
+      body: encodeModelNote(sampleNote()),
+      tags: ['modelSketch', 'encrypted'],
+    });
+    useAppStore.setState({
+      locale: 'tr',
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'settings',
+      connection: 'online',
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
+    });
+    await writeLegalAccepted(true);
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByText('Çıkış yap'));
+    await waitFor(() => {
+      expect(useAppStore.getState().authenticated).toBe(false);
+    });
+    const afterLogout = await getNotesVault();
+    expect(await afterLogout.list()).toHaveLength(0);
+  });
+
+  it('hesap silme onayından sonra cihazdaki 3D notlar silinir', async () => {
+    const vault = await getNotesVault();
+    await vault.upsert({
+      title: 'Çekirdek notu',
+      body: encodeModelNote(sampleNote()),
+      tags: ['modelSketch', 'encrypted'],
+    });
+    useAppStore.setState({
+      locale: 'tr',
+      onboardingComplete: true,
+      authenticated: true,
+      route: 'settings',
+      connection: 'online',
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
+    });
+    await writeLegalAccepted(true);
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByText('Hesabı sil'));
+    expect(screen.getByText('Silme talebi 30 gün geri alınabilir. Onaylıyor musunuz?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Hesabı sil'));
+    await waitFor(() => {
+      expect(useAppStore.getState().authenticated).toBe(false);
+    });
+    const afterDelete = await getNotesVault();
+    expect(await afterDelete.list()).toHaveLength(0);
+  });
+});

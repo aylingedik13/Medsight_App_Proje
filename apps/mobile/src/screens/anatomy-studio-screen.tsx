@@ -50,6 +50,7 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
   const sceneId = useAppStore((state) => state.anatomySceneId);
   const query = useAppStore((state) => state.anatomyQuery);
   const setRoute = useAppStore((state) => state.setRoute);
+  const openPlantCell = useAppStore((state) => state.openPlantCell);
   const model = sceneId ? getVerifiedModel(sceneId) : matchVerifiedModel(query).model;
   const [zoom, setZoom] = useState(1);
   const [view3d, setView3d] = useState(false);
@@ -159,6 +160,7 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
           {t('educationWarning')}
         </AppText>
         <AppText tokens={tokens}>{query ? t('anatomyNoModel') : t('anatomyEmpty')}</AppText>
+        <AppButton tokens={tokens} label={t('plantCellOpen')} onPress={() => openPlantCell()} />
         <ReliefPanel tokens={tokens} />
       </ScrollView>
     );
@@ -192,6 +194,7 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
       <AppText tokens={tokens} size="sm" weight="semibold">
         {t('educationWarning')}
       </AppText>
+      <AppButton tokens={tokens} variant="secondary" label={t('plantCellOpen')} onPress={() => openPlantCell()} />
       {!allow3d ? (
         <AppText tokens={tokens} size="sm" tone="muted">
           {t('anatomyFallback')}
@@ -221,30 +224,32 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
           />
           <ToolButton tokens={tokens} label={t('anatomyLayers')} onPress={() => setMessage(t('anatomyOpacityHint'))} />
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('anatomyAddNote')}
-          onPress={() => {
-            const nextIndex = pins.length + 1;
-            const pin: AnatomyPin = {
-              id: `pin-${nextIndex}`,
-              index: nextIndex,
-              labelTr: t('anatomyAddNote'),
-              labelEn: t('anatomyAddNote'),
-              x: 0.5,
-              y: 0.5,
-              note: '',
-            };
-            setPins((items) => [...items, pin]);
-            setSelectedPinId(pin.id);
-          }}
+        <View
+          testID="anatomy-heart-stage"
           style={{ alignItems: 'center', justifyContent: 'center', minHeight: 220 }}
         >
-          <View
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('anatomyAddNote')}
+            onPress={() => {
+              const nextIndex = pins.length + 1;
+              const pin: AnatomyPin = {
+                id: `pin-${nextIndex}`,
+                index: nextIndex,
+                labelTr: t('anatomyAddNote'),
+                labelEn: t('anatomyAddNote'),
+                x: 0.5,
+                y: 0.5,
+                note: '',
+              };
+              setPins((items) => [...items, pin]);
+              setSelectedPinId(pin.id);
+            }}
             style={{
               width: 168 * zoom,
               height: 150 * zoom,
               maxWidth: '80%',
+              minHeight: touchTarget,
               borderRadius: radius.pill,
               backgroundColor: tokens.accentSoft,
               borderWidth: 2,
@@ -279,7 +284,7 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
               </AppText>
             </Pressable>
           ))}
-        </Pressable>
+        </View>
         {selectedPin ? (
           <View
             style={{

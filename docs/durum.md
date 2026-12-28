@@ -1,5 +1,7 @@
 # Durum
 
+Faz 23 sade sürüm yerelde yazıldı: lisanslı küçültülmüş bitki hücresi, görünüm yakalama, çizim/yazı notu, Notlarım 3D filtresi ve ekranda atıf. Telefonda GLB açılışı, gerçek cihaz ve EAS bu makinede doğrulanmaz.
+
 Faz 22 özel mesajlaşma yerelde uygulandı: 18+ kuralı, istek/engel/kısıtlama, şifreli metin, sohbet ekranı, Ekle menüsü, kapalı medya bayrağı, mock tarama, içerik kartları ve 2FA yönetici incelemesi. Gerçek cihaz, EAS ve canlı tarama sağlayıcısı bu makinede doğrulanmaz.
 
 Faz 21 ana bölümü yerelde uygulandı: açık ve koyu tema ekranları görsellerle hizalandı, Makaleler yer tutucusu kalktı, yasal metinler hukukçu onayı bekleyerek gösterilir, şifreli kasa yedeği ve geri yükleme vardır, eski istemci sürümü reddedilir, zaman aşımında taslak korunur. Ek 1-6 bu turda yapılmadı. EAS, gerçek cihaz, hukukçu onayı ve canlı sağlayıcı paneli tavanı bu makinede doğrulanmaz.

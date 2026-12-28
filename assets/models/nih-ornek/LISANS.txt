@@ -1,0 +1,7 @@
+
+Model adı: Bitki Hücresi, Organellere Göre Renk Kodlaması (Plant Cell, Color Coded by Organelle)
+Sayfa linki: https://3d.nih.gov/entries/3DPX-024218
+Yapımcı: Julian Neagu (VisionVix)
+Lisans: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Değişiklik: Dosya boyutu küçültülerek kullanılmıştır (görünüm aynı, ayrıntı azaltılmıştır).
+Not: Yapımcı MEDSIGHT uygulamasını onaylamamıştır.

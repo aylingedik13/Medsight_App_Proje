@@ -11,4 +11,8 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, 'node_modules'),
 ];
 
+if (!config.resolver.assetExts.includes('glb')) {
+  config.resolver.assetExts.push('glb');
+}
+
 module.exports = config;

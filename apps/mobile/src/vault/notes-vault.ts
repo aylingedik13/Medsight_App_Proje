@@ -32,9 +32,11 @@ export type NotesVault = {
   open: () => Promise<VaultState>;
   list: (query?: string) => Promise<VaultNote[]>;
   upsert: (input: { id?: string; body: string; title?: string; pinned?: boolean; tags?: VaultNote['tags'] }) => Promise<VaultNote>;
+  remove: (id: string) => Promise<void>;
   setPinned: (id: string, pinned: boolean) => Promise<void>;
   saveDraft: (body: string, kind?: VaultDraft['kind']) => Promise<VaultDraft>;
   listDrafts: () => Promise<VaultDraft[]>;
+  clearDrafts: () => Promise<void>;
   markDraftsReady: () => Promise<void>;
   cacheMaterial: (input: unknown) => Promise<CachedMaterial>;
   readCache: (id: string) => Promise<CachedMaterial | null>;
@@ -65,8 +67,12 @@ export function createNotesVault(options: {
   createKeyIfMissing?: boolean;
 }): NotesVault {
   const now = options.now ?? Date.now;
+  let closed = false;
 
   async function readState(): Promise<{ key: Uint8Array; state: VaultState }> {
+    if (closed) {
+      return { key: new Uint8Array(32), state: emptyState() };
+    }
     const blob = await options.storage.getItem(VAULT_BLOB);
     const key = await loadOrCreateVaultKey(options.keyStore, {
       createIfMissing: options.createKeyIfMissing ?? blob === null,
@@ -104,7 +110,9 @@ export function createNotesVault(options: {
   }
 
   async function writeState(key: Uint8Array, state: VaultState): Promise<void> {
+    if (closed) return;
     const payload = await encryptVaultPayload(key, JSON.stringify(state));
+    if (closed) return;
     await options.storage.setItem(VAULT_BLOB, payload);
   }
 
@@ -142,6 +150,22 @@ export function createNotesVault(options: {
       return note;
     },
 
+    async remove(id) {
+      const { key, state } = await readState();
+      const notes = state.notes.map((note) =>
+        note.id === id
+          ? {
+              ...note,
+              deleted: true,
+              revision: note.revision + 1,
+              updatedAt: now(),
+              deviceId: options.deviceId,
+            }
+          : note,
+      );
+      await writeState(key, { ...state, notes, pendingSync: true });
+    },
+
     async setPinned(id, pinned) {
       const { key, state } = await readState();
       await writeState(key, {
@@ -168,6 +192,11 @@ export function createNotesVault(options: {
     async listDrafts() {
       const { state } = await readState();
       return state.drafts;
+    },
+
+    async clearDrafts() {
+      const { key, state } = await readState();
+      await writeState(key, { ...state, drafts: [] });
     },
 
     async markDraftsReady() {
@@ -204,11 +233,15 @@ export function createNotesVault(options: {
     },
 
     async wipe() {
+      closed = true;
       await options.storage.removeItem(VAULT_BLOB);
       await clearVaultKey(options.keyStore);
     },
 
     async exportBackup() {
+      if (closed) {
+        throw new VaultKeyLossError();
+      }
       await readState();
       const blob = await options.storage.getItem(VAULT_BLOB);
       if (!blob) {
@@ -224,6 +257,9 @@ export function createNotesVault(options: {
     },
 
     async restoreBackup(blob) {
+      if (closed) {
+        throw new VaultKeyLossError();
+      }
       const key = await loadOrCreateVaultKey(options.keyStore, { createIfMissing: false });
       try {
         const parsed: unknown = JSON.parse(await decryptVaultPayload(key, blob));

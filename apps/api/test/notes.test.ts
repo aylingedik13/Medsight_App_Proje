@@ -6,6 +6,7 @@ import { createIdentityService } from '../src/identity/service.ts';
 import { createMockSmsAdapter } from '../src/identity/sms.ts';
 import { createNotesMemoryStore } from '../src/notes/memory-store.ts';
 import { createNotesService } from '../src/notes/service.ts';
+import { createMemoryAuditLog } from '../src/privacy/audit.ts';
 
 const deviceA = 'device-notes-a';
 const deviceB = 'device-notes-b';
@@ -39,14 +40,16 @@ describe('not senkronu', () => {
       },
     });
     const notes = createNotesService(notesStore, identity);
+    const audit = createMemoryAuditLog();
     const app = await buildApp({
       pingDatabase: async () => true,
       pingRedis: async () => true,
       identity,
       notes,
+      audit,
     });
     apps.push(app);
-    return { app, identity, notes, notesStore };
+    return { app, identity, notes, notesStore, audit };
   }
 
   it('oturumsuz not listesini reddeder', async () => {
@@ -185,5 +188,35 @@ describe('not senkronu', () => {
     });
     await identity.anonymizeDueAccounts();
     expect(notesStore.listByOwner(userId)).toHaveLength(0);
+  });
+
+  it('3D not içeriği denetim kaydına yazılmaz', async () => {
+    const { app, audit } = await setup();
+    const registered = await app.inject({
+      method: 'POST',
+      url: '/auth/register/email',
+      payload: registerBody('audit3d', deviceA),
+    });
+    const token = registered.json().tokens.accessToken as string;
+    const secret = 'gizli 3d cizim metni';
+    await app.inject({
+      method: 'POST',
+      url: '/notes/sync',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 2,
+        deviceId: deviceA,
+        notes: [
+          migrateVaultNote({
+            schema_version: 2,
+            id: 'sketch-1',
+            title: 'Çekirdek',
+            body: secret,
+            tags: ['modelSketch', 'encrypted'],
+          }),
+        ],
+      },
+    });
+    expect(JSON.stringify(audit.list())).not.toContain(secret);
   });
 });

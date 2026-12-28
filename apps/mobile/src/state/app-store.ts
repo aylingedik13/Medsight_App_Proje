@@ -38,6 +38,7 @@ type AppState = {
   radarFocusItemId: string | null;
   messageThreadId: string | null;
   messagePane: 'list' | 'requests' | 'restricted' | 'blocked' | 'thread' | 'compose';
+  plantCellNoteId: string | null;
   authenticated: boolean;
   profile: {
     displayName: string;
@@ -95,6 +96,7 @@ type AppState = {
     pane?: 'list' | 'requests' | 'restricted' | 'blocked' | 'thread' | 'compose',
     threadId?: string | null,
   ) => void;
+  openPlantCell: (noteId?: string | null) => void;
 };
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -120,6 +122,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   radarFocusItemId: null,
   messageThreadId: null,
   messagePane: 'list',
+  plantCellNoteId: null,
   authenticated: false,
   profile: null,
   setAuthenticated: (authenticated) => set({ authenticated }),
@@ -215,6 +218,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   openRadarTarget: (route, itemId) => set({ route, radarFocusItemId: itemId, drawerOpen: false }),
   openMessages: (pane = 'list', threadId = null) =>
     set({ route: 'messages', messagePane: pane, messageThreadId: threadId, drawerOpen: false }),
+  openPlantCell: (noteId = null) => set({ route: 'plantCell', plantCellNoteId: noteId, drawerOpen: false }),
 }));
 
 function persist(state: AppState): void {

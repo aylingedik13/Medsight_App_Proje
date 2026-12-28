@@ -53,6 +53,10 @@ describe('şifreli not kasası', () => {
     await vault.wipe();
     expect(await storage.getItem('medsight.vault.blob')).toBeNull();
     expect(await keys.getItem('medsight_vault_key')).toBeNull();
+    await vault.markDraftsReady();
+    await vault.upsert({ body: 'silindikten sonra yazılmamalı' });
+    expect(await storage.getItem('medsight.vault.blob')).toBeNull();
+    expect(await keys.getItem('medsight_vault_key')).toBeNull();
   });
 
   it('eski şemalı kayıt yeni sürümde açılır', async () => {
@@ -80,6 +84,31 @@ describe('şifreli not kasası', () => {
     const cached = await vault.readCache('summary-sample');
     expect(cached?.body).toBe('önbellekteki slayt özeti');
     expect(await vault.containsPlaintext(['önbellekteki slayt özeti'])).toBe(false);
+  });
+
+  it('3D not silinince listeden düşer ve depoda düz metin durmaz', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    const saved = await vault.upsert({
+      title: 'Çekirdek',
+      body: '{"schema_version":1,"kind":"model-sketch","text":"gizli 3d not"}',
+      tags: ['modelSketch', 'encrypted'],
+    });
+    expect(await vault.containsPlaintext(['gizli 3d not'])).toBe(false);
+    await vault.remove(saved.id);
+    expect(await vault.list()).toHaveLength(0);
+  });
+
+  it('3D taslak silinince listeden düşer', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    await vault.saveDraft('{"schema_version":1,"kind":"model-sketch","text":"yarim cizim"}', 'note');
+    expect(await vault.listDrafts()).toHaveLength(1);
+    await vault.clearDrafts();
+    expect(await vault.listDrafts()).toHaveLength(0);
+    expect(await vault.containsPlaintext(['yarim cizim'])).toBe(false);
   });
 
   it('şifreli yedek geri yüklenince notlar döner', async () => {

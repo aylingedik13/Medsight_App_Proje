@@ -54,3 +54,26 @@ jest.mock('expo-screen-capture', () => ({
   preventScreenCaptureAsync: async () => undefined,
   allowScreenCaptureAsync: async () => undefined,
 }));
+
+jest.mock('./src/screens/plant-cell-stage', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    PlantCellStage: ({
+      onReady,
+      onError,
+    }: {
+      onReady: (capture: () => string) => void;
+      onError: () => void;
+    }) => {
+      React.useEffect(() => {
+        if (globalThis.__MEDSIGHT_PLANT_CELL_FAIL === true) {
+          onError();
+          return;
+        }
+        onReady(() => 'data:image/jpeg;base64,aaa');
+      }, [onError, onReady]);
+      return React.createElement(View, { accessibilityLabel: 'plant-cell-stage' });
+    },
+  };
+});

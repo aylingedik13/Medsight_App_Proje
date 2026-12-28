@@ -99,6 +99,7 @@ async function resetStore() {
     anatomyQuery: 'kalp',
     staffTool: 'guides',
     radarFocusItemId: null,
+    plantCellNoteId: null,
     authenticated: true,
     profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
     themePreference: 'system',
@@ -1578,6 +1579,18 @@ describe('Faz 11 ders notları', () => {
     expect(screen.getByText('Bu sonuç anatomik referans değildir.')).toBeTruthy();
     expect(screen.getByText('Tahta fotoğrafı çek')).toBeTruthy();
     expect(screen.getByText('Henüz yaklaşık sahne yok. Tahta fotoğrafı çekerek başlayın.')).toBeTruthy();
+  });
+
+  it('iğne düğmeleri kalp düğmesinin içinde durmaz', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'lesson3d' });
+    await render(<IndexScreen />);
+    const pin = await screen.findByLabelText('1 Sol ventrikül');
+    let node = pin.parent;
+    while (node) {
+      expect(node.props.accessibilityRole).not.toBe('button');
+      node = node.parent;
+    }
+    expect(screen.getByTestId('anatomy-heart-stage')).toBeTruthy();
   });
 });
 

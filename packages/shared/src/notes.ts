@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const VAULT_SCHEMA_VERSION = 2;
 export const LEGACY_NOTE_SCHEMA_VERSION = 1;
 
-export const noteTagSchema = z.enum(['shift', 'encrypted', 'lesson', 'sigiSummary']);
+export const noteTagSchema = z.enum(['shift', 'encrypted', 'lesson', 'sigiSummary', 'modelSketch']);
 export type NoteTag = z.infer<typeof noteTagSchema>;
 
 export const vaultNoteSchema = z.object({

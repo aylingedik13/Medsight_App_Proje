@@ -54,4 +54,5 @@ export type AppRoute =
   | 'scanReview'
   | 'messages'
   | 'dmReview'
+  | 'plantCell'
   | DrawerItemId;

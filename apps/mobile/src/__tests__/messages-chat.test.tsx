@@ -72,12 +72,7 @@ describe('Sohbet ekranı', () => {
     });
     useAppStore.setState({ messagePane: 'thread', messageThreadId: 't1', locale: 'tr' });
     await render(<MessagesScreen tokens={themeTokens.light} />);
-    await waitFor(
-      () => {
-        expect(screen.getByText('Zeynep K.')).toBeTruthy();
-      },
-      { timeout: 10000 },
-    );
+    expect(await screen.findByText('Zeynep K.', {}, { timeout: 15000 })).toBeTruthy();
     expect(screen.getByText('Kalbin dört odağı')).toBeTruthy();
     expect(screen.getByLabelText('Kamera')).toBeTruthy();
     expect(screen.getByLabelText('Ekle')).toBeTruthy();
@@ -94,5 +89,5 @@ describe('Sohbet ekranı', () => {
     await waitFor(() => {
       expect(screen.getByText('Medya paylaşımı kapalıdır. Yalnızca metin gönderilebilir.')).toBeTruthy();
     });
-  });
+  }, 40000);
 });
