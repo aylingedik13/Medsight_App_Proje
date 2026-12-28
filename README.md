@@ -98,3 +98,5 @@ docs/  phases/  design/referanslar/
 ## Fazlar
 
 Yalnızca açık fazın kapsamı yapılır. Faz 00 iskelet ve CI'dır. Faz 01 tasarım sistemi ve adaptif kabuktur. Faz 04 not kasası cihazda şifrelenir. Faz 05 Sigi çekirdeği mock LLM ve izinli yerel katalogla çalışır. Sonraki faza geçmeden önce onay gerekir.
+
+Özel mesajlaşma yalnızca 18+ hesaplara açıktır. Metin sunucuda AES-256-GCM ile saklanır; uçtan uca şifreleme yoktur. `MESSAGES_MEDIA_ENABLED` varsayılan kapalıdır. Açıkken fotoğraf ve PDF karantina, tür kontrolü, EXIF silme ve mock taramadan geçer; belirsiz medya karşı tarafa gitmez. Yönetici yalnızca şikâyet edilen içeriği, 2FA ile görür.

@@ -30,3 +30,4 @@
 | Referanstaki yüz fotoğrafları | Klasör kuralı yüz içeren görsele izin vermiyor. | Görselin yüzleri kapatılmış kopyası eklenir veya yazılı tarif yeterli sayılır. |
 | Video | Referans akışta video var; depolama ve moderasyon maliyeti büyük. | İlk sürümde görselle başlamak önerilir. |
 | Mesajlaşma ileri özellikleri | Grup sohbeti ve çalışma grupları, sesli mesaj, emoji tepkisi, hikâyeye yanıt, mesajlarda arama, kaybolan mesajlar ve uçtan uca şifreleme MVP'de yok. | Faz 22 sonrası ayrı karar. Her biri için moderasyon, saklama ve KVKK kuralları ayrıca değerlendirilir. |
+| DM medya tarama sağlayıcısı | Zararlı yazılım ve uygunsuz görsel taraması için gerçek sağlayıcı seçilmedi. | Faz 22'de sahte (mock) tarayıcı kullanılır. Canlı sağlayıcı, KVKK ve panel tavanı sonraki iştir. |

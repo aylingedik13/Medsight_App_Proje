@@ -49,6 +49,7 @@ describe('özel mesaj Postgres kalıcılığı', () => {
         await pool.query('DELETE FROM dm_reads WHERE thread_id = $1', [threadId]);
         await pool.query('DELETE FROM dm_mutes WHERE thread_id = $1', [threadId]);
         await pool.query('DELETE FROM dm_reports WHERE thread_id = $1', [threadId]);
+        await pool.query('DELETE FROM dm_media WHERE thread_id = $1', [threadId]);
         await pool.query('DELETE FROM dm_threads WHERE id = $1', [threadId]);
       }
       for (const userId of userIds) {

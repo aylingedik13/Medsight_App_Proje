@@ -13,6 +13,16 @@ jest.mock('../vault/drafts', () => ({
   latestDraft: jest.fn(async () => ''),
 }));
 
+jest.mock('../upload/listing-photo', () => ({
+  pickListingCamera: jest.fn(async () => ({ status: 'canceled' })),
+  pickListingGallery: jest.fn(async () => ({ status: 'canceled' })),
+  openAppSettings: jest.fn(async () => undefined),
+}));
+
+jest.mock('../upload/pick-document', () => ({
+  pickLectureFile: jest.fn(async () => null),
+}));
+
 const { apiFetch } = jest.requireMock('../auth/session') as { apiFetch: jest.Mock };
 
 describe('Mesajlar ekranı', () => {
@@ -131,8 +141,8 @@ describe('Mesajlar ekranı', () => {
     await waitFor(() => {
       expect(screen.getByText('Mert Kaya')).toBeTruthy();
     });
-    fireEvent.changeText(screen.getAllByLabelText('Gönder')[0]!, 'Merhaba');
-    fireEvent.press(screen.getByText('Gönder'));
+    fireEvent.changeText(screen.getByLabelText('Mesaj yaz'), 'Merhaba');
+    fireEvent.press(screen.getByLabelText('Gönder'));
     await waitFor(() => {
       expect(screen.getByText('Mesaj şu anda gönderilemedi. Lütfen daha sonra tekrar deneyin.')).toBeTruthy();
     });

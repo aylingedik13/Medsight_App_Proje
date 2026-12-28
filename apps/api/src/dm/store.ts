@@ -25,8 +25,20 @@ export type DmReportRecord = {
   id: string;
   threadId: string;
   messageId: string | null;
+  mediaId: string | null;
   reporter: string;
   reason: string;
+  createdAt: number;
+};
+
+export type DmMediaRecord = {
+  id: string;
+  ownerId: string;
+  threadId: string;
+  filename: string;
+  mime: string;
+  status: 'quarantine' | 'released' | 'rejected' | 'review';
+  blob: EncryptedBlob;
   createdAt: number;
 };
 
@@ -57,6 +69,10 @@ export type DmStore = {
   hasReport(reporter: string, threadId: string, messageId: string | null): Promise<boolean>;
   saveReport(report: DmReportRecord): Promise<void>;
   listReports(): Promise<DmReportRecord[]>;
+  getReport(id: string): Promise<DmReportRecord | undefined>;
   listCiphertexts(): Promise<string[]>;
+  saveMedia(media: DmMediaRecord): Promise<void>;
+  getMedia(id: string): Promise<DmMediaRecord | undefined>;
+  countMediaSince(ownerId: string, since: number): Promise<number>;
   deleteByOwner(userId: string): Promise<void>;
 };

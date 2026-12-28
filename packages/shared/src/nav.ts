@@ -53,4 +53,5 @@ export type AppRoute =
   | 'legal'
   | 'scanReview'
   | 'messages'
+  | 'dmReview'
   | DrawerItemId;

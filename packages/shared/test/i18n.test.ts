@@ -70,5 +70,7 @@ describe('i18n', () => {
     const english = resolveLegalTexts('en');
     expect(english.usedOriginal).toBe(false);
     expect(english.texts.privacy).toMatch(/privacy/i);
+    expect(resolveLegalTexts('tr').texts.privacy).toMatch(/uçtan uca şifreleme yoktur/);
+    expect(english.texts.privacy).toMatch(/no end-to-end encryption/i);
   });
 });

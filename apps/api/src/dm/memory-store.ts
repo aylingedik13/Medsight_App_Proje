@@ -1,5 +1,5 @@
 import type { DmSettings } from '@medsight/shared';
-import type { DmMessageRecord, DmReportRecord, DmStore, DmThreadRecord } from './store.ts';
+import type { DmMediaRecord, DmMessageRecord, DmReportRecord, DmStore, DmThreadRecord } from './store.ts';
 
 function pairKey(a: string, b: string): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`;
@@ -14,6 +14,7 @@ export function createMemoryDmStore(): DmStore {
   const reads = new Map<string, number>();
   const settings = new Map<string, Omit<DmSettings, 'schema_version'>>();
   const reports: DmReportRecord[] = [];
+  const media = new Map<string, DmMediaRecord>();
 
   return {
     async listThreads() {
@@ -112,8 +113,22 @@ export function createMemoryDmStore(): DmStore {
     async listReports() {
       return reports.map((item) => ({ ...item }));
     },
+    async getReport(id) {
+      const item = reports.find((report) => report.id === id);
+      return item ? { ...item } : undefined;
+    },
     async listCiphertexts() {
       return [...messages.values()].map((item) => item.blob.cipher);
+    },
+    async saveMedia(record) {
+      media.set(record.id, { ...record, blob: { ...record.blob } });
+    },
+    async getMedia(id) {
+      const item = media.get(id);
+      return item ? { ...item, blob: { ...item.blob } } : undefined;
+    },
+    async countMediaSince(ownerId, since) {
+      return [...media.values()].filter((item) => item.ownerId === ownerId && item.createdAt >= since).length;
     },
     async deleteByOwner(userId) {
       for (const thread of [...threads.values()]) {
@@ -122,7 +137,13 @@ export function createMemoryDmStore(): DmStore {
           for (const [messageId, message] of messages) {
             if (message.threadId === thread.id) messages.delete(messageId);
           }
+          for (const [mediaId, item] of media) {
+            if (item.threadId === thread.id) media.delete(mediaId);
+          }
         }
+      }
+      for (const [mediaId, item] of media) {
+        if (item.ownerId === userId) media.delete(mediaId);
       }
       settings.delete(userId);
       for (const key of [...mutes]) {

@@ -203,10 +203,57 @@ export async function registerDmRoutes(app: FastifyInstance, dm: DmService) {
     }
   });
 
-  app.post('/dm/media', async (request, reply) => {
+  app.post('/dm/media', { bodyLimit: 12_000_000 }, async (request, reply) => {
     try {
-      await dm.access(bearer(request));
-      return reply.code(403).send({ error: 'Medya paylaşımı kapalıdır. Yalnızca metin gönderilebilir.' });
+      return reply.code(201).send(await dm.uploadMedia(bearer(request), request.body));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.get('/dm/media/:id', async (request, reply) => {
+    try {
+      const params = request.params as { id: string };
+      return reply.send(await dm.getMedia(bearer(request), params.id));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/dm/threads/:id/cards', async (request, reply) => {
+    try {
+      const params = request.params as { id: string };
+      return reply.code(201).send(await dm.sendCard(bearer(request), params.id, request.body));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.get('/admin/dm/reports', async (request, reply) => {
+    try {
+      return reply.send(await dm.adminListReports(bearer(request)));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.get('/admin/dm/reports/:id', async (request, reply) => {
+    try {
+      const params = request.params as { id: string };
+      return reply.send(await dm.adminGetReport(bearer(request), params.id));
+    } catch (error) {
+      const mapped = sendError(error);
+      return reply.code(mapped.status).send(mapped.body);
+    }
+  });
+
+  app.post('/admin/dm/restrict', async (request, reply) => {
+    try {
+      return reply.send(await dm.adminRestrict(bearer(request), request.body));
     } catch (error) {
       const mapped = sendError(error);
       return reply.code(mapped.status).send(mapped.body);

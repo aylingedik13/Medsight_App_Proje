@@ -631,6 +631,9 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
       <BranchPicker tokens={tokens} value={branch} onChange={setBranch} />
       <AppButton tokens={tokens} label={t('saveProfile')} onPress={() => void saveProfile()} />
       {profile?.role === 'admin' && Platform.OS === 'web' ? (
+        <AppButton tokens={tokens} variant="secondary" label={t('dmAdminReports')} onPress={() => setRoute('dmReview')} />
+      ) : null}
+      {profile?.role === 'admin' && Platform.OS === 'web' ? (
         <View style={{ gap: spacing.sm }}>
           <AppText tokens={tokens} weight="semibold">
             {t('branchAdminTitle')}

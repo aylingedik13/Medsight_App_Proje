@@ -173,6 +173,27 @@ describe('Faz 22 özel mesajlaşma A', () => {
     expect(inbox.statusCode).toBe(403);
   });
 
+  it('yetişkin reşit olmayan hesaba sohbet açamaz', async () => {
+    const { app, identity, token } = await setup();
+    const other = await secondUser(app);
+    const peer = identity.store.getUserById(other.userId);
+    if (!peer) throw new Error('kullanıcı yok');
+    identity.store.updateUser({ ...peer, adultConfirmed: false });
+    const opened = await app.inject({
+      method: 'POST',
+      url: '/dm/open',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, username: 'mert_med', text: 'Merhaba' },
+    });
+    expect(opened.statusCode).toBe(403);
+    const peerInbox = await app.inject({
+      method: 'GET',
+      url: '/dm/inbox',
+      headers: { authorization: `Bearer ${other.token}` },
+    });
+    expect(peerInbox.statusCode).toBe(403);
+  });
+
   it('engellenen kullanıcı mesaj atamaz', async () => {
     const { app, token, userId } = await setup();
     const other = await secondUser(app);
@@ -432,7 +453,9 @@ describe('Faz 22 özel mesajlaşma A', () => {
       payload: { schema_version: 1, threadId, reason: 'harassment' },
     });
     expect(reported.statusCode).toBe(200);
-    expect((await dm.listReports()).length).toBeGreaterThan(0);
+    const queued = await dm.listReports();
+    expect(queued.length).toBeGreaterThan(0);
+    expect(queued[0]?.messageId).toBe(opened.json().message.id);
     const messageId = opened.json().message.id as string;
     await app.inject({
       method: 'DELETE',
@@ -453,3 +476,272 @@ describe('Faz 22 özel mesajlaşma A', () => {
     expect(theirs.json().messages.length).toBeGreaterThan(0);
   });
 });
+
+describe('Faz 22 özel mesajlaşma B', () => {
+  const apps: Array<Awaited<ReturnType<typeof buildApp>>> = [];
+  const tinyJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64');
+  const tinyPdf = Buffer.from('%PDF-1.1\n').toString('base64');
+
+  afterEach(async () => {
+    await Promise.all(apps.splice(0).map((app) => app.close()));
+  });
+
+  async function setup(options?: { mediaEnabled?: boolean; ocrFail?: boolean; faces?: number | 'failed' | 'uncertain' }) {
+    const identity = createIdentityService(createMemoryStore(), createMockSmsAdapter());
+    const audit = createMemoryAuditLog();
+    const feed = createFeedService({
+      identity,
+      uploads: createUploadStore(),
+      ocr: createMockOcrAdapter(),
+      faces: createMockFaceAdapter(),
+      cost: createCostService({ appEnv: 'development', paidFeaturesEnabled: false, capUsd: 5 }),
+      audit,
+    });
+    const dm = createDmService({
+      identity,
+      feed,
+      audit,
+      encryptionSecret: 'test-auth-secret-key',
+      mediaEnabled: options?.mediaEnabled === true,
+      ocr: createMockOcrAdapter(options?.ocrFail ? { fail: true } : undefined),
+      faces: createMockFaceAdapter(options?.faces !== undefined ? { faces: options.faces } : undefined),
+    });
+    const app = await buildApp({
+      pingDatabase: async () => true,
+      pingRedis: async () => true,
+      identity,
+      feed,
+      dm,
+      audit,
+      authSecret: 'test-auth-secret-key',
+      messagesMediaEnabled: options?.mediaEnabled === true,
+    });
+    apps.push(app);
+    const registered = await app.inject({ method: 'POST', url: '/auth/register/email', payload: registerBody() });
+    return {
+      app,
+      identity,
+      dm,
+      token: registered.json().tokens.accessToken as string,
+      userId: registered.json().profile.id as string,
+    };
+  }
+
+  async function openAccepted(app: Awaited<ReturnType<typeof buildApp>>, token: string, userId: string) {
+    const other = await app.inject({
+      method: 'POST',
+      url: '/auth/register/email',
+      payload: registerBody({
+        email: 'mert@example.com',
+        username: 'mert_med',
+        displayName: 'Mert Kaya',
+        deviceId: 'device-dm-002',
+      }),
+    });
+    const otherToken = other.json().tokens.accessToken as string;
+    const otherId = other.json().profile.id as string;
+    await app.inject({
+      method: 'POST',
+      url: '/feed/follow',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, userId: otherId },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/feed/follow',
+      headers: { authorization: `Bearer ${otherToken}` },
+      payload: { schema_version: 1, userId },
+    });
+    const opened = await app.inject({
+      method: 'POST',
+      url: '/dm/open',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, username: 'mert_med', text: 'Merhaba' },
+    });
+    return { otherToken, otherId, threadId: opened.json().threadId as string };
+  }
+
+  it('medya bayrağı kapalıyken yükleme reddedilir', async () => {
+    const { app, token, userId } = await setup({ mediaEnabled: false });
+    const { threadId } = await openAccepted(app, token, userId);
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/dm/media',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, threadId, filename: 'ders.jpg', mime: 'image/jpeg', contentBase64: tinyJpeg },
+    });
+    expect(denied.statusCode).toBe(403);
+  });
+
+  it('istek aşamasında medya gönderilemez', async () => {
+    const { app, token } = await setup({ mediaEnabled: true });
+    await app.inject({
+      method: 'POST',
+      url: '/auth/register/email',
+      payload: registerBody({
+        email: 'mert@example.com',
+        username: 'mert_med',
+        displayName: 'Mert Kaya',
+        deviceId: 'device-dm-002',
+      }),
+    });
+    const opened = await app.inject({
+      method: 'POST',
+      url: '/dm/open',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, username: 'mert_med', text: 'Merhaba' },
+    });
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/dm/media',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 1,
+        threadId: opened.json().threadId,
+        filename: 'ders.jpg',
+        mime: 'image/jpeg',
+        contentBase64: tinyJpeg,
+      },
+    });
+    expect(denied.statusCode).toBe(403);
+  });
+
+  it('yasaklı tür ve 8 MB sınırı reddedilir, geçerli PDF gider', async () => {
+    const { app, token, userId } = await setup({ mediaEnabled: true });
+    const { threadId, otherToken } = await openAccepted(app, token, userId);
+    const zip = await app.inject({
+      method: 'POST',
+      url: '/dm/media',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 1,
+        threadId,
+        filename: 'arsiv.zip',
+        mime: 'application/zip',
+        contentBase64: Buffer.from('PK').toString('base64'),
+      },
+    });
+    expect(zip.statusCode).toBe(400);
+    const huge = Buffer.alloc(8 * 1024 * 1024 + 1, 0xff);
+    huge[0] = 0xff;
+    huge[1] = 0xd8;
+    huge[2] = 0xff;
+    const oversize = await app.inject({
+      method: 'POST',
+      url: '/dm/media',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        schema_version: 1,
+        threadId,
+        filename: 'buyuk.jpg',
+        mime: 'image/jpeg',
+        contentBase64: huge.toString('base64'),
+      },
+    });
+    expect(oversize.statusCode).toBeGreaterThanOrEqual(400);
+    const pdf = await app.inject({
+      method: 'POST',
+      url: '/dm/media',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, threadId, filename: 'ders.pdf', mime: 'application/pdf', contentBase64: tinyPdf },
+    });
+    expect(pdf.statusCode).toBe(201);
+    const peer = await app.inject({
+      method: 'GET',
+      url: `/dm/threads/${threadId}`,
+      headers: { authorization: `Bearer ${otherToken}` },
+    });
+    expect(peer.json().messages.some((item: { kind: string }) => item.kind === 'media')).toBe(true);
+  });
+
+  it('tarama belirsizse fail-closed kalır ve karşı taraf medyayı görmez', async () => {
+    const { app, token, userId, dm } = await setup({ mediaEnabled: true, ocrFail: true });
+    const { threadId, otherToken } = await openAccepted(app, token, userId);
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/dm/media',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, threadId, filename: 'ders.jpg', mime: 'image/jpeg', contentBase64: tinyJpeg },
+    });
+    expect(denied.statusCode).toBe(422);
+    const peer = await app.inject({
+      method: 'GET',
+      url: `/dm/threads/${threadId}`,
+      headers: { authorization: `Bearer ${otherToken}` },
+    });
+    expect(peer.json().messages.some((item: { kind: string }) => item.kind === 'media')).toBe(false);
+    expect((await dm.listReports()).some((item) => item.reason === 'inappropriate_media')).toBe(true);
+  });
+
+  it('içerik kartı açık sohbette gider, kaynaksız kart reddedilir', async () => {
+    const { app, token, userId } = await setup();
+    const { threadId } = await openAccepted(app, token, userId);
+    const note = await app.inject({
+      method: 'POST',
+      url: `/dm/threads/${threadId}/cards`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, card: { kind: 'note', title: 'Kalbin dört odağı' } },
+    });
+    expect(note.statusCode).toBe(201);
+    const source = await app.inject({
+      method: 'POST',
+      url: `/dm/threads/${threadId}/cards`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, card: { kind: 'source', title: 'Kalp kaynağı' } },
+    });
+    expect(source.statusCode).toBe(422);
+  });
+
+  it('normal kullanıcı şikâyet incelemesine giremez, 2FA yönetici girer', async () => {
+    const { app, token, identity, userId } = await setup();
+    const other = await app.inject({
+      method: 'POST',
+      url: '/auth/register/email',
+      payload: registerBody({
+        email: 'mert@example.com',
+        username: 'mert_med',
+        displayName: 'Mert Kaya',
+        deviceId: 'device-dm-002',
+      }),
+    });
+    const opened = await app.inject({
+      method: 'POST',
+      url: '/dm/open',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { schema_version: 1, username: 'mert_med', text: 'Merhaba' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/dm/report',
+      headers: { authorization: `Bearer ${other.json().tokens.accessToken}` },
+      payload: { schema_version: 1, threadId: opened.json().threadId, reason: 'harassment' },
+    });
+    const denied = await app.inject({
+      method: 'GET',
+      url: '/admin/dm/reports',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(denied.statusCode).toBe(403);
+    const adminUser = identity.store.getUserById(userId);
+    if (!adminUser) throw new Error('kullanıcı yok');
+    identity.store.updateUser({ ...adminUser, role: 'admin', totpEnabled: true, totpSecret: 'aa'.repeat(20) });
+    const allowed = await app.inject({
+      method: 'GET',
+      url: '/admin/dm/reports',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(allowed.statusCode).toBe(200);
+    expect(allowed.json().reports.length).toBeGreaterThan(0);
+    const reportId = allowed.json().reports[0].id as string;
+    const detail = await app.inject({
+      method: 'GET',
+      url: `/admin/dm/reports/${reportId}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json().report.threadId).toBe(opened.json().threadId);
+    expect(detail.json().message?.text).toBe('Merhaba');
+    expect(detail.json().messages).toBeUndefined();
+  });
+});
+

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DmSettings } from '@medsight/shared';
 import type pg from 'pg';
-import type { DmMessageRecord, DmReportRecord, DmStore, DmThreadRecord } from './store.ts';
+import type { DmMediaRecord, DmMessageRecord, DmReportRecord, DmStore, DmThreadRecord } from './store.ts';
 
 type ThreadRow = {
   id: string;
@@ -40,7 +40,7 @@ function threadFromRow(row: ThreadRow): DmThreadRecord {
 
 async function ensureDmSchema(pool: pg.Pool) {
   const root = path.dirname(fileURLToPath(import.meta.url));
-  for (const name of ['0019_dm', '0020_dm_state']) {
+  for (const name of ['0019_dm', '0020_dm_state', '0021_dm_media']) {
     const sql = await readFile(path.join(root, '../../prisma/migrations', name, 'migration.sql'), 'utf8');
     await pool.query(sql);
   }
@@ -285,9 +285,17 @@ export async function createPostgresDmStore(pool: pg.Pool): Promise<DmStore> {
     },
     async saveReport(report: DmReportRecord) {
       await pool.query(
-        `INSERT INTO dm_reports (id, thread_id, message_id, reporter, reason, created_at)
-         VALUES ($1,$2,$3,$4,$5,$6)`,
-        [report.id, report.threadId, report.messageId, report.reporter, report.reason, new Date(report.createdAt)],
+        `INSERT INTO dm_reports (id, thread_id, message_id, media_id, reporter, reason, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          report.id,
+          report.threadId,
+          report.messageId,
+          report.mediaId,
+          report.reporter,
+          report.reason,
+          new Date(report.createdAt),
+        ],
       );
     },
     async listReports() {
@@ -295,6 +303,7 @@ export async function createPostgresDmStore(pool: pg.Pool): Promise<DmStore> {
         id: string;
         thread_id: string;
         message_id: string | null;
+        media_id: string | null;
         reporter: string;
         reason: string;
         created_at: Date;
@@ -303,14 +312,91 @@ export async function createPostgresDmStore(pool: pg.Pool): Promise<DmStore> {
         id: row.id,
         threadId: row.thread_id,
         messageId: row.message_id,
+        mediaId: row.media_id ?? null,
         reporter: row.reporter,
         reason: row.reason,
         createdAt: row.created_at.getTime(),
       }));
     },
+    async getReport(id) {
+      const result = await pool.query<{
+        id: string;
+        thread_id: string;
+        message_id: string | null;
+        media_id: string | null;
+        reporter: string;
+        reason: string;
+        created_at: Date;
+      }>('SELECT * FROM dm_reports WHERE id = $1', [id]);
+      const row = result.rows[0];
+      if (!row) return undefined;
+      return {
+        id: row.id,
+        threadId: row.thread_id,
+        messageId: row.message_id,
+        mediaId: row.media_id ?? null,
+        reporter: row.reporter,
+        reason: row.reason,
+        createdAt: row.created_at.getTime(),
+      };
+    },
     async listCiphertexts() {
       const result = await pool.query<{ cipher: string }>('SELECT cipher FROM dm_messages');
       return result.rows.map((row) => row.cipher);
+    },
+    async saveMedia(media: DmMediaRecord) {
+      await pool.query(
+        `INSERT INTO dm_media (id, owner_id, thread_id, filename, mime, status, iv, tag, cipher, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status`,
+        [
+          media.id,
+          media.ownerId,
+          media.threadId,
+          media.filename,
+          media.mime,
+          media.status,
+          media.blob.iv,
+          media.blob.tag,
+          media.blob.cipher,
+          new Date(media.createdAt),
+        ],
+      );
+    },
+    async getMedia(id) {
+      const result = await pool.query<{
+        id: string;
+        owner_id: string;
+        thread_id: string;
+        filename: string;
+        mime: string;
+        status: string;
+        iv: string;
+        tag: string;
+        cipher: string;
+        created_at: Date;
+      }>('SELECT * FROM dm_media WHERE id = $1', [id]);
+      const row = result.rows[0];
+      if (!row) return undefined;
+      const status =
+        row.status === 'released' || row.status === 'rejected' || row.status === 'review' ? row.status : 'quarantine';
+      return {
+        id: row.id,
+        ownerId: row.owner_id,
+        threadId: row.thread_id,
+        filename: row.filename,
+        mime: row.mime,
+        status,
+        blob: { iv: row.iv, tag: row.tag, cipher: row.cipher },
+        createdAt: row.created_at.getTime(),
+      };
+    },
+    async countMediaSince(ownerId, since) {
+      const result = await pool.query<{ count: string }>(
+        'SELECT COUNT(*)::text AS count FROM dm_media WHERE owner_id = $1 AND created_at >= $2',
+        [ownerId, new Date(since)],
+      );
+      return Number(result.rows[0]?.count ?? 0);
     },
     async deleteByOwner(userId) {
       const threads = await pool.query<{ id: string }>(
@@ -326,6 +412,7 @@ export async function createPostgresDmStore(pool: pg.Pool): Promise<DmStore> {
         await pool.query('DELETE FROM dm_reads WHERE thread_id = $1', [thread.id]);
         await pool.query('DELETE FROM dm_mutes WHERE thread_id = $1', [thread.id]);
         await pool.query('DELETE FROM dm_reports WHERE thread_id = $1', [thread.id]);
+        await pool.query('DELETE FROM dm_media WHERE thread_id = $1', [thread.id]);
         await pool.query('DELETE FROM dm_threads WHERE id = $1', [thread.id]);
       }
       await pool.query('DELETE FROM dm_settings WHERE user_id = $1', [userId]);
@@ -334,6 +421,7 @@ export async function createPostgresDmStore(pool: pg.Pool): Promise<DmStore> {
       await pool.query('DELETE FROM dm_blocks WHERE owner_id = $1 OR blocked_id = $1', [userId]);
       await pool.query('DELETE FROM dm_restricts WHERE owner_id = $1 OR restricted_id = $1', [userId]);
       await pool.query('DELETE FROM dm_reports WHERE reporter = $1', [userId]);
+      await pool.query('DELETE FROM dm_media WHERE owner_id = $1', [userId]);
       await pool.query('DELETE FROM dm_message_hides WHERE user_id = $1', [userId]);
     },
   };

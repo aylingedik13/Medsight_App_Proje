@@ -407,6 +407,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       audit,
       encryptionSecret: deps.authSecret ?? 'dev-only-dm-key-not-for-prod',
       mediaEnabled: deps.messagesMediaEnabled === true,
+      uploads,
+      ocr,
+      faces,
+      cost,
       ...(deps.dmStore ? { store: deps.dmStore } : {}),
       ...(deps.now ? { now: deps.now } : {}),
     });

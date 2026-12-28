@@ -30,3 +30,11 @@ export function decryptDmText(blob: EncryptedBlob, key: Buffer): string {
 export function blobLooksEncrypted(blob: EncryptedBlob, plain: string): boolean {
   return blob.cipher !== plain && !blob.cipher.includes(plain);
 }
+
+export function encryptDmBytes(bytes: Uint8Array, key: Buffer): EncryptedBlob {
+  return encryptDmText(Buffer.from(bytes).toString('base64'), key);
+}
+
+export function decryptDmBytes(blob: EncryptedBlob, key: Buffer): Uint8Array {
+  return Uint8Array.from(Buffer.from(decryptDmText(blob, key), 'base64'));
+}

@@ -7,7 +7,7 @@ import {
   type ThemeTokens,
 } from '@medsight/shared';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { FlatList, Linking, Modal, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
@@ -16,6 +16,8 @@ import { Glyph } from '@/components/ui/glyph';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
+import { pickLectureFile } from '@/upload/pick-document';
+import { openAppSettings, pickListingCamera, pickListingGallery } from '@/upload/listing-photo';
 import { keepDraft, latestDraft } from '@/vault/drafts';
 
 type Peer = {
@@ -51,6 +53,12 @@ type ChatMessage = {
   replyPreview: string | null;
   createdAt: number;
   read: boolean;
+  kind?: 'text' | 'media' | 'card';
+  mediaId?: string | null;
+  mediaMime?: string | null;
+  mediaName?: string | null;
+  scanStatus?: string | null;
+  card?: { kind: string; title: string; subtitle?: string; license?: string } | null;
 };
 
 function initials(name: string): string {
@@ -87,6 +95,17 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [mediaEnabled, setMediaEnabled] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
+  const [cardKind, setCardKind] = useState<'opportunity' | 'source' | 'note'>('note');
+  const [cardTitle, setCardTitle] = useState('');
+  const [cardLicense, setCardLicense] = useState('CC-BY');
+  const [cardSourceUrl, setCardSourceUrl] = useState('');
+  const [saveWarned, setSaveWarned] = useState(false);
+  const [cameraHint, setCameraHint] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [permDenied, setPermDenied] = useState(false);
 
   const loadAccess = useCallback(async () => {
     try {
@@ -99,6 +118,7 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
       if (body && typeof body === 'object' && 'allowed' in body) {
         const next = body.allowed === true;
         setAllowed(next);
+        setMediaEnabled('mediaEnabled' in body && body.mediaEnabled === true);
         return next;
       }
       setStatus('error');
@@ -209,6 +229,7 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
       setTyping('typing' in body && body.typing === true);
       setMuted('muted' in body && body.muted === true);
       setThreadStatus('status' in body && body.status === 'request' ? 'request' : 'open');
+      if ('mediaEnabled' in body) setMediaEnabled(body.mediaEnabled === true);
       setStatus('ready');
       await apiFetch(`/dm/threads/${threadId}/read`, { method: 'POST' });
     } catch {
@@ -306,6 +327,160 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
   function goBack() {
     if (pane === 'list') setRoute('home');
     else openMessages('list');
+  }
+
+  function mediaBlockedReason(): string | null {
+    if (!mediaEnabled) return t('dmMediaOff');
+    if (threadStatus !== 'open') return t('dmMediaRequest');
+    return null;
+  }
+
+  async function sendMedia(filename: string, mime: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf', contentBase64: string) {
+    if (!threadId) return;
+    const blocked = mediaBlockedReason();
+    if (blocked) {
+      setNotice(blocked);
+      return;
+    }
+    setNotice(null);
+    setScanning(true);
+    try {
+      const response = await apiFetch('/dm/media', {
+        method: 'POST',
+        body: JSON.stringify({ schema_version: 1, threadId, filename, mime, contentBase64 }),
+      });
+      if (!response.ok) {
+        setNotice(await noticeFrom(response));
+        return;
+      }
+      setAddOpen(false);
+      await loadThread();
+    } catch {
+      setNotice(t('dmFailed'));
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  async function sendPhoto(source: 'camera' | 'gallery') {
+    const blocked = mediaBlockedReason();
+    if (blocked) {
+      setNotice(blocked);
+      setAddOpen(false);
+      return;
+    }
+    if (source === 'camera' && !cameraHint) {
+      setCameraHint(true);
+      setNotice(t('dmCameraExplain'));
+      return;
+    }
+    setPermDenied(false);
+    const picked = source === 'camera' ? await pickListingCamera() : await pickListingGallery();
+    if (picked.status === 'canceled') return;
+    if (picked.status === 'denied') {
+      setPermDenied(true);
+      setNotice(t('dmPermissionDenied'));
+      return;
+    }
+    await sendMedia(picked.photo.filename.replace('ilan.jpg', 'sohbet.jpg'), 'image/jpeg', picked.photo.contentBase64);
+  }
+
+  async function sendPdf() {
+    const blocked = mediaBlockedReason();
+    if (blocked) {
+      setNotice(blocked);
+      setAddOpen(false);
+      return;
+    }
+    const picked = await pickLectureFile();
+    if (!picked || picked === 'denied') {
+      if (picked === 'denied') {
+        setPermDenied(true);
+        setNotice(t('dmPermissionDenied'));
+      }
+      return;
+    }
+    if (picked === 'too_large') {
+      setNotice(t('dmMediaSize'));
+      return;
+    }
+    if (picked === 'unsupported' || picked.mime !== 'application/pdf') {
+      setNotice(t('dmMediaType'));
+      return;
+    }
+    await sendMedia(picked.filename, 'application/pdf', picked.contentBase64);
+  }
+
+  async function sendCard() {
+    if (!threadId || !cardTitle.trim()) return;
+    if (threadStatus !== 'open') {
+      setNotice(t('dmPending'));
+      return;
+    }
+    setNotice(null);
+    try {
+      const response = await apiFetch(`/dm/threads/${threadId}/cards`, {
+        method: 'POST',
+        body: JSON.stringify({
+          schema_version: 1,
+          card: {
+            kind: cardKind,
+            title: cardTitle.trim(),
+            ...(cardKind === 'source'
+              ? { license: cardLicense.trim(), sourceUrl: cardSourceUrl.trim(), href: cardSourceUrl.trim() }
+              : {}),
+          },
+        }),
+      });
+      if (!response.ok) {
+        setNotice(await noticeFrom(response));
+        return;
+      }
+      setCardOpen(false);
+      setAddOpen(false);
+      setCardTitle('');
+      await loadThread();
+    } catch {
+      setNotice(t('dmFailed'));
+    }
+  }
+
+  async function saveMedia(item: ChatMessage) {
+    if (!item.mediaId) return;
+    if (!saveWarned) {
+      setSaveWarned(true);
+      setNotice(t('dmSaveWarning'));
+      if (typeof globalThis.confirm === 'function' && !globalThis.confirm(t('dmSaveConfirm'))) return;
+    }
+    try {
+      const response = await apiFetch(`/dm/media/${item.mediaId}`);
+      if (!response.ok) {
+        setNotice(await noticeFrom(response));
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!body || typeof body !== 'object' || !('contentBase64' in body) || typeof body.contentBase64 !== 'string') {
+        setNotice(t('dmFailed'));
+        return;
+      }
+      const filename = 'filename' in body && typeof body.filename === 'string' ? body.filename : 'medsight-medya';
+      const mime = 'mime' in body && typeof body.mime === 'string' ? body.mime : 'application/octet-stream';
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const binary = globalThis.atob(body.contentBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+      await Share.share({ title: filename, message: filename });
+    } catch {
+      setNotice(t('dmFailed'));
+    }
   }
 
   if (allowed === null) {
@@ -636,12 +811,27 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
         </ScrollView>
       ) : (
         <View style={{ flex: 1 }}>
-          <AppText tokens={tokens} size="sm" style={{ padding: spacing.md }}>
-            {t('dmEducationChat')}
-          </AppText>
-          <AppText tokens={tokens} size="sm" tone="muted" style={{ paddingHorizontal: spacing.md }}>
-            {t('dmSafetyTip')}
-          </AppText>
+          <View
+            style={{
+              margin: spacing.md,
+              padding: spacing.md,
+              borderRadius: radius.lg,
+              backgroundColor: tokens.warningBg,
+              gap: spacing.xs,
+            }}
+          >
+            <AppText tokens={tokens} size="sm">
+              {t('dmEducationChat')}
+            </AppText>
+            <AppText tokens={tokens} size="sm">
+              {t('dmSafetyTip')}
+            </AppText>
+          </View>
+          {!mediaEnabled ? (
+            <AppText tokens={tokens} size="sm" tone="muted" style={{ paddingHorizontal: spacing.md }}>
+              {t('dmMediaOff')}
+            </AppText>
+          ) : null}
           {typing ? (
             <AppText tokens={tokens} size="sm" tone="muted" style={{ paddingHorizontal: spacing.md }}>
               {t('dmTyping')}
@@ -656,6 +846,11 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
             data={messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{ padding: spacing.md, gap: spacing.sm }}
+            ListHeaderComponent={
+              <AppText tokens={tokens} size="sm" tone="muted" style={{ textAlign: 'center' }}>
+                {t('dmToday')}
+              </AppText>
+            }
             renderItem={({ item }) => (
               <Pressable
                 onLongPress={() => setReplyTo(item)}
@@ -673,13 +868,75 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
                     {item.replyPreview}
                   </AppText>
                 ) : null}
-                <AppText tokens={tokens} tone={item.mine ? 'fill' : 'text'}>
-                  {item.text}
-                </AppText>
-                {dmContainsLink(item.text) ? (
-                  <AppText tokens={tokens} size="sm" tone={item.mine ? 'fill' : 'muted'}>
-                    {t('dmLinkWarning')}
+                {item.kind === 'card' && item.card ? (
+                  <View style={{ backgroundColor: tokens.surface, borderRadius: radius.md, padding: spacing.sm, gap: spacing.xs }}>
+                    <AppText tokens={tokens} weight="semibold">
+                      {item.card.title}
+                    </AppText>
+                    <AppText tokens={tokens} size="sm" tone="muted">
+                      {item.card.kind === 'opportunity'
+                        ? t('dmCardOpportunity')
+                        : item.card.kind === 'source' || item.card.kind === 'article'
+                          ? t('dmCardSource')
+                          : t('dmCardNote')}
+                      {item.card.license ? ` · ${item.card.license}` : ''}
+                    </AppText>
+                  </View>
+                ) : item.kind === 'media' ? (
+                  <View style={{ gap: spacing.xs }}>
+                    <AppText tokens={tokens} tone={item.mine ? 'fill' : 'text'}>
+                      {item.mediaName ?? item.text}
+                    </AppText>
+                    {item.scanStatus && item.scanStatus !== 'ready' ? (
+                      <>
+                        <AppText tokens={tokens} size="sm" tone={item.mine ? 'fill' : 'muted'}>
+                          {t('dmScanPending')}
+                        </AppText>
+                        <AppText tokens={tokens} size="sm" tone={item.mine ? 'fill' : 'muted'}>
+                          {t('dmScanPendingHint')}
+                        </AppText>
+                      </>
+                    ) : (
+                      <AppButton tokens={tokens} variant="secondary" label={t('dmSave')} onPress={() => void saveMedia(item)} />
+                    )}
+                    {!item.mine ? (
+                      <AppButton
+                        tokens={tokens}
+                        variant="ghost"
+                        label={t('dmReportMediaAction')}
+                        onPress={() => {
+                          if (!threadId) return;
+                          void apiFetch('/dm/report', {
+                            method: 'POST',
+                            body: JSON.stringify({
+                              schema_version: 1,
+                              threadId,
+                              messageId: item.id,
+                              reason: 'inappropriate_media',
+                            }),
+                          });
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                ) : (
+                  <AppText tokens={tokens} tone={item.mine ? 'fill' : 'text'}>
+                    {item.text}
                   </AppText>
+                )}
+                {dmContainsLink(item.text) ? (
+                  <Pressable
+                    accessibilityRole="link"
+                    onPress={() => {
+                      if (typeof globalThis.confirm === 'function' && !globalThis.confirm(t('dmLinkWarning'))) return;
+                      const href = item.text.match(/https?:\/\/[^\s]+/i)?.[0];
+                      if (href) void Linking.openURL(href);
+                    }}
+                  >
+                    <AppText tokens={tokens} size="sm" tone={item.mine ? 'fill' : 'muted'}>
+                      {t('dmLinkWarning')}
+                    </AppText>
+                  </Pressable>
                 ) : null}
                 {item.read ? (
                   <AppText tokens={tokens} size="sm" tone="fill">
@@ -763,13 +1020,39 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
                   variant="secondary"
                   label={t(key)}
                   onPress={() => {
+                    const lastId = messages.length > 0 ? messages[messages.length - 1]?.id : undefined;
                     void apiFetch('/dm/report', {
                       method: 'POST',
-                      body: JSON.stringify({ schema_version: 1, threadId, reason }),
+                      body: JSON.stringify({
+                        schema_version: 1,
+                        threadId,
+                        reason,
+                        ...(lastId ? { messageId: lastId } : {}),
+                      }),
                     }).then(() => setReportOpen(false));
                   }}
                 />
               ))}
+            </View>
+          ) : null}
+          {scanning ? (
+            <View
+              style={{
+                marginHorizontal: spacing.md,
+                padding: spacing.md,
+                borderRadius: radius.lg,
+                borderWidth: 1,
+                borderStyle: 'dashed',
+                borderColor: tokens.border,
+                gap: spacing.xs,
+              }}
+            >
+              <AppText tokens={tokens} size="sm">
+                {t('dmScanPending')}
+              </AppText>
+              <AppText tokens={tokens} size="sm" tone="muted">
+                {t('dmScanPendingHint')}
+              </AppText>
             </View>
           ) : null}
           {notice ? (
@@ -777,20 +1060,148 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
               {notice}
             </AppText>
           ) : null}
-          <View style={{ flexDirection: 'row', gap: spacing.sm, padding: spacing.md, alignItems: 'flex-end' }}>
+          {permDenied ? (
+            <AppButton tokens={tokens} variant="secondary" label={t('dmOpenSettings')} onPress={() => void openAppSettings()} />
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: spacing.sm, padding: spacing.md, alignItems: 'center' }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('dmCamera')}
+              onPress={() => void sendPhoto('camera')}
+              style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Glyph name="camera" tokens={tokens} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('dmAdd')}
+              onPress={() => setAddOpen(true)}
+              style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Glyph name="plus" tokens={tokens} />
+            </Pressable>
             <TextInput
-              accessibilityLabel={t('dmSend')}
+              accessibilityLabel={t('dmWrite')}
               value={draft}
               onChangeText={(value) => {
                 setDraft(value);
                 if (threadId) void apiFetch(`/dm/threads/${threadId}/typing`, { method: 'POST' });
               }}
-              placeholder={t('dmSend')}
+              placeholder={t('dmWrite')}
               placeholderTextColor={tokens.muted}
-              style={[inputStyle(tokens), { flex: 1 }]}
+              style={[inputStyle(tokens), { flex: 1, margin: 0 }]}
             />
-            <AppButton tokens={tokens} label={t('dmSend')} onPress={() => void sendThread()} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('dmSend')}
+              onPress={() => void sendThread()}
+              style={{
+                minWidth: touchTarget,
+                minHeight: touchTarget,
+                borderRadius: 22,
+                backgroundColor: tokens.accentFill,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Glyph name="send" tokens={tokens} color={tokens.accentFillText} />
+            </Pressable>
           </View>
+          <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
+            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(10,25,47,0.35)' }}>
+              <View
+                style={{
+                  backgroundColor: tokens.surface,
+                  borderTopLeftRadius: radius.lg,
+                  borderTopRightRadius: radius.lg,
+                  padding: spacing.md,
+                  gap: spacing.sm,
+                }}
+              >
+                <AppText tokens={tokens} size="lg" weight="bold">
+                  {t('dmAdd')}
+                </AppText>
+                {(
+                  [
+                    ['camera', 'dmCamera', 'dmCameraHint', () => void sendPhoto('camera')],
+                    ['gallery', 'dmGallery', 'dmGalleryHint', () => void sendPhoto('gallery')],
+                    ['file', 'dmFile', 'dmFileHint', () => void sendPdf()],
+                    ['content', 'dmShareContent', 'dmShareContentHint', () => setCardOpen(true)],
+                  ] as const
+                ).map(([id, title, hint, action]) => (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(title)}
+                    onPress={action}
+                    style={{ minHeight: touchTarget, paddingVertical: spacing.sm, gap: spacing.xs }}
+                  >
+                    <AppText tokens={tokens} weight="semibold">
+                      {t(title)}
+                    </AppText>
+                    <AppText tokens={tokens} size="sm" tone="muted">
+                      {t(hint)}
+                    </AppText>
+                  </Pressable>
+                ))}
+                <View style={{ backgroundColor: tokens.warningBg, borderRadius: radius.lg, padding: spacing.md }}>
+                  <AppText tokens={tokens} size="sm">
+                    {t('dmMediaPrivacy')}
+                  </AppText>
+                </View>
+                {cardOpen ? (
+                  <View style={{ gap: spacing.sm }}>
+                    {(
+                      [
+                        ['opportunity', 'dmCardOpportunity'],
+                        ['source', 'dmCardSource'],
+                        ['note', 'dmCardNote'],
+                      ] as const
+                    ).map(([kind, key]) => (
+                      <AppButton
+                        key={kind}
+                        tokens={tokens}
+                        variant={cardKind === kind ? 'primary' : 'secondary'}
+                        label={t(key)}
+                        onPress={() => setCardKind(kind)}
+                      />
+                    ))}
+                    <TextInput
+                      accessibilityLabel={t('dmCardTitle')}
+                      value={cardTitle}
+                      onChangeText={setCardTitle}
+                      placeholder={t('dmCardTitle')}
+                      placeholderTextColor={tokens.muted}
+                      style={inputStyle(tokens)}
+                    />
+                    {cardKind === 'source' ? (
+                      <>
+                        <TextInput
+                          accessibilityLabel={t('dmCardLicense')}
+                          value={cardLicense}
+                          onChangeText={setCardLicense}
+                          placeholder={t('dmCardLicense')}
+                          placeholderTextColor={tokens.muted}
+                          style={inputStyle(tokens)}
+                        />
+                        <TextInput
+                          accessibilityLabel={t('dmCardSourceUrl')}
+                          value={cardSourceUrl}
+                          onChangeText={setCardSourceUrl}
+                          placeholder={t('dmCardSourceUrl')}
+                          placeholderTextColor={tokens.muted}
+                          autoCapitalize="none"
+                          style={inputStyle(tokens)}
+                        />
+                      </>
+                    ) : null}
+                    <AppButton tokens={tokens} label={t('dmCardSend')} onPress={() => void sendCard()} />
+                  </View>
+                ) : null}
+                <AppButton tokens={tokens} variant="secondary" label={t('dmCancel')} onPress={() => setAddOpen(false)} />
+              </View>
+            </View>
+          </Modal>
         </View>
       )}
     </View>

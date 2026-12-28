@@ -9,7 +9,7 @@ export type LegalDocumentId = (typeof legalDocumentIds)[number];
 export const legalTexts = {
   tr: {
     privacy:
-      'Aydınlatma metni taslağı: MEDSIGHT hesap, bölüm ve eğitim kullanımı verilerini işler. Sağlık verisi ve not içeriği loglara yazılmaz. Bu metin hukukçu onayından geçmeden yayın metni sayılmaz.',
+      'Aydınlatma metni taslağı: MEDSIGHT hesap, bölüm ve eğitim kullanımı verilerini işler. Sağlık verisi ve not içeriği loglara yazılmaz. Özel mesajlar sunucuda AES-256-GCM ile şifreli saklanır; uçtan uca şifreleme yoktur. Bu metin hukukçu onayından geçmeden yayın metni sayılmaz.',
     consent:
       'Açık rıza taslağı: Eğitim amaçlı kullanım için gerekli olmayan işlemler ayrıca onay ister. Rıza geri alınabilir. Bu metin hukukçu onayından geçmeden yayın metni sayılmaz.',
     terms:
@@ -17,7 +17,7 @@ export const legalTexts = {
   },
   en: {
     privacy:
-      'Draft privacy notice: MEDSIGHT processes account, department, and educational-use data. Health data and note content are not written to logs. This text is not a published notice until a lawyer approves it.',
+      'Draft privacy notice: MEDSIGHT processes account, department, and educational-use data. Health data and note content are not written to logs. Private messages are stored encrypted on the server with AES-256-GCM; there is no end-to-end encryption. This text is not a published notice until a lawyer approves it.',
     consent:
       'Draft explicit consent: actions that are not required for educational use need a separate approval. Consent can be withdrawn. This text is not a published notice until a lawyer approves it.',
     terms:

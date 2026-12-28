@@ -552,6 +552,7 @@ model DmReport {
   id        String   @id
   threadId  String   @map("thread_id")
   messageId String?  @map("message_id")
+  mediaId   String?  @map("media_id")
   reporter  String
   reason    String
   createdAt DateTime @default(now()) @map("created_at")
@@ -567,4 +568,21 @@ model DmSetting {
   hideNotificationContent  Boolean @map("hide_notification_content")
 
   @@map("dm_settings")
+}
+
+model DmMedia {
+  id        String   @id
+  ownerId   String   @map("owner_id")
+  threadId  String   @map("thread_id")
+  filename  String
+  mime      String
+  status    String
+  iv        String
+  tag       String
+  cipher    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ownerId, createdAt])
+  @@index([threadId])
+  @@map("dm_media")
 }
