@@ -65,7 +65,7 @@ export function createIdentityService(
   now: () => number = Date.now,
   hooks?: {
     beforeSms?: (phone: string) => Promise<void>;
-    onAnonymized?: (userId: string) => void;
+    onAnonymized?: (userId: string) => void | Promise<void>;
     isActiveBranch?: (id: string) => boolean;
     isAcademicApproved?: (userId: string) => boolean;
     adminEmail?: string | undefined;
@@ -73,6 +73,7 @@ export function createIdentityService(
   },
 ) {
   const adminEmail = hooks?.adminEmail?.trim().toLowerCase() || undefined;
+  const anonymizeListeners: Array<(userId: string) => void | Promise<void>> = [];
 
   function publicProfile(user: UserRecord): PublicProfile {
     return {
@@ -180,7 +181,10 @@ export function createIdentityService(
     };
     store.updateUser(anonymized);
     revokeUserSessions(user.id);
-    hooks?.onAnonymized?.(user.id);
+    await hooks?.onAnonymized?.(user.id);
+    for (const listener of anonymizeListeners) {
+      await listener(user.id);
+    }
     return anonymized;
   }
 
@@ -609,6 +613,10 @@ export function createIdentityService(
       const user = store.getUserById(userId);
       if (!user) return;
       store.updateUser({ ...user, privateNotes: [...user.privateNotes, note] });
+    },
+
+    addAnonymizeListener(listener: (userId: string) => void | Promise<void>) {
+      anonymizeListeners.push(listener);
     },
   };
 

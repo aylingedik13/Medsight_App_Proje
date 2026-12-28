@@ -52,4 +52,5 @@ export type AppRoute =
   | 'billing'
   | 'legal'
   | 'scanReview'
+  | 'messages'
   | DrawerItemId;

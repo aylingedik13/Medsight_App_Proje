@@ -78,6 +78,7 @@ export const envSchema = z
       .refine((value) => Number.isInteger(value) && value >= 0, { message: 'SEARCH_FREE_WEB_DAILY geçersiz' }),
     SEARCH_PRO_WEB_DAILY: positiveNumberFromEnv.optional(),
     MARKETPLACE_PHOTOS_ENABLED: booleanFromEnv.optional().default(false),
+    MESSAGES_MEDIA_ENABLED: booleanFromEnv.optional().default(false),
     IAP_PROVIDER: z.enum(['mock']).optional().default('mock'),
     PRO_MONTHLY_PRICE_USD: optionalPositiveNumberFromEnv,
     STORE_COMMISSION_RATE: optionalRateFromEnv,

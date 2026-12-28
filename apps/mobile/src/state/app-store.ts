@@ -36,6 +36,8 @@ type AppState = {
   anatomyQuery: string;
   staffTool: StaffToolId;
   radarFocusItemId: string | null;
+  messageThreadId: string | null;
+  messagePane: 'list' | 'requests' | 'restricted' | 'blocked' | 'thread' | 'compose';
   authenticated: boolean;
   profile: {
     displayName: string;
@@ -89,6 +91,10 @@ type AppState = {
   setStaffTool: (tool: StaffToolId) => void;
   openStaffTool: (tool: StaffToolId) => void;
   openRadarTarget: (route: 'news' | 'opportunities', itemId: string) => void;
+  openMessages: (
+    pane?: 'list' | 'requests' | 'restricted' | 'blocked' | 'thread' | 'compose',
+    threadId?: string | null,
+  ) => void;
 };
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -112,6 +118,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   anatomyQuery: 'kalp',
   staffTool: 'guides',
   radarFocusItemId: null,
+  messageThreadId: null,
+  messagePane: 'list',
   authenticated: false,
   profile: null,
   setAuthenticated: (authenticated) => set({ authenticated }),
@@ -205,6 +213,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   setStaffTool: (staffTool) => set({ staffTool }),
   openStaffTool: (staffTool) => set({ staffTool, route: 'staffTools', drawerOpen: false }),
   openRadarTarget: (route, itemId) => set({ route, radarFocusItemId: itemId, drawerOpen: false }),
+  openMessages: (pane = 'list', threadId = null) =>
+    set({ route: 'messages', messagePane: pane, messageThreadId: threadId, drawerOpen: false }),
 }));
 
 function persist(state: AppState): void {

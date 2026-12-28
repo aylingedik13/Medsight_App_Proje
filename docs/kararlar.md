@@ -130,3 +130,9 @@
 | 2026-12-27 | 21 | Burs verenler Fırsatlarım içinde örnek kurum kartlarıdır. Yalnızca doğrulanmış https kayıt yayınlanır; başvuru, öğrenci verisi, bağış ve ödeme yoktur | Faz 21 Ek 1; uygulama yalnızca bilgilendirir |
 | 2026-12-27 | 21 | Fırsat taraması yerelde mock arama adapter’ı kullanır; canlı Brave bağlanmaz. Aday havuzu, doğrulama ve 2FA’lı yönetici onayı olmadan yayın yoktur. Tavan aşılınca tarama durur | Faz 21 Ek 2 Parça 1 |
 | 2026-12-27 | 21 | Tarama aday havuzu ve yayın kayıtları Postgres’te durur; testlerde bellek deposu yedek kalır. API ve işçi aynı tabloları okur | Faz 21 Ek 2 kalıcılık |
+| 2026-12-28 | 22 | Özel mesajlaşma yalnızca 18 yaşını onaylamış hesaplara açıktır. Yaş onayı yoksa Mesajlar ekranı ve mektup simgesi yerine bilgilendirme gösterilir; sunucu da 403 döner | Kullanıcı kararı; reşit olmayanlar için DM kapalı |
+| 2026-12-28 | 22 | Gerçek zamanlı iletim düzenli yoklama ile yapılır. WebSocket paketi teknoloji listesinde yoktur | Sürüm kuralı; yeni paket eklenmez |
+| 2026-12-28 | 22 | Mesaj metni sunucuda AES-256-GCM ile şifreli saklanır. Log ve denetim kaydına metin yazılmaz. Saklama 24 aydır; hesap anonimleşince o kullanıcının sohbetleri silinir | Gizlilik ve KVKK saklama kuralı |
+| 2026-12-28 | 22 | `MESSAGES_MEDIA_ENABLED` varsayılan kapalıdır. Kapalıyken yalnızca metin çalışır. Pazar yeri mesajları ayrı kalır | Faz 22 A kapsamı; medya B sohbetine bırakıldı |
+| 2026-12-28 | 22 | Sohbet, şifreli mesaj, istek, engel, kısıtlama, sessize alma ve okundu kayıtları Postgres’te durur. Testlerde bellek deposu yedek kalır | Mesajların süreç belleğinde kaybolmaması |
+| 2026-12-28 | 22 | Engelleyen kişinin listesinden sohbet gizlenir ve Engellediklerim’de durur. Engel kalkınca sohbet eski mesajlarıyla döner. Engellenen kişiye engel bilgisi verilmez; gönderim genel bir hata ile durur | Engel sonrası liste ve yazma davranışı |

@@ -24,3 +24,4 @@
 | 19 | İkinci el pazar yeri ve indirim tarayıcı | Sonra |
 | 20 | Pro, abonelik ve kota | Sonra |
 | 21 | Entegrasyon ve yayın | Yayın |
+| 22 | Özel mesajlaşma (DM) | Sonra |

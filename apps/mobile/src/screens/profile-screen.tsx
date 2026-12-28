@@ -12,7 +12,9 @@ import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
 import { AppText } from '@/components/ui/app-text';
+import { Glyph } from '@/components/ui/glyph';
 import { useCopy } from '@/i18n/use-copy';
+import { useDmAccess } from '@/state/dm-access';
 import { useAppStore } from '@/state/app-store';
 
 function selectedDepartmentLabel(id: string, locale: string): string {
@@ -27,6 +29,8 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
   const profile = useAppStore((state) => state.profile);
   const setProfile = useAppStore((state) => state.setProfile);
   const setRoute = useAppStore((state) => state.setRoute);
+  const openMessages = useAppStore((state) => state.openMessages);
+  const dmAllowed = useDmAccess();
   const departments = useAppStore((state) => state.selectedDepartments);
   const [status, setStatus] = useState<'ready' | 'loading' | 'error' | 'offline'>('loading');
   const [poolPending, setPoolPending] = useState(0);
@@ -131,6 +135,26 @@ export function ProfileScreen({ tokens }: { tokens: ThemeTokens }) {
         <AppText tokens={tokens} size="sm" weight="semibold">
           {t('educationWarning')}
         </AppText>
+        {dmAllowed === false ? (
+          <AppText tokens={tokens} size="sm" tone="muted" style={{ alignSelf: 'flex-end', maxWidth: 280 }}>
+            {t('dmAdultOnly')}
+          </AppText>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('messages')}
+            onPress={() => openMessages('list')}
+            style={{
+              minWidth: touchTarget,
+              minHeight: touchTarget,
+              alignSelf: 'flex-end',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Glyph name="mail" tokens={tokens} />
+          </Pressable>
+        )}
         <View
           accessibilityLabel={t('profilePhoto')}
           style={{

@@ -16,6 +16,7 @@ import { createMockLlmAdapter } from './sigi/llm.ts';
 import { createSigiService } from './sigi/service.ts';
 import { createStudyService } from './study/service.ts';
 import { createPostgresOpportunityScanStore } from './opportunity-scan/postgres-store.ts';
+import { createPostgresDmStore } from './dm/postgres-store.ts';
 import { createMemoryOpportunityScanStore } from './opportunity-scan/store.ts';
 
 function isPersistentStore(store: IdentityStore | PersistentIdentityStore): store is PersistentIdentityStore {
@@ -52,7 +53,7 @@ async function main(): Promise<void> {
     quota: billingConfig.quota,
   });
   const notesStore = createNotesMemoryStore();
-  const purgePersonal: { run?: (userId: string) => void } = {};
+  const purgePersonal: { run?: (userId: string) => void | Promise<void> } = {};
   const audit = createMemoryAuditLog();
   const identity = createIdentityService(identityStore, createMockSmsAdapter(), Date.now, {
     adminEmail: env.ADMIN_EMAIL,
@@ -66,9 +67,9 @@ async function main(): Promise<void> {
         execute: async () => undefined,
       });
     },
-    onAnonymized: (userId) => {
+    onAnonymized: async (userId) => {
       notesStore.deleteByOwner(userId);
-      purgePersonal.run?.(userId);
+      await purgePersonal.run?.(userId);
     },
     onTotpFailure: (event) => {
       audit.append({
@@ -111,12 +112,14 @@ async function main(): Promise<void> {
     sigiDailyLimit: env.SIGI_DAILY_LIMIT,
     sigiAdminPoolUpload: env.SIGI_ADMIN_POOL_UPLOAD,
     marketplacePhotosEnabled: env.MARKETPLACE_PHOTOS_ENABLED,
+    messagesMediaEnabled: env.MESSAGES_MEDIA_ENABLED,
     appEnv: env.APP_ENV,
     billingConfig,
     opportunityScanStore:
       env.IDENTITY_STORE === 'postgres'
         ? await createPostgresOpportunityScanStore(pool)
         : createMemoryOpportunityScanStore(),
+    ...(env.IDENTITY_STORE === 'postgres' ? { dmStore: await createPostgresDmStore(pool) } : {}),
     opportunityScanPerDay:
       env.OPPORTUNITY_SCAN_PER_DAY === 1 || env.OPPORTUNITY_SCAN_PER_DAY === 24 ? env.OPPORTUNITY_SCAN_PER_DAY : 2,
     ...(env.OPPORTUNITY_SCAN_DAILY_CAP_USD !== undefined

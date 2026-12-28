@@ -828,6 +828,13 @@ export function createFeedService(deps: {
       return { schema_version: FEED_SCHEMA_VERSION, blocked: true };
     },
 
+    unblock(accessToken: string | undefined, body: unknown) {
+      const user = requireUser(accessToken);
+      const parsed = feedBlockSchema.parse(body);
+      blocks.get(user.id)?.delete(parsed.userId);
+      return { schema_version: FEED_SCHEMA_VERSION, blocked: false };
+    },
+
     mute(accessToken: string | undefined, body: unknown) {
       const user = requireUser(accessToken);
       const parsed = feedBlockSchema.parse(body);
@@ -1047,6 +1054,14 @@ export function createFeedService(deps: {
         contentBase64: Buffer.from(post.media.bytes).toString('base64'),
         piiCleared: post.piiCleared,
       };
+    },
+
+    areMutualFollowers(a: string, b: string) {
+      return Boolean(follows.get(a)?.has(b) && follows.get(b)?.has(a));
+    },
+
+    isBlockedEitherWay(a: string, b: string) {
+      return blockedEitherWay(a, b);
     },
 
     deleteByOwner(userId: string) {

@@ -976,3 +976,42 @@ Açık kritik bulgu yoktur.
 - [ ] Testler yerelde ve CI’da geçti
 - [ ] `docs/kararlar.md` güncellendi
 - [ ] Commit, `faz-21` etiketi, GitHub push
+
+---
+
+# Faz 22: Özel mesajlaşma (DM)
+
+Önce oku: `docs/teknoloji.md`, `.cursor/rules/`, `docs/kararlar.md`, `docs/acik-konular.md`
+Bağımlılık: Faz 21
+
+## Yapılacaklar
+- [ ] Profildeki mektup simgesi Mesajlar ekranını açsın.
+- [ ] Karşılıklı takip veya onaylı mesaj isteğiyle yeni sohbet başlatılsın.
+- [ ] Metin, fotoğraf, kamera çekimi ve PDF paylaşımı eklensin.
+- [ ] `MESSAGES_MEDIA_ENABLED` bayrağıyla medya özelliği kontrol edilsin.
+- [ ] Fotoğraf/PDF karantina, tür/EXIF, PII ve içerik taramasından geçsin.
+- [ ] Engelleme, şikâyet, hız sınırı, reşit olmayan koruması ve yaş kontrolü uygulanır.
+- [ ] Mesajlar şifreli saklansın; bildirimlerde içerik gizli olsun.
+- [ ] Pazar yeri mesajlaşmasından ayrı bir özel mesajlaşma hattı kullanılsın.
+
+## Mobil adımlar
+- [ ] Expo web, iOS ve Android'de sohbet listesi ve mesaj ekranı.
+- [ ] Gerçek cihaz, küçük/büyük ekran ve %200 yazı boyutu testi.
+- [ ] EAS preview derlemesi açıldı.
+
+## Uç durum testleri
+- [ ] Onaysız mesaj veya medya gönderilemez.
+- [ ] Engellenen kullanıcı mesaj atamaz.
+- [ ] Reşit olmayanlar yetişkin yabancılardan korunur.
+- [ ] Hız sınırı, şikâyet kuyruğu ve dosya sınırları çalışır.
+- [ ] Medya taraması başarısız olunca dosya karşı tarafa gitmez.
+
+## Bitti ölçütü
+Yalnızca izinli konuşmalarda güvenli metin ve taranan medya paylaşılır; şüpheli içerik insan incelemesine düşer.
+
+## Kapanış
+- [ ] Testler yerelde ve CI'da geçti
+- [ ] CI'da lint, typecheck, test ve secret scan yeşil
+- [ ] `docs/kararlar.md` güncellendi
+- [ ] README veya ilgili dokümantasyon güncellendi
+- [ ] Commit, `faz-22` etiketi, GitHub push

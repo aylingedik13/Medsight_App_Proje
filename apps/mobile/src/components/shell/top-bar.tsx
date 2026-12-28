@@ -4,12 +4,15 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { Glyph } from '@/components/ui/glyph';
 import { useCopy } from '@/i18n/use-copy';
+import { useDmAccess } from '@/state/dm-access';
 import { useAppStore } from '@/state/app-store';
 
 export function TopBar({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
   const setDrawerOpen = useAppStore((state) => state.setDrawerOpen);
   const setRoute = useAppStore((state) => state.setRoute);
+  const openMessages = useAppStore((state) => state.openMessages);
+  const dmAllowed = useDmAccess();
 
   return (
     <View
@@ -49,19 +52,25 @@ export function TopBar({ tokens }: { tokens: ThemeTokens }) {
         </AppText>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('messages')}
-          onPress={() => setRoute('discover')}
-          style={{
-            minWidth: touchTarget,
-            minHeight: touchTarget,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Glyph name="mail" tokens={tokens} />
-        </Pressable>
+        {dmAllowed === false ? (
+          <AppText tokens={tokens} size="sm" tone="muted" numberOfLines={2} style={{ maxWidth: 160 }}>
+            {t('dmAdultOnly')}
+          </AppText>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('messages')}
+            onPress={() => openMessages('list')}
+            style={{
+              minWidth: touchTarget,
+              minHeight: touchTarget,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Glyph name="mail" tokens={tokens} />
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('profile')}

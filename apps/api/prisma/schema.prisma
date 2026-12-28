@@ -479,3 +479,92 @@ model BillingSubscription {
 
   @@map("billing_subscriptions")
 }
+
+model DmThread {
+  id          String   @id
+  userLow     String   @map("user_low")
+  userHigh    String   @map("user_high")
+  status      String
+  requestedBy String   @map("requested_by")
+  hidden      Boolean
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([userLow, userHigh])
+  @@map("dm_threads")
+}
+
+model DmMessage {
+  id        String   @id
+  threadId  String   @map("thread_id")
+  fromId    String   @map("from_id")
+  iv        String
+  tag       String
+  cipher    String
+  replyToId String?  @map("reply_to_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([threadId])
+  @@map("dm_messages")
+}
+
+model DmMessageHide {
+  messageId String @map("message_id")
+  userId    String @map("user_id")
+
+  @@id([messageId, userId])
+  @@map("dm_message_hides")
+}
+
+model DmBlock {
+  ownerId   String @map("owner_id")
+  blockedId String @map("blocked_id")
+
+  @@id([ownerId, blockedId])
+  @@map("dm_blocks")
+}
+
+model DmRestrict {
+  ownerId      String @map("owner_id")
+  restrictedId String @map("restricted_id")
+
+  @@id([ownerId, restrictedId])
+  @@map("dm_restricts")
+}
+
+model DmMute {
+  userId   String @map("user_id")
+  threadId String @map("thread_id")
+
+  @@id([userId, threadId])
+  @@map("dm_mutes")
+}
+
+model DmRead {
+  threadId String   @map("thread_id")
+  userId   String   @map("user_id")
+  readAt   DateTime @map("read_at")
+
+  @@id([threadId, userId])
+  @@map("dm_reads")
+}
+
+model DmReport {
+  id        String   @id
+  threadId  String   @map("thread_id")
+  messageId String?  @map("message_id")
+  reporter  String
+  reason    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("dm_reports")
+}
+
+model DmSetting {
+  userId                   String  @id @map("user_id")
+  readReceipts             Boolean @map("read_receipts")
+  typingIndicator          Boolean @map("typing_indicator")
+  notifications            Boolean
+  hideNotificationContent  Boolean @map("hide_notification_content")
+
+  @@map("dm_settings")
+}

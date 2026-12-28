@@ -29,3 +29,4 @@
 | Mesajlaşma | Üst çubukta mesaj simgesi var; mesajlaşma yalnızca pazar yerinde planlıydı. | Kullanıcılar arası özel mesajlaşma isteniyorsa moderasyon, engelleme ve kayıt kuralları eklenir. |
 | Referanstaki yüz fotoğrafları | Klasör kuralı yüz içeren görsele izin vermiyor. | Görselin yüzleri kapatılmış kopyası eklenir veya yazılı tarif yeterli sayılır. |
 | Video | Referans akışta video var; depolama ve moderasyon maliyeti büyük. | İlk sürümde görselle başlamak önerilir. |
+| Mesajlaşma ileri özellikleri | Grup sohbeti ve çalışma grupları, sesli mesaj, emoji tepkisi, hikâyeye yanıt, mesajlarda arama, kaybolan mesajlar ve uçtan uca şifreleme MVP'de yok. | Faz 22 sonrası ayrı karar. Her biri için moderasyon, saklama ve KVKK kuralları ayrıca değerlendirilir. |

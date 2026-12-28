@@ -27,6 +27,7 @@ import { MarketScreen } from '@/screens/market-screen';
 import { BillingScreen } from '@/screens/billing-screen';
 import { ArticlesScreen } from '@/screens/articles-screen';
 import { LegalScreen } from '@/screens/legal-screen';
+import { MessagesScreen } from '@/screens/messages-screen';
 import { useAppStore } from '@/state/app-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { getNotesVault } from '@/vault/runtime';
@@ -103,6 +104,7 @@ export function AppShell() {
   else if (route === 'billing') body = <BillingScreen tokens={tokens} />;
   else if (route === 'articles') body = <ArticlesScreen tokens={tokens} />;
   else if (route === 'legal') body = <LegalScreen tokens={tokens} />;
+  else if (route === 'messages') body = <MessagesScreen tokens={tokens} />;
   else if (route !== 'home') {
     body = <PlaceholderScreen tokens={tokens} titleKey={placeholderTitle[route] ?? 'home'} />;
   }
@@ -122,7 +124,8 @@ export function AppShell() {
           route === 'opportunities' ||
           route === 'articles' ||
           route === 'profile' ||
-          route === 'legal' ? null : (
+          route === 'legal' ||
+          route === 'messages' ? null : (
             <TopBar tokens={tokens} />
           )}
           {connection === 'offline' ? (

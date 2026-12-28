@@ -58,6 +58,9 @@ import { createScholarshipService, type ScholarshipService } from './scholarship
 import { registerOpportunityScanRoutes } from './opportunity-scan/routes.ts';
 import { createOpportunityScanService, type OpportunityScanService } from './opportunity-scan/service.ts';
 import type { OpportunityScanStore } from './opportunity-scan/store.ts';
+import { registerDmRoutes } from './dm/routes.ts';
+import { createDmService, type DmService } from './dm/service.ts';
+import type { DmStore } from './dm/store.ts';
 
 export type AppDeps = HealthDeps & {
   identity?: IdentityService;
@@ -84,6 +87,9 @@ export type AppDeps = HealthDeps & {
   scholarships?: ScholarshipService;
   opportunityScan?: OpportunityScanService;
   opportunityScanStore?: OpportunityScanStore;
+  dm?: DmService;
+  dmStore?: DmStore;
+  messagesMediaEnabled?: boolean;
   opportunityScanPerDay?: 1 | 2 | 24;
   opportunityScanDailyCapUsd?: number;
   opportunityScanMonthlyCapUsd?: number;
@@ -128,7 +134,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const sms = createMockSmsAdapter();
   const notesStore = createNotesMemoryStore();
   let branchCatalog = deps.branches;
-  const purgePersonal: { run?: (userId: string) => void } = {};
+  const purgePersonal: { run?: (userId: string) => void | Promise<void> } = {};
   const audit = deps.audit ?? createMemoryAuditLog();
   let academicApprovedOf: (userId: string) => boolean = () => false;
   const identity =
@@ -144,9 +150,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           execute: async () => undefined,
         });
       },
-      onAnonymized: (userId) => {
+      onAnonymized: async (userId) => {
         notesStore.deleteByOwner(userId);
-        purgePersonal.run?.(userId);
+        await purgePersonal.run?.(userId);
       },
       isActiveBranch: (id) => (branchCatalog ? branchCatalog.isActive(id) : true),
       isAcademicApproved: (userId) => academicApprovedOf(userId),
@@ -186,7 +192,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const current = identity.store.getUserById(item.id);
       if (current?.status === 'anonymized') {
         notesStore.deleteByOwner(item.id);
-        purgePersonal.run?.(item.id);
+        await purgePersonal.run?.(item.id);
       }
     }
   };
@@ -393,6 +399,26 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     legal.deleteByOwner(userId);
   };
   await registerLegalRoutes(app, legal);
+  const dm =
+    deps.dm ??
+    createDmService({
+      identity,
+      feed,
+      audit,
+      encryptionSecret: deps.authSecret ?? 'dev-only-dm-key-not-for-prod',
+      mediaEnabled: deps.messagesMediaEnabled === true,
+      ...(deps.dmStore ? { store: deps.dmStore } : {}),
+      ...(deps.now ? { now: deps.now } : {}),
+    });
+  const purgeLegal = purgePersonal.run;
+  purgePersonal.run = async (userId) => {
+    await purgeLegal?.(userId);
+    await dm.deleteByOwner(userId);
+  };
+  identity.addAnonymizeListener(async (userId) => {
+    await dm.deleteByOwner(userId);
+  });
+  await registerDmRoutes(app, dm);
 
   app.get('/health', async (_request, reply) => {
     const result = await checkHealth(deps);

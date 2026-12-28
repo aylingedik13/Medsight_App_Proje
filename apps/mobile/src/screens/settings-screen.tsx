@@ -43,6 +43,10 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const quietHours = useAppStore((state) => state.quietHours);
   const setQuietHours = useAppStore((state) => state.setQuietHours);
   const openRadarTarget = useAppStore((state) => state.openRadarTarget);
+  const [dmReadReceipts, setDmReadReceipts] = useState(true);
+  const [dmTyping, setDmTyping] = useState(true);
+  const [dmNotify, setDmNotify] = useState(true);
+  const [dmHide, setDmHide] = useState(true);
   const [newsEnabled, setNewsEnabled] = useState(true);
   const [opportunityEnabled, setOpportunityEnabled] = useState(true);
   const [notifyPermission, setNotifyPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
@@ -121,6 +125,18 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
               Array.isArray(suggestionBody.suggestions)
             ) {
               setSuggestions(suggestionBody.suggestions.filter(isSuggestion));
+            }
+          }
+        }
+        const dmResponse = await apiFetch('/dm/settings');
+        if (dmResponse.ok) {
+          const dmBody: unknown = await dmResponse.json();
+          if (dmBody && typeof dmBody === 'object' && !cancelled) {
+            if ('readReceipts' in dmBody && typeof dmBody.readReceipts === 'boolean') setDmReadReceipts(dmBody.readReceipts);
+            if ('typingIndicator' in dmBody && typeof dmBody.typingIndicator === 'boolean') setDmTyping(dmBody.typingIndicator);
+            if ('notifications' in dmBody && typeof dmBody.notifications === 'boolean') setDmNotify(dmBody.notifications);
+            if ('hideNotificationContent' in dmBody && typeof dmBody.hideNotificationContent === 'boolean') {
+              setDmHide(dmBody.hideNotificationContent);
             }
           }
         }
@@ -474,6 +490,82 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
       <AppText tokens={tokens} weight="semibold">
         {t('settingsPrivacySection')}
       </AppText>
+      <AppButton
+        tokens={tokens}
+        variant="secondary"
+        label={`${t('dmSettingsRead')}: ${dmReadReceipts ? t('selected') : t('notSelected')}`}
+        onPress={() => {
+          const next = !dmReadReceipts;
+          setDmReadReceipts(next);
+          void apiFetch('/dm/settings', {
+            method: 'PUT',
+            body: JSON.stringify({
+              schema_version: 1,
+              readReceipts: next,
+              typingIndicator: dmTyping,
+              notifications: dmNotify,
+              hideNotificationContent: dmHide,
+            }),
+          });
+        }}
+      />
+      <AppButton
+        tokens={tokens}
+        variant="secondary"
+        label={`${t('dmSettingsTyping')}: ${dmTyping ? t('selected') : t('notSelected')}`}
+        onPress={() => {
+          const next = !dmTyping;
+          setDmTyping(next);
+          void apiFetch('/dm/settings', {
+            method: 'PUT',
+            body: JSON.stringify({
+              schema_version: 1,
+              readReceipts: dmReadReceipts,
+              typingIndicator: next,
+              notifications: dmNotify,
+              hideNotificationContent: dmHide,
+            }),
+          });
+        }}
+      />
+      <AppButton
+        tokens={tokens}
+        variant="secondary"
+        label={`${t('dmSettingsNotify')}: ${dmNotify ? t('selected') : t('notSelected')}`}
+        onPress={() => {
+          const next = !dmNotify;
+          setDmNotify(next);
+          void apiFetch('/dm/settings', {
+            method: 'PUT',
+            body: JSON.stringify({
+              schema_version: 1,
+              readReceipts: dmReadReceipts,
+              typingIndicator: dmTyping,
+              notifications: next,
+              hideNotificationContent: dmHide,
+            }),
+          });
+        }}
+      />
+      <AppButton
+        tokens={tokens}
+        variant="secondary"
+        label={`${t('dmSettingsHide')}: ${dmHide ? t('selected') : t('notSelected')}`}
+        onPress={() => {
+          const next = !dmHide;
+          setDmHide(next);
+          void apiFetch('/dm/settings', {
+            method: 'PUT',
+            body: JSON.stringify({
+              schema_version: 1,
+              readReceipts: dmReadReceipts,
+              typingIndicator: dmTyping,
+              notifications: dmNotify,
+              hideNotificationContent: next,
+            }),
+          });
+        }}
+      />
       <AppButton
         tokens={tokens}
         variant="secondary"
