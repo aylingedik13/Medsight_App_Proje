@@ -1,1 +1,316 @@
 
+# MEDSIGHT Kullanım Kılavuzu (örnek taslak)
+
+29 Ara 2026 · @Aylin Gedik
+
+## MEDSIGHT nedir?
+
+MEDSIGHT, sağlık bilimleri öğrencileri, sağlık çalışanları ve meraklı kullanıcılar için hazırlanmış bir **eğitim** uygulamasıdır. 3D anatomi modelleri, ders notları, vakalar, makaleler ve kişisel notlarınız tek yerde toplanır. Uygulama telefonda (Android ve iOS) ve web tarayıcısında çalışır.
+
+**Önemli:** MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz. Sağlığınızla ilgili bir sorunda doktorunuza başvurun.
+
+## Başlangıç
+
+Uygulamayı kullanmak için yasal metinleri onaylayıp hesabınızla giriş yapmanız yeterlidir.
+
+1. Uygulamayı açın (telefonda uygulamayı, bilgisayarda tarayıcıdan adresi).
+2. **Yasal metinler** ekranında kullanım koşulları ve gizlilik metnini okuyup onaylayın. Onayınız hesabınızla birlikte saklanır.
+3. **E-posta** ve **parolanızla** giriş yapın; hesabınız yoksa kayıt olun.
+4. Giriş yaptıktan sonra ana sayfa açılır.
+
+**Yönetici hesapları** için giriş iki adımlıdır: e-posta ve parolanın ardından doğrulama uygulamanızdaki (authenticator) **6 haneli kod** girilir. Kodu kimseyle paylaşmayın.
+
+Web’de sayfayı yenilerseniz oturumunuz korunur, yeniden giriş yapmanız gerekmez.
+
+## Ana sayfa ve menü
+
+Ana sayfa, paylaşımların akışını gösterir. Üstte hikâye kartları, hemen altında **Tümü**, **Vaka** ve **Makale** süzgeçleri bulunur. Süzgeçlerle akışı içerik türüne göre daraltırsınız.
+
+Her gönderi kartında beğen, yorum yap, kaydet ve paylaş düğmeleri vardır. **Daha fazla** menüsünden yazarı takip edebilir, gönderiyi şikayet edebilir, kişiyi engelleyebilir veya sessize alabilirsiniz.
+
+Telefonda sol üstteki menü düğmesi, bilgisayarda sol kenar çubuğu gruplanmış ekranları açar:
+
+| Grup | Ekranlar | Ne için kullanılır |
+| --- | --- | --- |
+| ÖĞREN | Ders Notları, 3D Ders Anlatımı, Makaleler | Konu çalışma, 3D modeller, makale okuma |
+| PRATİK | Vakalar, Rehberler ve araçlar | Vaka çalışma, rehberler, vardiya devri, meslektaş soruları, gündem |
+| KİŞİSEL | Notlarım, Fırsatlarım, Pazar yeri | Kişisel notlar, fırsatlar, ilanlar |
+| GÜNCEL | Haberler | Güncel haberler |
+
+Menüde ayrıca **Keşfet**, **Sigi**, **Mesajlar**, **Profil** ve **Ayarlar** yer alır.
+
+Ana sayfa dışındaki her ekranda sol üstte **Geri** düğmesi bulunur. Telefonda Android’in geri tuşu ve web’de tarayıcının geri oku da bir önceki ekrana döner. Ana sayfada geri tuşu çıkış için onay ister.
+
+## 3D Ders Anlatımı
+
+Öğren menüsünden **3D Ders Anlatımı**’nı açın. Burada **Kalp** ve **Bitki hücresi** modelleri bulunur. Modelleri ekranda döndürür, yakınlaştırır ve not alırsınız.
+
+### Modeli hareket ettirme
+
+| Hareket | Bilgisayar | Telefon |
+| --- | --- | --- |
+| Döndürme | Sol tuşla sürükleyin | Tek parmakla sürükleyin |
+| Yakınlaştırma / uzaklaştırma | Fare tekerleği | İki parmakla çimdikleyin |
+| Taşıma (sağa, sola, yukarı, aşağı) | Sağ tuşla veya Shift tuşuna basılı tutarak sürükleyin | İki parmakla sürükleyin |
+| Başlangıca dönme | **Sıfırla** düğmesi | **Sıfırla** düğmesi |
+
+### Kalp modeli
+
+Kalp ekranında **Kalp kası**, **Damarlar** ve **Kapaklar** katmanlarını açıp kapatabilirsiniz. Bir noktaya iğne koyup **Not ekle** ile o noktaya not yazabilirsiniz. **2D görünüm** / **3D görünüm** düğmesi gösterimi değiştirir; cihazınız 3D’yi desteklemiyorsa uygulama 2D yedek görünümü açar. **Sahneyi kaydet** görünümü saklar, **Soru üret** o konudan alıştırma soruları hazırlar.
+
+### Bitki hücresi ve not alma
+
+1. Bitki hücresi modelini açın ve istediğiniz görünümü yakalayacak şekilde döndürüp yakınlaştırın.
+2. **Not al** düğmesine basın. Ekranda gördüğünüz görüntü aynı kadrajla not editörüne gelir.
+3. Editörde **Kalem**, **Silgi**, **Koyu**, **Vurgu** ve **Uyarı** araçlarıyla görüntünün üzerine çizin. **Geri al**, **İleri al** ve **Temizle** düğmeleri de vardır. Editörde de aynı hareketlerle yakınlaştırıp kaydırabilirsiniz; **Sığdır** görüntüyü ekrana sığdırır.
+4. **Başlık** ve **Yazı notu** alanlarını doldurun.
+5. **Notu kaydet** notu saklar; **Görüntüyü kaydet** çizimli görüntüyü cihazınıza indirir. **Geri** düğmesi yazdıklarınızı silmeden editörden çıkar.
+
+Kaydettiğiniz notlar ekranın altındaki **Bu modelin notları** listesinde görünür; başlığa göre arama yapabilirsiniz.
+
+Köşedeki **ⓘ** düğmesi kısa açıklamaları, eğitim uyarısını ve modelin kaynak ve lisans bilgisini gösterir.
+
+## Notlarım
+
+Kişisel notlarınız **Notlarım** ekranında toplanır. 3D modellerde aldığınız notlar da burada görünür.
+
+1. **Notlarım** ekranını açın (Kişisel grubu).
+2. Başlık ve metni yazıp **Ekle**’ye basın. Not listenin başına gelir.
+3. Önemli bir notu **Sabitle** ile listenin en üstüne alın.
+4. Arama kutusuna başlık yazarak notlarınızı süzün.
+5. Bir notla birlikte dosya yükleyecekseniz notun detay ekranındaki **Dosya yükle** ekranını kullanın.
+
+Notlarınız cihazınızda **şifrelenerek** saklanır; şifreleme anahtarı cihazın güvenli depolamasında tutulur. İnternet yokken kaydedilmiş notlarınızı açabilirsiniz; bağlantı dönünce notlar eşitlenir. Bir sorun olursa ekranda ilgili uyarı ve **Tekrar dene** düğmesi çıkar.
+
+## Sigi, Mesajlar, Profil ve Ayarlar
+
+**Sigi** eğitim sırasında sorularınızı yanıtlayan, özet ve soru üreten yardımcınızdır. Şu an ön sürüm aşamasındadır; yanıtlar eğitim amaçlıdır ve günlük mesaj sayısı sınırlıdır. Sigi bir doktorun yerini tutmaz.
+
+**Mesajlar** başka kullanıcılarla yazışmanızı sağlar. Yeni sohbet başlatabilir, gelen mesaj isteklerini kabul veya reddedebilir, kısıtladığınız ve engellediğiniz kişileri yönetebilirsiniz. Uygunsuz bir mesajı şikayet edebilirsiniz.
+
+**Profil** ekranında adınızı, kullanıcı adınızı ve bölümünüzü düzenleyip **Profili kaydet** ile saklarsınız. Profil fotoğrafı özelliği yakında eklenecektir.
+
+**Ayarlar** ekranından dil, tema (aydınlık veya karanlık), yazı tipi, bildirimler ve gizlilik seçeneklerini ayarlar, **Hakkında** bölümünde eğitim uyarısını ve kullanılan içeriklerin lisans bilgilerini görebilirsiniz.
+
+## Gizlilik ve güvenlik
+
+Hesabınızı ve notlarınızı korumak için şunlara dikkat edin:
+
+- **Parolanızı ve doğrulama kodunuzu** kimseyle paylaşmayın. Yönetici hesaplarında 2 adımlı doğrulama zorunludur.
+- **Kişisel ve hasta bilgisi yazmayın.** Hasta adı, T.C. kimlik numarası, telefon gibi bilgileri notlara, vaka paylaşımlarına, vardiya devrine ve Sigi’ye yazmayın. MEDSIGHT gerçek hasta kayıtları için tasarlanmamıştır.
+- **Ortak cihazlarda** işiniz bitince **Çıkış yap**’ı kullanın.
+- Notlarınız cihazınızda şifreli saklanır; telefonunuzu ekran kilidiyle koruyun.
+- Rahatsız edici bir gönderi veya mesajla karşılaşırsanız **Şikayet et**, **Engelle** veya **Sessize al** seçeneklerini kullanın.
+
+Sigi ile yazdıklarınız yapay zekâ hizmeti sağlayıcısına iletildiğinde bunu gizlilik metni açıkça belirtecektir. Hesap silme ve veri indirme seçenekleri yayın sürümünden önce Ayarlar’da yer alacaktır.
+
+## Sorun giderme
+
+| Sorun | Olası neden | Ne yapmalı |
+| --- | --- | --- |
+| Yönetici girişinde kod kabul edilmiyor | Kod süresi doldu veya telefon saati yanlış | Telefonun saatini otomatik yapın, uygulamadaki yeni kodu bekleyip tekrar girin |
+| “Sunucuya ulaşılamıyor” uyarısı | İnternet yok veya sunucu kapalı | Bağlantınızı kontrol edip **Tekrar dene**’ye basın; kayıtlı notlarınız yine açılır |
+| Notlarım’da not kaydedilmiyor | Saklama veya eşitleme sorunu | Ekrandaki sarı uyarıdaki **Tekrar dene**’yi kullanın, olmazsa uygulamayı yeniden açın |
+| 3D model açılmıyor veya yavaş | Cihaz 3D’yi desteklemiyor ya da bağlantı yavaş | 2D yedek görünümü kullanın, sayfayı yenileyin, tarayıcıyı güncelleyin |
+| Çizim yapılmıyor veya görüntü kayıyor | Yanlış araç seçili ya da sağ tuş/Shift basılı | **Kalem**’i seçin, sol tuşla çizin; taşımak için sağ tuş veya Shift kullanın |
+| Geri tuşu uygulamadan çıkmak istiyor | Ana sayfadasınız | Çıkış onayını reddedip devam edin; diğer ekranlarda geri bir önceki ekrana döner |
+| Sayfa takıldı | Geçici hata | Web’de sayfayı yenileyin; oturumunuz korunur |
+
+## Kaynaklar ve lisanslar
+
+Uygulamadaki 3D modellerin kaynak ve lisans bilgisi, ilgili ekranın köşesindeki **ⓘ** düğmesinde ve **Ayarlar > Hakkında** bölümünde gösterilir.
+
+| Model | Kaynak ve lisans |
+| --- | --- |
+| Bitki hücresi | “Plant Cell, Color Coded by Organelle”, Julian Neagu (VisionVix), CC BY 4.0, NIH 3D 3DPX-024218. Boyut için küçültülmüştür. |
+| Kalp | MEDSIGHT eğitim şeması, CC0-1.0 |
+
+**Sorumluluk reddi:** MEDSIGHT’taki tüm içerik eğitim amaçlıdır. Tanı veya tedavi yerine geçmez; sağlıkla ilgili kararlarınız için uzman bir hekime danışın.
+
+## Rehberler ve araçlar (ayrıntılı)
+
+**Rehberler ve araçlar** ekranı PRATIK grubundadır ve beş sekmeden oluşur. Ekranın üstünde eğitim uyarısı görünür; araçlar giriş yapmış kullanıcılar içindir. Giriş yapmadıysanız “Çalışan araçları için giriş yapın” uyarısı çıkar. Ekranda ayrıca **Pazar panosu** bağlantısı vardır; bu bağlantı Pazar yeri ekranına gider.
+
+### Rehberler
+
+1. **Rehberler** sekmesini açın.
+2. **Rehber ara** kutusuna konu veya kurum adı yazın.
+3. Her rehberde kurum, sürüm ve tarih görünür.
+4. Süresi geçmiş bir rehberin yanında **süresi geçmiş** uyarısı çıkar; bu rehberi güncel kaynağa bakmadan kullanmayın.
+5. Arama sonuçsuz kalırsa “Eşleşen rehber yok” yazısı görünür.
+
+### Vardiya devri
+
+Vardiya devri, bir çalışma dönemi sonunda bir sonraki ekibe aktarılacak işleri liste olarak yazmanız içindir.
+
+1. **Vardiya devri** sekmesini açın.
+2. Ekranın üstündeki notu okuyun: **hasta kimliği, adı, T.C. kimlik numarası veya telefon yazmayın.**
+3. **Yapılacak iş** kutusuna maddeyi yazıp **Madde ekle**’ye basın.
+4. Her madde **Açık** durumunda başlar. İş bitince maddeye dokunup **Tamam** durumuna getirin.
+5. Hiç madde yoksa “Devir listesi boş” yazısı görünür.
+
+### Meslektaş
+
+Meslektaş sekmesi, diğer kullanıcılara soru sormak veya görüş paylaşmak içindir.
+
+1. **Meslektaş** sekmesini açın.
+2. **Soru / Görüş** alanına metninizi yazın ve **Paylaş**’a basın.
+3. Paylaşılan gönderiler aşağıdaki listede görünür. Liste boşsa boş durum yazısı çıkar.
+4. Kişisel veya hasta bilgisi paylaşmayın.
+
+### Gündem
+
+Gündem sekmesi güncel eğitim ve meslek haberlerini başlık, saat ve kaynak bilgisiyle listeler. Haberin kaynağını her zaman kontrol edin.
+
+### Kültürel rehber
+
+Kültürel rehber, hastayla iletişimde bölgesel farkları hatırlatan kısa bilgiler verir.
+
+1. **Kültürel rehber** sekmesini açın.
+2. Bölgeyi seçin: **Karadeniz**, **Ege**, **İç Anadolu** veya **Marmara**.
+3. Ses izni verdiyseniz **Telaffuz et** düğmesi ifadeleri sesli okur. İzin vermediyseniz yazılı bilgi görünür.
+
+## Mesajlar (ayrıntılı)
+
+Mesajlar ekranı menüde ve üst çubukta bulunur. Burada üç alan vardır: sohbetleriniz, gelen mesaj istekleri ve kısıtladığınız ya da engellediğiniz kişiler.
+
+### Yeni sohbet başlatma
+
+1. **Mesajlar** ekranını açın ve yeni sohbet düğmesine basın.
+2. Mesaj göndermek istediğiniz kişinin kullanıcı adını seçin.
+3. İlk mesajınız karşı taraf onaylayana kadar **mesaj isteği** olarak gider.
+4. İstek kabul edildikten sonra sohbet normal şekilde devam eder.
+
+### Gelen istekler
+
+Tanımadığınız biri size yazdığında mesaj **İstekler** bölümüne düşer. İsteği kabul edebilir, reddedebilir veya kişiyi engelleyebilirsiniz. Kabul etmedikçe gönderen sizi rahatsız edemez.
+
+### Sohbet içinde
+
+- Mesaj yazıp gönderin; mesajlar ekranda hemen görünür.
+- Uygunsuz bir mesajı **Şikayet et** ile bildirin. Şikayetler yöneticilere ulaşır.
+- Sohbetten çıkmak için **Geri** düğmesini kullanın.
+
+### Kısıtladıklarınız ve engelledikleriniz
+
+| Seçenek | Ne yapar |
+| --- | --- |
+| Sessize al | Kişinin gönderileri akışınızda görünmez, kişi bundan haberdar olmaz |
+| Kısıtla | Kişinin sizinle etkileşimi sınırlanır |
+| Engelle | Kişi sizi göremez, size yazamaz |
+
+Kısıtladığınız ve engellediğiniz kişileri Mesajlar ekranındaki **Kısıtlılar** ve **Engellenenler** listelerinden istediğiniz zaman kaldırabilirsiniz.
+
+### Güvenlik ipuçları
+
+- Mesajlarda hasta veya kişisel veri paylaşmayın.
+- Tanımadığınız bağlantılara tıklamayın.
+- Taciz edici veya tehdit içeren mesajları şikayet edin.
+
+## Sigi (ayrıntılı)
+
+Sigi, MEDSIGHT’ın eğitim yardımcısıdır. Konu anlatmasını, özet çıkarmasını ve alıştırma soruları üretmesini isteyebilirsiniz. Sigi ön sürüm aşamasındadır; yanıtları her zaman ders kitabı ve güncel rehberlerle karşılaştırın.
+
+### Sohbet etme
+
+1. Menüden **Sigi**’yi açın.
+2. Alttaki **Sigi’ye sor** kutusuna sorunuzu yazıp gönderin.
+3. Yanıt gelene kadar bekleyin; yanıt konuşma ekranında görünür.
+4. Devam sorularını aynı sohbette sorabilirsiniz.
+
+### Hızlı işlemler
+
+| Seçenek | Ne yapar |
+| --- | --- |
+| Soru üret | Seçtiğiniz konudan alıştırma soruları hazırlar |
+| Özetle | Konuyu veya metni kısa özetler |
+| Kaynaklarda ara | MEDSIGHT’taki içeriklerde arama yapar |
+| Web’de ara (Pro) | İnternette arama yapar; Pro özelliğidir |
+
+### Günlük hak
+
+Sigi’ye günlük mesaj sayınız sınırlıdır. Kalan hakkınızı menüdeki **Sigi hakkı** satırında görebilirsiniz. Hakkınız biterse ertesi gün yenilenir. **Pro ve kota** ekranı kullanım durumunuzu gösterir.
+
+### İyi soru sormak için
+
+- Sorunuzu açık yazın: “Kalp kapaklarını özetle” yerine “Mitral ve aort kapağının görevlerini ve farkını özetle” gibi.
+- Düzey belirtin: “Tıp birinci sınıf öğrencisine göre anlat” gibi.
+- Kişisel veya hasta bilgisi yazmayın.
+- Bir ilaç dozu, tanı veya tedavi kararı için Sigi’ye dayanmayın; bunlar için yetkili bir hekime başvurun.
+
+### Yakında
+
+Sohbet ekranı daha sade hale gelecek: alt çubuğun solundaki **+** düğmesi dosya yükleme, bağlantı ekleme ve yukarıdaki hızlı işlemleri açacak. Sigi’nin gerçek yapay zekâ modeline bağlanması da planlanmaktadır.
+
+## Hesap, oturum ve 2 adımlı doğrulama (ayrıntılı)
+
+### Parola
+
+Uzun, tahmin edilmesi zor ve başka yerlerde kullanmadığınız bir parola seçin. Parolanızı bir parola yöneticisinde saklayabilirsiniz. Parolanızı mesajla, fotoğraf olarak veya başkasıyla paylaşmayın.
+
+### 2 adımlı doğrulama
+
+Yönetici hesaplarında giriş iki adımlıdır. Parolanızın yanında telefonunuzdaki doğrulama uygulamasının (authenticator) ürettiği **6 haneli kod** istenir. Kod yaklaşık her 30 saniyede değişir.
+
+1. E-posta ve parolanızla giriş yapın.
+2. Doğrulama uygulamasını açıp MEDSIGHT için gösterilen kodu yazın.
+3. Kod kabul edilirse ana sayfa açılır. Kod reddedilirse yenisini bekleyip tekrar deneyin; telefonun saatinin otomatik olduğundan emin olun.
+
+### Kurtarma kodları
+
+Kurulum sırasında size birkaç **tek kullanımlık kurtarma kodu** verilir. Telefonunuzu kaybederseniz girişte bunlardan birini kullanırsınız; her kod yalnızca bir kez işe yarar.
+
+- Kurtarma kodlarını ve kurulum anahtarını güvenli bir yerde saklayın (örneğin parola yöneticisi veya kilitli bir not).
+- Bunları **asla** mesajla, e-postayla, ekran görüntüsü veya fotoğraf olarak paylaşmayın.
+- Hiç kimse sizden bu kodları istemez; isterse hesabınız tehlikededir.
+
+### Çıkış yapma
+
+Profil veya Ayarlar’daki **Çıkış yap** seçeneği bu cihazdaki oturumu kapatır. Ortak veya okul bilgisayarında işiniz bitince mutlaka çıkış yapın. Telefonunuzu kaybederseniz parolanızı değiştirin.
+
+### Oturum süresi
+
+Uygulama oturumunuzu bir süre açık tutar; web’de sayfayı yenilemek sizi çıkartmaz. Oturum süresi dolarsa ya da sunucu oturumu geçersiz sayıyorsa ekranda bir oturum uyarısı görünür ve yeniden giriş yapmanız istenir.
+
+## Sık sorulan sorular
+
+**MEDSIGHT bana tanı veya tedavi önerir mi?**\
+Hayır. Uygulama eğitim amaçlıdır; tanı veya tedavi koymaz. Sağlık sorunları için bir hekime başvurun.
+
+**Notlarımı başkaları görebilir mi?**\
+Hayır. Notlarınız size aittir ve cihazınızda şifreli saklanır.
+
+**İnternetim yokken uygulamayı kullanabilir miyim?** Kaydettiğiniz notlarınızı açabilirsiniz. Akış, mesajlar, Sigi ve 3D modeller gibi özellikler internet ister. Bağlantı gelince veriler eşitlenir.
+
+**3D modeller neden bazen yavaş?**\
+3D modeller büyük dosyalardır ve cihazınızın gücüne bağlıdır. Yakınlaştırmayı azaltmak, sayfayı yenilemek veya 2D yedek görünümü kullanmak yardımcı olur.
+
+**3D modelleri anatomik referans olarak kullanabilir miyim?** Hayır. Modeller eğitim amaçlı şemalardır. Fotoğraf veya slayttan üretilen yaklaşık sahneler anatomik referans değildir.
+
+**Sigi’nin yanıtlarına güvenebilir miyim?**\
+Sigi öğrenmenize yardım eder ama hata yapabilir. Önemli bilgileri ders kitabı veya güncel rehberle doğrulayın.
+
+**Hasta bilgisi paylaşabilir miyim?**\
+Hayır. Hiçbir yerde hasta adı, T.C. kimlik numarası, telefon veya fotoğrafı gibi bilgileri paylaşmayın.
+
+**Telefonum kayboldu, ne yapmalıyım?**\
+Parolanızı değiştirin. Yönetici hesabı kullanıyorsanız kurtarma kodlarınızla yeniden giriş yapın ve doğrulama uygulamasını yeni telefona taşıyın.
+
+**Uygulamada bir hata gördüm, kime bildirebilirim?**\
+Hatanın ekran görüntüsünü ve ne yaptığınızı geliştirici ekibe iletin. Ekran görüntüsünde parola, kod veya kişisel bilgi görünmesin.
+
+## Sözlük
+
+| Terim | Anlamı |
+| --- | --- |
+| Authenticator | Telefonunuzdaki, 6 haneli giriş kodları üreten doğrulama uygulaması |
+| 2 adımlı doğrulama | Parolaya ek olarak ikinci bir kod isteyen güvenlik yöntemi |
+| Kurtarma kodu | Telefonunuzu kaybederseniz giriş yapmanızı sağlayan tek kullanımlık kod |
+| Süzgeç | Ana sayfada içeriği türüne göre daraltan seçenek (Tümü, Vaka, Makale) |
+| Katman | Kalp modelinde ayrı açılıp kapatılabilen yapı (kalp kası, damarlar, kapaklar) |
+| İğne | 3D modelde not eklemek için işaretlediğiniz nokta |
+| 2D yedek görünüm | Cihaz 3D’yi desteklemiyorsa açılan düz şema |
+| Eşitleme | Notlarınızın bağlantı geldiğinde sunucuyla güncellenmesi |
+| Pro | Web’de arama gibi gelişmiş özellikleri açan üyelik düzeyi |
+| CC BY 4.0 | Eseri, yazarı belirtmek şartıyla kullanmaya izin veren açık lisans |
+| CC0 | Kullanımı tamamen serbest bırakılmış içerik lisansı |
