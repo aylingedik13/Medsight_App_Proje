@@ -109,6 +109,21 @@ describe('şifreli not kasası', () => {
     expect((await vault.list()).some((note) => note.body === 'eşzamanlı açılış notu')).toBe(true);
   });
 
+  it('eşzamanlı kayıt ve senkron notu silmez', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    await vault.upsert({ body: 'ilk not' });
+    await Promise.all([
+      vault.upsert({ body: 'ikinci not', pinned: true }),
+      vault.markDraftsReady(),
+      vault.syncWithRemote([]),
+    ]);
+    const listed = await vault.list();
+    expect(listed.some((note) => note.body === 'ilk not')).toBe(true);
+    expect(listed.some((note) => note.body === 'ikinci not' && note.pinned)).toBe(true);
+  });
+
   it('3D taslak silinince listeden düşer', async () => {
     const storage = createMemoryKeyValueStore();
     const keys = createMemoryKeyValueStore();

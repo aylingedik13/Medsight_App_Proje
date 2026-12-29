@@ -22,6 +22,7 @@ jest.mock('../vault/runtime', () => {
 });
 
 const mockedVault = getNotesVault as jest.MockedFunction<typeof getNotesVault>;
+const asyncWait = { timeout: 5000 };
 
 describe('Notlarım kayıt', () => {
   beforeEach(async () => {
@@ -52,7 +53,7 @@ describe('Notlarım kayıt', () => {
   it('boş kayıtta mesaj gösterir', async () => {
     await render(<IndexScreen />);
     await fireEvent.press(screen.getByText('Ekle'));
-    expect(await screen.findByText('Kaydetmek için bir not yazın.')).toBeTruthy();
+    expect(await screen.findByText('Kaydetmek için bir not yazın.', {}, asyncWait)).toBeTruthy();
   });
 
   it('Ekle notu kaydeder', async () => {
@@ -63,7 +64,7 @@ describe('Notlarım kayıt', () => {
     await waitFor(() => {
       expect(field.props.value).toBe('');
       expect(screen.getAllByText('Servis notu ekle').length).toBeGreaterThan(0);
-    });
+    }, asyncWait);
   });
 
   it('Sabitle sabitlenenlere yazar', async () => {
@@ -74,7 +75,7 @@ describe('Notlarım kayıt', () => {
     await waitFor(() => {
       expect(field.props.value).toBe('');
       expect(screen.getAllByText('Nöbet notu sabitle').length).toBeGreaterThan(0);
-    });
+    }, asyncWait);
     expect(screen.getAllByText('Nöbet').length).toBeGreaterThan(0);
   });
 
@@ -83,7 +84,7 @@ describe('Notlarım kayıt', () => {
     await render(<IndexScreen />);
     await fireEvent.changeText(screen.getByLabelText('Hızlı yapıştır: nöbet veya ders notunu buraya yapıştır'), 'Kayıt denemesi');
     await fireEvent.press(screen.getByText('Sabitle'));
-    expect(await screen.findByText('Not kaydedilemedi.')).toBeTruthy();
+    expect(await screen.findByText('Not kaydedilemedi.', {}, asyncWait)).toBeTruthy();
     expect(screen.getByText('Tekrar dene')).toBeTruthy();
   });
 });

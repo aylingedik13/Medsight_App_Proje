@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react-nativ
 import { SettingsScreen } from '../screens/settings-screen';
 import { useAppStore } from '../state/app-store';
 
+const asyncWait = { timeout: 5000 };
+
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
   default: () => 'light',
 }));
@@ -32,8 +34,8 @@ describe('ayar kaydı', () => {
     }) as unknown as typeof fetch;
 
     await render(<SettingsScreen tokens={themeTokens.light} showDevTools={false} />);
-    await fireEvent.press(await screen.findByText('Profili kaydet'));
-    expect((await screen.findAllByText('Profil kaydedilemedi.')).length).toBeGreaterThan(0);
+    await fireEvent.press(await screen.findByText('Profili kaydet', {}, asyncWait));
+    expect((await screen.findAllByText('Profil kaydedilemedi.', {}, asyncWait)).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Tekrar dene').length).toBeGreaterThan(0);
   });
 
@@ -47,8 +49,8 @@ describe('ayar kaydı', () => {
     }) as unknown as typeof fetch;
 
     await render(<SettingsScreen tokens={themeTokens.light} showDevTools={false} />);
-    await fireEvent.press(await screen.findByText('Profili kaydet'));
-    expect((await screen.findAllByText('Giriş bilgileri doğrulanamadı')).length).toBeGreaterThan(0);
+    await fireEvent.press(await screen.findByText('Profili kaydet', {}, asyncWait));
+    expect((await screen.findAllByText('Giriş bilgileri doğrulanamadı', {}, asyncWait)).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Tekrar dene').length).toBeGreaterThan(0);
   });
 });

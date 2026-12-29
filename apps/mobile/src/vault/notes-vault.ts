@@ -67,6 +67,16 @@ export function createNotesVault(options: {
 }): NotesVault {
   const now = options.now ?? Date.now;
   let closed = false;
+  let tail: Promise<void> = Promise.resolve();
+
+  function enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const run = tail.then(work, work);
+    tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
 
   async function readState(): Promise<{ key: Uint8Array; state: VaultState }> {
     if (closed) {
@@ -116,176 +126,208 @@ export function createNotesVault(options: {
   }
 
   return {
-    async open() {
-      const { state } = await readState();
-      return state;
-    },
-
-    async list(query = '') {
-      const { state } = await readState();
-      return searchNotes(state.notes, query);
-    },
-
-    async upsert(input) {
-      const { key, state } = await readState();
-      const existing = input.id ? state.notes.find((note) => note.id === input.id) : undefined;
-      const body = input.body;
-      const note: VaultNote = {
-        schema_version: VAULT_SCHEMA_VERSION,
-        id: existing?.id ?? input.id ?? `note-${now()}`,
-        title: input.title && input.title.trim().length > 0 ? input.title : titleFromBody(body),
-        body,
-        pinned: input.pinned ?? existing?.pinned ?? false,
-        tags: input.tags ?? existing?.tags ?? ['encrypted'],
-        revision: (existing?.revision ?? 0) + 1,
-        updatedAt: now(),
-        deviceId: options.deviceId,
-        deleted: false,
-      };
-      const notes = existing
-        ? state.notes.map((item) => (item.id === note.id ? note : item))
-        : [note, ...state.notes];
-      await writeState(key, { ...state, notes, pendingSync: true });
-      return note;
-    },
-
-    async remove(id) {
-      const { key, state } = await readState();
-      const notes = state.notes.map((note) =>
-        note.id === id
-          ? {
-              ...note,
-              deleted: true,
-              revision: note.revision + 1,
-              updatedAt: now(),
-              deviceId: options.deviceId,
-            }
-          : note,
-      );
-      await writeState(key, { ...state, notes, pendingSync: true });
-    },
-
-    async setPinned(id, pinned) {
-      const { key, state } = await readState();
-      await writeState(key, {
-        ...state,
-        notes: pinNote(state.notes, id, pinned, now(), options.deviceId),
-        pendingSync: true,
+    open() {
+      return enqueue(async () => {
+        const { state } = await readState();
+        return state;
       });
     },
 
-    async saveDraft(body, kind = 'note') {
-      const { key, state } = await readState();
-      const draft: VaultDraft = {
-        schema_version: VAULT_SCHEMA_VERSION,
-        id: `draft-${now()}`,
-        kind,
-        body,
-        updatedAt: now(),
-        readyToSend: false,
-      };
-      await writeState(key, { ...state, drafts: [draft, ...state.drafts] });
-      return draft;
-    },
-
-    async listDrafts() {
-      const { state } = await readState();
-      return state.drafts;
-    },
-
-    async clearDrafts() {
-      const { key, state } = await readState();
-      await writeState(key, { ...state, drafts: [] });
-    },
-
-    async markDraftsReady() {
-      const { key, state } = await readState();
-      await writeState(key, {
-        ...state,
-        drafts: state.drafts.map((draft) => ({ ...draft, readyToSend: true })),
+    list(query = '') {
+      return enqueue(async () => {
+        const { state } = await readState();
+        return searchNotes(state.notes, query);
       });
     },
 
-    async cacheMaterial(input) {
-      const { key, state } = await readState();
-      const material = migrateCachedMaterial(input);
-      const cache = [material, ...state.cache.filter((item) => item.id !== material.id)];
-      await writeState(key, { ...state, cache });
-      return material;
-    },
-
-    async readCache(id) {
-      const { state } = await readState();
-      return state.cache.find((item) => item.id === id) ?? null;
-    },
-
-    async syncWithRemote(remote) {
-      const { key, state } = await readState();
-      const merged = mergeSyncedNotes(state.notes, remote, options.deviceId, now());
-      await writeState(key, {
-        ...state,
-        notes: merged.notes,
-        pendingSync: false,
-        drafts: state.drafts.map((draft) => ({ ...draft, readyToSend: true })),
-      });
-      return merged;
-    },
-
-    async wipe() {
-      closed = true;
-      await options.storage.removeItem(VAULT_BLOB);
-      await clearVaultKey(options.keyStore);
-    },
-
-    async exportBackup() {
-      if (closed) {
-        throw new VaultKeyLossError();
-      }
-      await readState();
-      const blob = await options.storage.getItem(VAULT_BLOB);
-      if (!blob) {
+    upsert(input) {
+      return enqueue(async () => {
         const { key, state } = await readState();
-        await writeState(key, state);
-        const created = await options.storage.getItem(VAULT_BLOB);
-        if (!created) {
+        const existing = input.id ? state.notes.find((note) => note.id === input.id) : undefined;
+        const body = input.body;
+        const note: VaultNote = {
+          schema_version: VAULT_SCHEMA_VERSION,
+          id: existing?.id ?? input.id ?? `note-${now()}`,
+          title: input.title && input.title.trim().length > 0 ? input.title : titleFromBody(body),
+          body,
+          pinned: input.pinned ?? existing?.pinned ?? false,
+          tags: input.tags ?? existing?.tags ?? ['encrypted'],
+          revision: (existing?.revision ?? 0) + 1,
+          updatedAt: now(),
+          deviceId: options.deviceId,
+          deleted: false,
+        };
+        const notes = existing
+          ? state.notes.map((item) => (item.id === note.id ? note : item))
+          : [note, ...state.notes];
+        await writeState(key, { ...state, notes, pendingSync: true });
+        return note;
+      });
+    },
+
+    remove(id) {
+      return enqueue(async () => {
+        const { key, state } = await readState();
+        const notes = state.notes.map((note) =>
+          note.id === id
+            ? {
+                ...note,
+                deleted: true,
+                revision: note.revision + 1,
+                updatedAt: now(),
+                deviceId: options.deviceId,
+              }
+            : note,
+        );
+        await writeState(key, { ...state, notes, pendingSync: true });
+      });
+    },
+
+    setPinned(id, pinned) {
+      return enqueue(async () => {
+        const { key, state } = await readState();
+        await writeState(key, {
+          ...state,
+          notes: pinNote(state.notes, id, pinned, now(), options.deviceId),
+          pendingSync: true,
+        });
+      });
+    },
+
+    saveDraft(body, kind = 'note') {
+      return enqueue(async () => {
+        const { key, state } = await readState();
+        const draft: VaultDraft = {
+          schema_version: VAULT_SCHEMA_VERSION,
+          id: `draft-${now()}`,
+          kind,
+          body,
+          updatedAt: now(),
+          readyToSend: false,
+        };
+        await writeState(key, { ...state, drafts: [draft, ...state.drafts] });
+        return draft;
+      });
+    },
+
+    listDrafts() {
+      return enqueue(async () => {
+        const { state } = await readState();
+        return state.drafts;
+      });
+    },
+
+    clearDrafts() {
+      return enqueue(async () => {
+        const { key, state } = await readState();
+        await writeState(key, { ...state, drafts: [] });
+      });
+    },
+
+    markDraftsReady() {
+      return enqueue(async () => {
+        const { key, state } = await readState();
+        await writeState(key, {
+          ...state,
+          drafts: state.drafts.map((draft) => ({ ...draft, readyToSend: true })),
+        });
+      });
+    },
+
+    cacheMaterial(input) {
+      return enqueue(async () => {
+        const { key, state } = await readState();
+        const material = migrateCachedMaterial(input);
+        const cache = [material, ...state.cache.filter((item) => item.id !== material.id)];
+        await writeState(key, { ...state, cache });
+        return material;
+      });
+    },
+
+    readCache(id) {
+      return enqueue(async () => {
+        const { state } = await readState();
+        return state.cache.find((item) => item.id === id) ?? null;
+      });
+    },
+
+    syncWithRemote(remote) {
+      return enqueue(async () => {
+        const { key, state } = await readState();
+        const merged = mergeSyncedNotes(state.notes, remote, options.deviceId, now());
+        await writeState(key, {
+          ...state,
+          notes: merged.notes,
+          pendingSync: false,
+          drafts: state.drafts.map((draft) => ({ ...draft, readyToSend: true })),
+        });
+        return merged;
+      });
+    },
+
+    wipe() {
+      return enqueue(async () => {
+        closed = true;
+        await options.storage.removeItem(VAULT_BLOB);
+        await clearVaultKey(options.keyStore);
+      });
+    },
+
+    exportBackup() {
+      return enqueue(async () => {
+        if (closed) {
           throw new VaultKeyLossError();
         }
-        return created;
-      }
-      return blob;
+        await readState();
+        const blob = await options.storage.getItem(VAULT_BLOB);
+        if (!blob) {
+          const { key, state } = await readState();
+          await writeState(key, state);
+          const created = await options.storage.getItem(VAULT_BLOB);
+          if (!created) {
+            throw new VaultKeyLossError();
+          }
+          return created;
+        }
+        return blob;
+      });
     },
 
-    async restoreBackup(blob) {
-      if (closed) {
-        throw new VaultKeyLossError();
-      }
-      const key = await loadOrCreateVaultKey(options.keyStore, { createIfMissing: false });
-      try {
-        const parsed: unknown = JSON.parse(await decryptVaultPayload(key, blob));
-        if (!parsed || typeof parsed !== 'object') {
+    restoreBackup(blob) {
+      return enqueue(async () => {
+        if (closed) {
           throw new VaultKeyLossError();
         }
-      } catch (error) {
-        if (error instanceof VaultKeyLossError) {
-          throw error;
+        const key = await loadOrCreateVaultKey(options.keyStore, { createIfMissing: false });
+        try {
+          const parsed: unknown = JSON.parse(await decryptVaultPayload(key, blob));
+          if (!parsed || typeof parsed !== 'object') {
+            throw new VaultKeyLossError();
+          }
+        } catch (error) {
+          if (error instanceof VaultKeyLossError) {
+            throw error;
+          }
+          throw new VaultKeyLossError();
         }
-        throw new VaultKeyLossError();
-      }
-      await options.storage.setItem(VAULT_BLOB, blob);
-      await readState();
+        await options.storage.setItem(VAULT_BLOB, blob);
+        await readState();
+      });
     },
 
-    async dumpStorage() {
-      return options.storage.dump();
+    dumpStorage() {
+      return enqueue(() => options.storage.dump());
     },
 
-    async containsPlaintext(secrets) {
-      return storageContainsPlaintext(await options.storage.dump(), secrets);
+    containsPlaintext(secrets) {
+      return enqueue(async () => storageContainsPlaintext(await options.storage.dump(), secrets));
     },
 
-    async pendingSync() {
-      const { state } = await readState();
-      return state.pendingSync;
+    pendingSync() {
+      return enqueue(async () => {
+        const { state } = await readState();
+        return state.pendingSync;
+      });
     },
   };
 }

@@ -55,16 +55,19 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
   const [sketchOnly, setSketchOnly] = useState(false);
   const [groupByModel, setGroupByModel] = useState(false);
   const mounted = useRef(true);
+  const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = loadSeq.current + 1;
+    loadSeq.current = seq;
     try {
       const vault = await getNotesVault();
       const next = await vault.list(query);
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== loadSeq.current) return;
       setNotes(next);
       setLocked(false);
     } catch (error) {
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== loadSeq.current) return;
       if (error instanceof VaultKeyLossError) {
         setLocked(true);
         setNotes([]);
