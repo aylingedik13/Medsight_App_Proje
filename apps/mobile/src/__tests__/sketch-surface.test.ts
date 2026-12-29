@@ -1,4 +1,5 @@
 import {
+  bindEditorPanControls,
   clampEditorPan,
   clampSketchPoint,
   fitSketchSurface,
@@ -82,10 +83,62 @@ describe('çizim yüzeyi', () => {
     };
     const unlock = lockSketchSurface(node);
     const preventDefault = jest.fn();
-    listeners.get('pointerdown')?.({ preventDefault });
     listeners.get('selectstart')?.({ preventDefault });
+    listeners.get('touchmove')?.({ preventDefault });
     expect(preventDefault).toHaveBeenCalledTimes(2);
+    expect(listeners.has('pointerdown')).toBe(false);
+    expect(listeners.has('pointermove')).toBe(false);
     unlock();
     expect(listeners.size).toBe(0);
+  });
+
+  it('istemci koordinatını görüntü kutusuna çevirir', () => {
+    const surface = {
+      getBoundingClientRect: () => ({ left: 20, top: 40, width: 100, height: 80 }),
+    };
+    expect(sketchPointFromEvent({ clientX: 50, clientY: 70, pageX: 999, pageY: 999 }, surface, { width: 100, height: 80 })).toEqual({
+      x: 30,
+      y: 30,
+    });
+  });
+
+  it('sağ tuş sürüklemesi editörü kaydırır', () => {
+    const listeners = new Map<string, (event: { preventDefault: () => void; button?: number; clientX?: number; clientY?: number }) => void>();
+    const node = {
+      addEventListener: (
+        type: string,
+        listener: (event: { preventDefault: () => void; button?: number; clientX?: number; clientY?: number }) => void,
+      ) => {
+        listeners.set(type, listener);
+      },
+      removeEventListener: (type: string) => {
+        listeners.delete(type);
+      },
+    };
+    let pan = { x: 0, y: 0 };
+    const windowListeners = new Map<string, (event: { clientX?: number; clientY?: number }) => void>();
+    const hadAdd = typeof window.addEventListener === 'function';
+    const originalAdd = hadAdd ? window.addEventListener : undefined;
+    const originalRemove = typeof window.removeEventListener === 'function' ? window.removeEventListener : undefined;
+    window.addEventListener = ((type: string, listener: (event: { clientX?: number; clientY?: number }) => void) => {
+      windowListeners.set(type, listener);
+    }) as typeof window.addEventListener;
+    window.removeEventListener = ((type: string) => {
+      windowListeners.delete(type);
+    }) as typeof window.removeEventListener;
+    const unbind = bindEditorPanControls(node, {
+      getPan: () => pan,
+      setPan: (value) => {
+        pan = value;
+      },
+      getViewSize: () => ({ width: 100, height: 50 }),
+      getZoom: () => 2,
+    });
+    listeners.get('mousedown')?.({ preventDefault: () => undefined, button: 2, clientX: 10, clientY: 10 });
+    windowListeners.get('mousemove')?.({ clientX: 30, clientY: 18 });
+    expect(pan.x).not.toBe(0);
+    unbind();
+    if (originalAdd) window.addEventListener = originalAdd;
+    if (originalRemove) window.removeEventListener = originalRemove;
   });
 });

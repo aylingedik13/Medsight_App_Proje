@@ -55,6 +55,7 @@ import {
 import {
   EDITOR_ZOOM_MAX,
   EDITOR_ZOOM_MIN,
+  bindEditorPanControls,
   clampEditorPan,
   composeSketchImage,
   fitSketchSurface,
@@ -221,6 +222,8 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   const [stageReady, setStageReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const strokeGestureRef = useRef({ points: [] as Array<{ x: number; y: number }> });
+  const editorPanModeRef = useRef(false);
+  const editorPanStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
   const pinchGestureRef = useRef({ distance: 0, midX: 0, midY: 0, panX: 0, panY: 0, lastDx: 0, lastDy: 0 });
   const zoomRef = useRef(1);
   const panRef = useRef({ x: 0, y: 0 });
@@ -468,16 +471,36 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
         onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: (event) => {
           const pinchGesture = pinchGestureRef.current;
-          pinchGesture.distance = pinchDistance(event.nativeEvent.touches);
-          const mid = touchMidpoint(event.nativeEvent.touches);
+          const native = event.nativeEvent as unknown as {
+            touches?: ReadonlyArray<{ pageX: number; pageY: number }>;
+            shiftKey?: boolean;
+            pageX?: number;
+            pageY?: number;
+          };
+          const touches = native.touches ?? [];
+          pinchGesture.distance = pinchDistance(touches);
+          const mid = touchMidpoint(touches);
           pinchGesture.midX = mid.x;
           pinchGesture.midY = mid.y;
           pinchGesture.panX = editorPanRef.current.x;
           pinchGesture.panY = editorPanRef.current.y;
-          if (event.nativeEvent.touches.length >= 2) {
+          if (touches.length >= 2) {
+            editorPanModeRef.current = false;
             strokeGestureRef.current.points = [];
             return;
           }
+          if (native.shiftKey === true) {
+            editorPanModeRef.current = true;
+            editorPanStartRef.current = {
+              x: native.pageX ?? 0,
+              y: native.pageY ?? 0,
+              panX: editorPanRef.current.x,
+              panY: editorPanRef.current.y,
+            };
+            strokeGestureRef.current.points = [];
+            return;
+          }
+          editorPanModeRef.current = false;
           const point = sketchPointFromEvent(
             event.nativeEvent,
             drawSurfaceRef.current as unknown as SketchSurfaceBox | null,
@@ -489,8 +512,15 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
           strokeGestureRef.current.points = [point];
         },
         onPanResponderMove: (event) => {
-          const touches = event.nativeEvent.touches;
+          const native = event.nativeEvent as unknown as {
+            touches?: ReadonlyArray<{ pageX: number; pageY: number }>;
+            shiftKey?: boolean;
+            pageX?: number;
+            pageY?: number;
+          };
+          const touches = native.touches ?? [];
           if (touches.length >= 2) {
+            editorPanModeRef.current = false;
             strokeGestureRef.current.points = [];
             const pinchGesture = pinchGestureRef.current;
             const next = pinchDistance(touches);
@@ -511,6 +541,20 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
             pinchGesture.distance = next;
             return;
           }
+          if (editorPanModeRef.current || native.shiftKey === true) {
+            editorPanModeRef.current = true;
+            strokeGestureRef.current.points = [];
+            const start = editorPanStartRef.current;
+            const nextPan = clampEditorPan(
+              start.panX + ((native.pageX ?? start.x) - start.x),
+              start.panY + ((native.pageY ?? start.y) - start.y),
+              surfaceSizeRef.current,
+              editorZoomRef.current,
+            );
+            editorPanRef.current = nextPan;
+            setEditorPan(nextPan);
+            return;
+          }
           if (strokeGestureRef.current.points.length === 0) return;
           const point = sketchPointFromEvent(
             event.nativeEvent,
@@ -524,6 +568,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
         },
         onPanResponderRelease: () => {
           pinchGestureRef.current.distance = 0;
+          editorPanModeRef.current = false;
           const points = strokeGestureRef.current.points;
           strokeGestureRef.current.points = [];
           if (points.length === 0) return;
@@ -779,7 +824,24 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   useEffect(() => {
     if (!editorOpen) return;
     editorScrollRef.current?.scrollTo({ y: 0, animated: false });
-    return lockSketchSurface(drawSurfaceRef.current as unknown as StageDomNode | null);
+    const node = drawSurfaceRef.current as unknown as StageDomNode | null;
+    const unlock = lockSketchSurface(node);
+    const unbindPan =
+      Platform.OS === 'web' && node
+        ? bindEditorPanControls(node, {
+            getPan: () => editorPanRef.current,
+            setPan: (value) => {
+              editorPanRef.current = value;
+              setEditorPan(value);
+            },
+            getViewSize: () => surfaceSizeRef.current,
+            getZoom: () => editorZoomRef.current,
+          })
+        : () => undefined;
+    return () => {
+      unlock();
+      unbindPan();
+    };
   }, [editorOpen]);
 
   const stageBox = useMemo(

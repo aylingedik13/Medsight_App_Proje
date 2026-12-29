@@ -1,5 +1,5 @@
 import { encodeModelNote, plantCellModel, type ModelNote } from '@medsight/shared';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useWindowDimensions } from 'react-native';
 
 import IndexScreen from '../app/index';
@@ -312,6 +312,66 @@ describe('Faz 23 bitki hücresi', () => {
     expect(screen.queryByText('Çekirdek notu')).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Başlığa göre ara'), 'yokboyle');
     expect(screen.getByText('Bu model için henüz not yok.')).toBeTruthy();
+  });
+
+  it('kalem hareketi bir çizgi üretir', async () => {
+    await openPlantCell();
+    await fireEvent.press(await screen.findByText('Not al'));
+    const surface = await screen.findByLabelText('bitki-hucresi-cizim');
+    const touchHistory = (pageX: number, pageY: number, stamp: number) => ({
+      touchBank: [
+        {
+          touchActive: true,
+          startPageX: 24,
+          startPageY: 18,
+          startTimeStamp: 1,
+          currentPageX: pageX,
+          currentPageY: pageY,
+          currentTimeStamp: stamp,
+          previousPageX: 24,
+          previousPageY: 18,
+          previousTimeStamp: 1,
+        },
+      ],
+      numberActiveTouches: 1,
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: stamp,
+    });
+    const start = {
+      nativeEvent: {
+        locationX: 24,
+        locationY: 18,
+        pageX: 24,
+        pageY: 18,
+        touches: [{ pageX: 24, pageY: 18 }],
+        shiftKey: false,
+      },
+      touchHistory: touchHistory(24, 18, 1),
+    };
+    const move = {
+      nativeEvent: {
+        locationX: 96,
+        locationY: 54,
+        pageX: 96,
+        pageY: 54,
+        touches: [{ pageX: 96, pageY: 54 }],
+        shiftKey: false,
+      },
+      touchHistory: touchHistory(96, 54, 2),
+    };
+    await act(async () => {
+      await surface.props.onResponderGrant(start);
+      await surface.props.onResponderMove(move);
+      await surface.props.onResponderRelease(move);
+    });
+    await fireEvent.changeText(screen.getByLabelText('Başlık'), 'Kalem çizgisi');
+    await fireEvent.press(screen.getByText('Notu kaydet'));
+    expect(await screen.findByText('3D not kaydedildi.')).toBeTruthy();
+    const vault = await getNotesVault();
+    const listed = await vault.list();
+    const body = listed[0] ? JSON.parse(listed[0].body) as { strokes?: Array<{ points: Array<{ x: number; y: number }> }> } : null;
+    expect(body?.strokes?.length).toBeGreaterThan(0);
+    expect((body?.strokes?.[0]?.points.length ?? 0)).toBeGreaterThan(1);
   });
 
   it('çizim araçlarını gösterir', async () => {

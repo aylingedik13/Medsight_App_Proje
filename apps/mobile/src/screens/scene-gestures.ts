@@ -26,16 +26,18 @@ export function stepRotation(current: number, delta: number): number {
   return current + stepped;
 }
 
-export function pinchDistance(touches: ReadonlyArray<{ pageX: number; pageY: number }>): number {
-  const first = touches[0];
-  const second = touches[1];
+export function pinchDistance(touches: ReadonlyArray<{ pageX: number; pageY: number }> | undefined): number {
+  const first = touches?.[0];
+  const second = touches?.[1];
   if (!first || !second) return 0;
   return Math.hypot(first.pageX - second.pageX, first.pageY - second.pageY);
 }
 
-export function touchMidpoint(touches: ReadonlyArray<{ pageX: number; pageY: number }>): { x: number; y: number } {
-  const first = touches[0];
-  const second = touches[1];
+export function touchMidpoint(
+  touches: ReadonlyArray<{ pageX: number; pageY: number }> | undefined,
+): { x: number; y: number } {
+  const first = touches?.[0];
+  const second = touches?.[1];
   if (!first || !second) return { x: 0, y: 0 };
   return { x: (first.pageX + second.pageX) / 2, y: (first.pageY + second.pageY) / 2 };
 }

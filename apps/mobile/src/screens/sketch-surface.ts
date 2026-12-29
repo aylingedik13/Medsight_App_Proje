@@ -85,7 +85,14 @@ export function untransformViewportPoint(
 }
 
 export function sketchPointFromEvent(
-  event: { locationX?: number; locationY?: number; pageX?: number; pageY?: number },
+  event: {
+    locationX?: number;
+    locationY?: number;
+    pageX?: number;
+    pageY?: number;
+    clientX?: number;
+    clientY?: number;
+  },
   surface: SketchSurfaceBox | null,
   viewSize: Size2,
   imageSize: Size2 = viewSize,
@@ -93,10 +100,22 @@ export function sketchPointFromEvent(
   pan: { x: number; y: number } = { x: 0, y: 0 },
 ): { x: number; y: number } {
   const rect = surface?.getBoundingClientRect?.();
+  const scrollX = typeof window !== 'undefined' && typeof window.scrollX === 'number' ? window.scrollX : 0;
+  const scrollY = typeof window !== 'undefined' && typeof window.scrollY === 'number' ? window.scrollY : 0;
   const local =
-    rect && typeof event.pageX === 'number' && typeof event.pageY === 'number'
-      ? { x: event.pageX - rect.left, y: event.pageY - rect.top, size: { width: rect.width, height: rect.height } }
-      : { x: event.locationX ?? 0, y: event.locationY ?? 0, size: viewSize };
+    rect && typeof event.clientX === 'number' && typeof event.clientY === 'number'
+      ? {
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top,
+          size: { width: rect.width, height: rect.height },
+        }
+      : rect && typeof event.pageX === 'number' && typeof event.pageY === 'number'
+        ? {
+            x: event.pageX - scrollX - rect.left,
+            y: event.pageY - scrollY - rect.top,
+            size: { width: rect.width, height: rect.height },
+          }
+        : { x: event.locationX ?? 0, y: event.locationY ?? 0, size: viewSize };
   const plain = untransformViewportPoint(local.x, local.y, local.size, zoom, pan);
   return mapViewPointToImage(plain.x, plain.y, local.size, imageSize);
 }
@@ -124,13 +143,77 @@ export function lockSketchSurface(node: StageDomNode | null): () => void {
   const block = (event: StageDomEvent) => {
     event.preventDefault();
   };
-  const types = ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'selectstart', 'dragstart'] as const;
+  // pointerdown iptal edilirse tarayıcı uyumlu mouse olaylarını keser; PanResponder web'de mousedown dinler.
+  const types = ['touchstart', 'touchmove', 'selectstart', 'dragstart'] as const;
   for (const type of types) {
     node.addEventListener(type, block, { passive: false });
   }
   return () => {
     for (const type of types) {
       node.removeEventListener?.(type, block);
+    }
+  };
+}
+
+export function bindEditorPanControls(
+  node: StageDomNode,
+  options: {
+    getPan: () => { x: number; y: number };
+    setPan: (value: { x: number; y: number }) => void;
+    getViewSize: () => Size2;
+    getZoom: () => number;
+  },
+): () => void {
+  if (!node.addEventListener || !node.removeEventListener) {
+    return () => undefined;
+  }
+  let panning = false;
+  let startX = 0;
+  let startY = 0;
+  let originX = 0;
+  let originY = 0;
+
+  const onContextMenu = (event: StageDomEvent) => {
+    event.preventDefault();
+  };
+  const onPointerDown = (event: StageDomEvent) => {
+    if (event.button !== 2) return;
+    event.preventDefault();
+    panning = true;
+    startX = event.clientX ?? 0;
+    startY = event.clientY ?? 0;
+    const pan = options.getPan();
+    originX = pan.x;
+    originY = pan.y;
+  };
+  const onPointerMove = (event: StageDomEvent) => {
+    if (!panning) return;
+    options.setPan(
+      clampEditorPan(
+        originX + ((event.clientX ?? startX) - startX),
+        originY + ((event.clientY ?? startY) - startY),
+        options.getViewSize(),
+        options.getZoom(),
+      ),
+    );
+  };
+  const onPointerUp = () => {
+    panning = false;
+  };
+
+  node.addEventListener('contextmenu', onContextMenu);
+  node.addEventListener('mousedown', onPointerDown);
+  const canListenWindow = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+  if (canListenWindow) {
+    window.addEventListener('mousemove', onPointerMove as unknown as EventListener);
+    window.addEventListener('mouseup', onPointerUp);
+  }
+  return () => {
+    node.removeEventListener?.('contextmenu', onContextMenu);
+    node.removeEventListener?.('mousedown', onPointerDown);
+    if (canListenWindow) {
+      window.removeEventListener('mousemove', onPointerMove as unknown as EventListener);
+      window.removeEventListener('mouseup', onPointerUp);
     }
   };
 }
