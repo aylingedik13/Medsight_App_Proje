@@ -180,13 +180,19 @@ describe('Faz 23 bitki hücresi', () => {
 
   it('not alırken canlı sahne kalkar ve yalnızca editör kalır', async () => {
     await openPlantCell();
-    expect(await screen.findByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeTruthy();
+    const stage = await screen.findByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00');
+    expect(stage.props.style.width / stage.props.style.height).toBeCloseTo(4 / 3);
     expect(screen.queryByText('Kalem')).toBeNull();
     await fireEvent.press(screen.getByText('Not al'));
     expect(await screen.findByText('Kalem')).toBeTruthy();
     expect(screen.queryByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeNull();
     expect(screen.queryByLabelText('plant-cell-stage')).toBeNull();
-    expect(screen.getByLabelText('bitki-hucresi-cizim')).toBeTruthy();
+    const surface = flattenStyle(screen.getByLabelText('bitki-hucresi-cizim').props.style);
+    expect(surface.width).toBe(stage.props.style.width);
+    expect(surface.height).toBe(stage.props.style.height);
+    expect(screen.getByText('Yakınlaştır (+)')).toBeTruthy();
+    expect(screen.getByText('Uzaklaştır (−)')).toBeTruthy();
+    expect(screen.getByText('Sığdır')).toBeTruthy();
     expect(screen.getByLabelText('Yazı notu').props.multiline).toBe(true);
     expect(screen.getByLabelText('Yazı notu').props.style.minHeight).toBeGreaterThanOrEqual(96);
     expect(screen.getByText('Notu kaydet')).toBeTruthy();
@@ -196,13 +202,21 @@ describe('Faz 23 bitki hücresi', () => {
   it('çizim yüzeyi görüntü boyutunda kalır ve taşmayı keser', async () => {
     await openPlantCell();
     await fireEvent.press(await screen.findByText('Not al'));
-    const surface = await screen.findByLabelText('bitki-hucresi-cizim');
-    expect(surface.props.style.overflow).toBe('hidden');
-    expect(surface.props.style.userSelect).toBe('none');
-    expect(surface.props.style.touchAction).toBe('none');
-    expect(surface.props.style.width).toBeGreaterThan(0);
-    expect(surface.props.style.height).toBeGreaterThan(0);
-    expect(surface.props.style.maxWidth).toBe('100%');
+    const surface = flattenStyle((await screen.findByLabelText('bitki-hucresi-cizim')).props.style);
+    expect(surface.overflow).toBe('hidden');
+    expect(Number(surface.width)).toBeGreaterThan(0);
+    expect(Number(surface.height)).toBeGreaterThan(0);
+    expect(Number(surface.width) / Number(surface.height)).toBeCloseTo(4 / 3);
+    expect(surface.maxWidth).toBe('100%');
+  });
+
+  it('editör yakınlaştırması Sığdır ile başa döner', async () => {
+    await openPlantCell();
+    await fireEvent.press(await screen.findByText('Not al'));
+    await fireEvent.press(await screen.findByText('Yakınlaştır (+)'));
+    await fireEvent.press(screen.getByText('Sığdır'));
+    expect(screen.getByLabelText('bitki-hucresi-cizim')).toBeTruthy();
+    expect(screen.getByText('Kalem')).toBeTruthy();
   });
 
   it('kayıt düğmeleri editör genişliğine sığar', async () => {

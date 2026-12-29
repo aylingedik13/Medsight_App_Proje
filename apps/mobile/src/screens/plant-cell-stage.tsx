@@ -122,19 +122,19 @@ function PlantCellStageInner({ tokens, rotation, zoom, pan, onReady, onError }: 
   }
 
   return (
-    <View style={{ flex: 1, minHeight: 280, backgroundColor: tokens.bg }}>
+    <View style={{ flex: 1, width: '100%', height: '100%', backgroundColor: tokens.bg }}>
       <StageErrorBoundary onError={onError}>
-        <View pointerEvents="none" style={{ flex: 1 }}>
+        <View pointerEvents="none" style={{ flex: 1, width: '100%', height: '100%' }}>
           <Canvas
             camera={{ position: [0, 0, 3.2], fov: 45 }}
             dpr={[1, 1.5]}
             frameloop="demand"
-            gl={{ preserveDrawingBuffer: false }}
+            gl={{ preserveDrawingBuffer: true }}
             onCreated={({ gl, invalidate }) => {
               gl.setClearColor(tokens.bg);
               invalidate();
             }}
-            style={{ flex: 1 }}
+            style={{ width: '100%', height: '100%' }}
           >
             <ambientLight intensity={0.75} />
             <directionalLight position={[2, 3, 4]} intensity={1.1} />

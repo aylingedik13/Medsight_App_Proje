@@ -19,6 +19,7 @@ import {
   undoSketch,
   type ModelNote,
   type SketchHistory,
+  type SketchStroke,
   type ThemeTokens,
 } from '@medsight/shared';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -51,7 +52,18 @@ import {
   touchMidpoint,
   type StageDomNode,
 } from '@/screens/scene-gestures';
-import { fitSketchSurface, lockSketchSurface, sketchPointFromEvent, type SketchSurfaceBox } from '@/screens/sketch-surface';
+import {
+  EDITOR_ZOOM_MAX,
+  EDITOR_ZOOM_MIN,
+  clampEditorPan,
+  composeSketchImage,
+  fitSketchSurface,
+  fitStageBox,
+  lockSketchSurface,
+  sketchPointFromEvent,
+  webSketchLockStyle,
+  type SketchSurfaceBox,
+} from '@/screens/sketch-surface';
 import { recordDevError, recordDevStep } from '@/state/dev-error';
 import { useAppStore } from '@/state/app-store';
 import { useDetailBack } from '@/state/use-detail-back';
@@ -67,7 +79,16 @@ type EditorState = {
   image: string;
   history: SketchHistory;
   createdAt: number;
+  frameWidth: number;
+  frameHeight: number;
 };
+
+function densifyStrokes(strokes: SketchStroke[]): SketchStroke[] {
+  return strokes.map((stroke) => ({
+    ...stroke,
+    points: densify(stroke.points),
+  }));
+}
 
 function densify(points: Array<{ x: number; y: number }>): Array<{ x: number; y: number }> {
   const dense: Array<{ x: number; y: number }> = [];
@@ -77,7 +98,8 @@ function densify(points: Array<{ x: number; y: number }>): Array<{ x: number; y:
     dense.push(current);
     const next = points[index + 1];
     if (!next) continue;
-    const steps = Math.max(1, Math.ceil(Math.hypot(next.x - current.x, next.y - current.y) / 3));
+    const distance = Math.hypot(next.x - current.x, next.y - current.y);
+    const steps = Math.max(1, Math.ceil(distance / (distance > 2 || current.x > 1 || current.y > 1 ? 3 : 0.008)));
     for (let step = 1; step < steps; step += 1) {
       dense.push({
         x: current.x + ((next.x - current.x) * step) / steps,
@@ -163,7 +185,7 @@ const PlantCellNotesList = memo(function PlantCellNotesList({
 
 export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t, locale } = useCopy();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const connection = useAppStore((state) => state.connection);
   const fontScale = useAppStore((state) => state.fontScale);
   const openNoteId = useAppStore((state) => state.plantCellNoteId);
@@ -186,6 +208,9 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   const [heldDraft, setHeldDraft] = useState<EditorState | null>(null);
   const [imageNatural, setImageNatural] = useState({ width: 4, height: 3 });
   const [editorWidth, setEditorWidth] = useState(0);
+  const [stageAvailWidth, setStageAvailWidth] = useState(0);
+  const [editorZoom, setEditorZoom] = useState(1);
+  const [editorPan, setEditorPan] = useState({ x: 0, y: 0 });
   const [notesReady, setNotesReady] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [tool, setTool] = useState<'pen' | 'eraser'>('pen');
@@ -202,7 +227,12 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const persistDraftRef = useRef<(next: EditorState) => void>(() => undefined);
   const surfaceSizeRef = useRef({ width: 1, height: 1 });
+  const imageSizeRef = useRef({ width: 4, height: 3 });
+  const editorZoomRef = useRef(1);
+  const editorPanRef = useRef({ x: 0, y: 0 });
+  const stageBoxRef = useRef({ width: 4, height: 3 });
   const drawSurfaceRef = useRef<ComponentRef<typeof View>>(null);
+  const editorScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     return () => {
       if (persistTimer.current) clearTimeout(persistTimer.current);
@@ -215,6 +245,13 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   const stageRef = useRef<ComponentRef<typeof View>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const opened = canOpenLicensedModel(plantCellModel);
+
+  const resetEditorView = useCallback(() => {
+    setEditorZoom(1);
+    setEditorPan({ x: 0, y: 0 });
+    editorZoomRef.current = 1;
+    editorPanRef.current = { x: 0, y: 0 };
+  }, []);
 
   const loadNotes = useCallback(async () => {
     const vault = await getNotesVault();
@@ -237,6 +274,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
     const body = draft ? parseModelNote(draft.body) : null;
     if (!body) return;
     setImageNatural({ width: 4, height: 3 });
+    resetEditorView();
     setEditor({
       id: null,
       title: body.title,
@@ -244,9 +282,11 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
       image: body.image,
       history: { strokes: body.strokes, undo: [], redo: [] },
       createdAt: body.createdAt,
+      frameWidth: stageBoxRef.current.width,
+      frameHeight: stageBoxRef.current.height,
     });
     setMessage(t('sketchDraft'));
-  }, [t]);
+  }, [resetEditorView, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -261,6 +301,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
             const body = found ? parseModelNote(found.body) : null;
             if (body && found) {
               setImageNatural({ width: 4, height: 3 });
+              resetEditorView();
               setEditor({
                 id: found.id,
                 title: found.title,
@@ -268,6 +309,8 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
                 image: body.image,
                 history: { strokes: body.strokes, undo: [], redo: [] },
                 createdAt: body.createdAt,
+                frameWidth: stageBoxRef.current.width,
+                frameHeight: stageBoxRef.current.height,
               });
               return;
             }
@@ -281,7 +324,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
     return () => {
       cancelled = true;
     };
-  }, [loadNotes, openNoteId, restoreDraft]);
+  }, [loadNotes, openNoteId, resetEditorView, restoreDraft]);
 
   useEffect(() => {
     if (!MODEL_SKETCH_OFFLINE_ENABLED || connection !== 'online') return;
@@ -424,24 +467,67 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
         onPanResponderTerminationRequest: () => false,
         onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: (event) => {
+          const pinchGesture = pinchGestureRef.current;
+          pinchGesture.distance = pinchDistance(event.nativeEvent.touches);
+          const mid = touchMidpoint(event.nativeEvent.touches);
+          pinchGesture.midX = mid.x;
+          pinchGesture.midY = mid.y;
+          pinchGesture.panX = editorPanRef.current.x;
+          pinchGesture.panY = editorPanRef.current.y;
+          if (event.nativeEvent.touches.length >= 2) {
+            strokeGestureRef.current.points = [];
+            return;
+          }
           const point = sketchPointFromEvent(
             event.nativeEvent,
             drawSurfaceRef.current as unknown as SketchSurfaceBox | null,
             surfaceSizeRef.current,
+            { width: 1, height: 1 },
+            editorZoomRef.current,
+            editorPanRef.current,
           );
           strokeGestureRef.current.points = [point];
         },
         onPanResponderMove: (event) => {
+          const touches = event.nativeEvent.touches;
+          if (touches.length >= 2) {
+            strokeGestureRef.current.points = [];
+            const pinchGesture = pinchGestureRef.current;
+            const next = pinchDistance(touches);
+            const mid = touchMidpoint(touches);
+            if (pinchGesture.distance > 0 && next > 0) {
+              const zoomed = clampZoom(editorZoomRef.current * (next / pinchGesture.distance), EDITOR_ZOOM_MIN, EDITOR_ZOOM_MAX);
+              editorZoomRef.current = zoomed;
+              setEditorZoom(zoomed);
+            }
+            const nextPan = clampEditorPan(
+              pinchGesture.panX + (mid.x - pinchGesture.midX),
+              pinchGesture.panY + (mid.y - pinchGesture.midY),
+              surfaceSizeRef.current,
+              editorZoomRef.current,
+            );
+            editorPanRef.current = nextPan;
+            setEditorPan(nextPan);
+            pinchGesture.distance = next;
+            return;
+          }
+          if (strokeGestureRef.current.points.length === 0) return;
           const point = sketchPointFromEvent(
             event.nativeEvent,
             drawSurfaceRef.current as unknown as SketchSurfaceBox | null,
             surfaceSizeRef.current,
+            { width: 1, height: 1 },
+            editorZoomRef.current,
+            editorPanRef.current,
           );
           strokeGestureRef.current.points = [...strokeGestureRef.current.points, point];
         },
         onPanResponderRelease: () => {
+          pinchGestureRef.current.distance = 0;
           const points = strokeGestureRef.current.points;
           strokeGestureRef.current.points = [];
+          if (points.length === 0) return;
+          const strokeWidth = Math.min(32, Math.max(1, widthRef.current));
           setEditor((current) => {
             if (!current) return current;
             const next = {
@@ -449,7 +535,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
               history: pushStroke(current.history, {
                 tool: toolRef.current,
                 color: colorRef.current,
-                width: widthRef.current,
+                width: strokeWidth,
                 points,
               }),
             };
@@ -464,6 +550,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   async function takeNote() {
     if (heldDraft) {
       setImageNatural({ width: 4, height: 3 });
+      resetEditorView();
       setEditor(heldDraft);
       setConfirmDelete(false);
       setStageReady(false);
@@ -505,8 +592,11 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
         image,
         history: emptySketchHistory(),
         createdAt: Date.now(),
+        frameWidth: stageBoxRef.current.width,
+        frameHeight: stageBoxRef.current.height,
       };
       setImageNatural({ width: 4, height: 3 });
+      resetEditorView();
       setEditor(next);
       setConfirmDelete(false);
       setStageReady(false);
@@ -595,14 +685,29 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   async function saveImage() {
     if (!editor?.image) return;
     setMessage(t('sketchSaveWarning'));
+    const imageSize = imageSizeRef.current;
+    const frameWidth = Math.max(1, editor.frameWidth);
+    const composed = await composeSketchImage(
+      editor.image,
+      densifyStrokes(editor.history.strokes).map((stroke) => ({
+        ...stroke,
+        width: Math.max(1, stroke.width * (imageSize.width / frameWidth)),
+        points: stroke.points.map((point) => ({
+          x: point.x * imageSize.width,
+          y: point.y * imageSize.height,
+        })),
+      })),
+      imageSize,
+      tokens.bg,
+    );
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const link = document.createElement('a');
-      link.href = editor.image;
+      link.href = composed;
       link.download = 'bitki-hucresi-not.jpg';
       link.click();
       return;
     }
-    await Share.share({ message: editor.title || t('plantCellTitle'), url: editor.image });
+    await Share.share({ message: editor.title || t('plantCellTitle'), url: composed });
   }
 
   const handleStageReady = useCallback((capture: () => Promise<string>) => {
@@ -620,6 +725,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
     setStageReady(false);
     captureRef.current = null;
     setImageNatural({ width: 4, height: 3 });
+    resetEditorView();
     setEditor({
       id: note.vaultId,
       title: note.title,
@@ -627,8 +733,10 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
       image: note.image,
       history: { strokes: note.strokes, undo: [], redo: [] },
       createdAt: note.createdAt,
+      frameWidth: stageBoxRef.current.width,
+      frameHeight: stageBoxRef.current.height,
     });
-  }, []);
+  }, [resetEditorView]);
   const strokeKey = editor ? editor.history.strokes : null;
   const densified = useMemo(
     () =>
@@ -670,21 +778,57 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   const editorOpen = editor !== null;
   useEffect(() => {
     if (!editorOpen) return;
+    editorScrollRef.current?.scrollTo({ y: 0, animated: false });
     return lockSketchSurface(drawSurfaceRef.current as unknown as StageDomNode | null);
   }, [editorOpen]);
 
+  const stageBox = useMemo(
+    () =>
+      fitStageBox(
+        Math.max(1, (stageAvailWidth || windowWidth) - spacing.md * 2),
+        Math.max(180, windowHeight * (windowWidth > windowHeight ? 0.52 : 0.46)),
+      ),
+    [stageAvailWidth, windowHeight, windowWidth],
+  );
   const sketchSurface = useMemo(
     () =>
       fitSketchSurface(
-        imageNatural.width,
-        imageNatural.height,
+        editor?.frameWidth || imageNatural.width,
+        editor?.frameHeight || imageNatural.height,
         Math.max(1, (editorWidth || windowWidth) - spacing.md * 2),
       ),
-    [editorWidth, imageNatural.height, imageNatural.width, windowWidth],
+    [editor?.frameHeight, editor?.frameWidth, editorWidth, imageNatural.height, imageNatural.width, windowWidth],
   );
   useEffect(() => {
+    stageBoxRef.current = stageBox;
+  }, [stageBox]);
+  useEffect(() => {
     surfaceSizeRef.current = sketchSurface;
-  }, [sketchSurface]);
+    imageSizeRef.current = imageNatural;
+  }, [imageNatural, sketchSurface]);
+  useEffect(() => {
+    editorZoomRef.current = editorZoom;
+    editorPanRef.current = editorPan;
+  }, [editorPan, editorZoom]);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !editorOpen) return;
+    const node = drawSurfaceRef.current as unknown as StageDomNode | null;
+    if (!node?.addEventListener || !node.removeEventListener) return;
+    const onWheel = (event: { deltaY?: number; preventDefault: () => void }) => {
+      event.preventDefault();
+      const delta = (event.deltaY ?? 0) > 0 ? -0.1 : 0.1;
+      const next = clampZoom(editorZoomRef.current + delta, EDITOR_ZOOM_MIN, EDITOR_ZOOM_MAX);
+      editorZoomRef.current = next;
+      setEditorZoom(next);
+      const nextPan = clampEditorPan(editorPanRef.current.x, editorPanRef.current.y, surfaceSizeRef.current, next);
+      editorPanRef.current = nextPan;
+      setEditorPan(nextPan);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      node.removeEventListener?.('wheel', onWheel);
+    };
+  }, [editorOpen]);
 
   if (!opened.open) {
     return (
@@ -700,15 +844,18 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         onLayout={(event) => setEditorWidth(event.nativeEvent.layout.width)}
-        style={{
-          flex: 1,
-          width: '100%',
-          maxWidth: '100%',
-          backgroundColor: tokens.bg,
-          userSelect: 'none',
-        }}
+        style={[
+          {
+            flex: 1,
+            width: '100%',
+            maxWidth: '100%',
+            backgroundColor: tokens.bg,
+          },
+          webSketchLockStyle(),
+        ]}
       >
         <ScrollView
+          ref={editorScrollRef}
           keyboardShouldPersistTaps="handled"
           style={{ flex: 1, width: '100%' }}
           contentContainerStyle={{
@@ -734,59 +881,101 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
             accessibilityRole="image"
             accessibilityLabel="bitki-hucresi-cizim"
             testID="bitki-hucresi-cizim"
-            style={{
-              width: sketchSurface.width,
-              height: sketchSurface.height,
-              maxWidth: '100%',
-              overflow: 'hidden',
-              alignSelf: 'center',
-              backgroundColor: tokens.surface,
-              userSelect: 'none',
-              touchAction: 'none',
-            }}
+            style={[
+              {
+                width: sketchSurface.width,
+                height: sketchSurface.height,
+                maxWidth: '100%',
+                overflow: 'hidden',
+                alignSelf: 'center',
+                backgroundColor: tokens.surface,
+              },
+              webSketchLockStyle(),
+            ]}
           >
-            {editor.image ? (
-              <Image
-                accessibilityLabel={t('plantCellTitle')}
-                source={{ uri: editor.image }}
-                resizeMode="stretch"
-                onLoad={(event) => {
-                  const native = event.nativeEvent as {
-                    source?: { width?: number; height?: number };
-                    target?: { naturalWidth?: number; naturalHeight?: number };
-                  };
-                  const width = native.source?.width ?? native.target?.naturalWidth;
-                  const height = native.source?.height ?? native.target?.naturalHeight;
-                  if (width && height) {
-                    setImageNatural({ width, height });
-                  }
-                }}
-                style={{ width: sketchSurface.width, height: sketchSurface.height }}
-              />
-            ) : null}
             <View
               pointerEvents="none"
-              style={{ position: 'absolute', top: 0, left: 0, width: sketchSurface.width, height: sketchSurface.height }}
+              style={{
+                width: sketchSurface.width,
+                height: sketchSurface.height,
+                transform: [{ translateX: editorPan.x }, { translateY: editorPan.y }, { scale: editorZoom }],
+              }}
             >
-              {densified.flatMap((stroke, strokeIndex) =>
-                stroke.points.map((point, pointIndex) => (
-                  <View
-                    key={`${strokeIndex}-${pointIndex}`}
-                    style={{
-                      position: 'absolute',
-                      left: point.x,
-                      top: point.y,
-                      width: stroke.width,
-                      height: stroke.width,
-                      borderRadius: stroke.width,
-                      backgroundColor: stroke.tool === 'eraser' ? tokens.surface : stroke.color,
-                    }}
-                  />
-                )),
-              )}
+              {editor.image ? (
+                <Image
+                  accessibilityLabel={t('plantCellTitle')}
+                  source={{ uri: editor.image }}
+                  resizeMode="stretch"
+                  onLoad={(event) => {
+                    const native = event.nativeEvent as {
+                      source?: { width?: number; height?: number };
+                      target?: { naturalWidth?: number; naturalHeight?: number };
+                    };
+                    const width = native.source?.width ?? native.target?.naturalWidth;
+                    const height = native.source?.height ?? native.target?.naturalHeight;
+                    if (width && height) {
+                      setImageNatural({ width, height });
+                    }
+                  }}
+                  style={{ width: sketchSurface.width, height: sketchSurface.height }}
+                />
+              ) : null}
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', top: 0, left: 0, width: sketchSurface.width, height: sketchSurface.height }}
+              >
+                {densified.flatMap((stroke, strokeIndex) =>
+                  stroke.points.map((point, pointIndex) => {
+                    const dot = Math.max(1, stroke.width);
+                    return (
+                      <View
+                        key={`${strokeIndex}-${pointIndex}`}
+                        style={{
+                          position: 'absolute',
+                          left: point.x * sketchSurface.width,
+                          top: point.y * sketchSurface.height,
+                          width: dot,
+                          height: dot,
+                          borderRadius: dot,
+                          backgroundColor: stroke.tool === 'eraser' ? tokens.surface : stroke.color,
+                        }}
+                      />
+                    );
+                  }),
+                )}
+              </View>
             </View>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, width: '100%' }}>
+            <AppButton
+              tokens={tokens}
+              variant="secondary"
+              label={t('sketchZoomIn')}
+              onPress={() => {
+                const next = clampZoom(editorZoom + 0.2, EDITOR_ZOOM_MIN, EDITOR_ZOOM_MAX);
+                setEditorZoom(next);
+                setEditorPan((current) => clampEditorPan(current.x, current.y, sketchSurface, next));
+              }}
+            />
+            <AppButton
+              tokens={tokens}
+              variant="secondary"
+              label={t('sketchZoomOut')}
+              onPress={() => {
+                const next = clampZoom(editorZoom - 0.2, EDITOR_ZOOM_MIN, EDITOR_ZOOM_MAX);
+                setEditorZoom(next);
+                setEditorPan((current) => clampEditorPan(current.x, current.y, sketchSurface, next));
+              }}
+            />
+            <AppButton
+              tokens={tokens}
+              variant="secondary"
+              label={t('sketchZoomFit')}
+              onPress={() => {
+                setEditorZoom(1);
+                setEditorPan({ x: 0, y: 0 });
+              }}
+            />
             <AppButton tokens={tokens} label={t('sketchPen')} onPress={() => setTool('pen')} />
             <AppButton tokens={tokens} variant="secondary" label={t('sketchEraser')} onPress={() => setTool('eraser')} />
             <AppButton
@@ -950,6 +1139,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
     <View style={{ flex: 1, backgroundColor: tokens.bg }}>
       <ScrollView
         ref={scrollRef}
+        onLayout={(event) => setStageAvailWidth(event.nativeEvent.layout.width)}
         contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: 96 }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -984,7 +1174,13 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
               accessible
               accessibilityRole="adjustable"
               accessibilityLabel={`bitki-hucresi-sahne zoom ${zoom.toFixed(2)} donus ${rotation[0].toFixed(2)} ${rotation[1].toFixed(2)}`}
-              style={{ height: 320, borderRadius: radius.lg, overflow: 'hidden' }}
+              style={{
+                width: stageBox.width,
+                height: stageBox.height,
+                alignSelf: 'center',
+                borderRadius: radius.lg,
+                overflow: 'hidden',
+              }}
             >
               {loadError ? (
                 <View style={{ flex: 1, justifyContent: 'center', padding: spacing.md, gap: spacing.sm }}>

@@ -1,6 +1,25 @@
-import { clampSketchPoint, fitSketchSurface, lockSketchSurface, sketchPointFromEvent } from '../screens/sketch-surface';
+import {
+  clampEditorPan,
+  clampSketchPoint,
+  fitSketchSurface,
+  fitStageBox,
+  lockSketchSurface,
+  mapViewPointToImage,
+  sketchPointFromEvent,
+  untransformViewportPoint,
+  webSketchLockStyle,
+} from '../screens/sketch-surface';
 
 describe('çizim yüzeyi', () => {
+  it('sahne kutusunu 4:3 oranda sığdırır', () => {
+    expect(fitStageBox(400, 600)).toEqual({ width: 400, height: 300 });
+    expect(fitStageBox(800, 240)).toEqual({ width: 320, height: 240 });
+  });
+
+  it('geçersiz sahne ölçüsünde güvenli kutu kullanır', () => {
+    expect(fitStageBox(0, 0)).toEqual({ width: 1, height: 1 });
+  });
+
   it('yüzeyi görüntü oranında sığdırır', () => {
     expect(fitSketchSurface(400, 200, 200)).toEqual({ width: 200, height: 100 });
     expect(fitSketchSurface(200, 400, 100)).toEqual({ width: 100, height: 200 });
@@ -14,6 +33,16 @@ describe('çizim yüzeyi', () => {
   it('noktayı görüntü kutusuna kilitler', () => {
     expect(clampSketchPoint(-4, 90, 40, 50)).toEqual({ x: 0, y: 50 });
     expect(clampSketchPoint(12, 8, 40, 50)).toEqual({ x: 12, y: 8 });
+  });
+
+  it('görünüm noktasını görüntü oranına çevirir', () => {
+    expect(mapViewPointToImage(50, 25, { width: 100, height: 50 }, { width: 1, height: 1 })).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it('yakınlaştırmayı geri alıp dokunulan yeri bulur', () => {
+    expect(untransformViewportPoint(50, 25, { width: 100, height: 50 }, 1, { x: 0, y: 0 })).toEqual({ x: 50, y: 25 });
+    expect(untransformViewportPoint(50, 25, { width: 100, height: 50 }, 2, { x: 0, y: 0 })).toEqual({ x: 50, y: 25 });
+    expect(untransformViewportPoint(70, 25, { width: 100, height: 50 }, 2, { x: 0, y: 0 })).toEqual({ x: 60, y: 25 });
   });
 
   it('sayfa koordinatını görüntü kutusuna çevirir', () => {
@@ -30,6 +59,15 @@ describe('çizim yüzeyi', () => {
   it('kutu yoksa dokunma koordinatını kullanır', () => {
     expect(sketchPointFromEvent({ locationX: 18, locationY: 9 }, null, { width: 40, height: 20 })).toEqual({ x: 18, y: 9 });
     expect(sketchPointFromEvent({ locationX: -2, locationY: 40 }, null, { width: 40, height: 20 })).toEqual({ x: 0, y: 20 });
+  });
+
+  it('yakınlaşmış görünümde kaydırmayı sınırlar', () => {
+    expect(clampEditorPan(80, -80, { width: 100, height: 50 }, 1)).toEqual({ x: 0, y: 0 });
+    expect(clampEditorPan(80, -80, { width: 100, height: 50 }, 2)).toEqual({ x: 50, y: -25 });
+  });
+
+  it('web kilidi native tarafta stil eklemez', () => {
+    expect(webSketchLockStyle()).toBeUndefined();
   });
 
   it('sürüklemede varsayılan seçimi keser', () => {
