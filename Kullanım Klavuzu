@@ -1,5 +1,5 @@
 
-# MEDSIGHT Kullanım Kılavuzu (örnek taslak)
+# MEDSIGHT Kullanım Kılavuzu 
 
 29 Ara 2026 · @Aylin Gedik
 
@@ -43,14 +43,14 @@ Ana sayfa dışındaki her ekranda sol üstte **Geri** düğmesi bulunur. Telefo
 
 ## 3D Ders Anlatımı
 
-Öğren menüsünden **3D Ders Anlatımı**’nı açın. Burada **Kalp** ve **Bitki hücresi** modelleri bulunur. Modelleri ekranda döndürür, yakınlaştırır ve not alırsınız.
+Öğren menüsünden **3D Ders Anlatımı**’nı açın. Burada **Kalp** ve **Bitki hücresi** ve birden fazla örnek modelleri bulunur. Modelleri ekranda döndürür, yakınlaştırır ve not alırsınız.
 
 ### Modeli hareket ettirme
 
 | Hareket | Bilgisayar | Telefon |
 | --- | --- | --- |
 | Döndürme | Sol tuşla sürükleyin | Tek parmakla sürükleyin |
-| Yakınlaştırma / uzaklaştırma | Fare tekerleği | İki parmakla çimdikleyin |
+| Yakınlaştırma / uzaklaştırma | Fare tekerleği | 
 | Taşıma (sağa, sola, yukarı, aşağı) | Sağ tuşla veya Shift tuşuna basılı tutarak sürükleyin | İki parmakla sürükleyin |
 | Başlangıca dönme | **Sıfırla** düğmesi | **Sıfırla** düğmesi |
 
