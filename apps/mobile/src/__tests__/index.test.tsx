@@ -94,6 +94,7 @@ async function resetStore() {
     feedChip: 'all',
     screenStatus: 'ready',
     connection: 'online',
+    statusBanner: 'none',
     sigiAdminUpload: true,
     anatomySceneId: 'heart',
     anatomyQuery: 'kalp',
@@ -427,10 +428,23 @@ describe('Faz 01 kabuk', () => {
     expect(screen.getByText('MEDSIGHT')).toBeTruthy();
     expect(screen.queryByText('Hemşirelik')).toBeNull();
     expect(screen.getByText('Tümü')).toBeTruthy();
+    expect(screen.getByLabelText('Vaka')).toBeTruthy();
+    expect(screen.getByLabelText('Makale')).toBeTruthy();
+    expect(screen.queryByLabelText('Takip')).toBeNull();
+    expect(screen.queryByLabelText('Animasyon')).toBeNull();
     await waitFor(() => {
       expect(screen.getAllByText('Takip et').length).toBeGreaterThan(0);
     });
-    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+    expect(screen.queryByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeNull();
+    expect(screen.queryByText('Hikâyeler')).toBeNull();
+    expect(screen.queryByText('Hikâye ekle')).toBeNull();
+    expect(screen.queryByText('Kamera ile paylaş')).toBeNull();
+    expect(screen.queryByText('Galeriden paylaş')).toBeNull();
+    expect(screen.queryByText('İlk sürümde yalnızca görsel paylaşılır.')).toBeNull();
+    expect(screen.queryByText('Nöbet hızlı erişim')).toBeNull();
+    expect(screen.queryByText('İlan ver')).toBeNull();
+    expect(screen.queryByText('Görünür ilan yok.')).toBeNull();
+    expect(screen.queryByText('Moderasyon kuyruğu')).toBeNull();
   });
 
   it('çekmece faz maddeleri ile görsel grupları birlikte gösterir', async () => {
@@ -438,14 +452,30 @@ describe('Faz 01 kabuk', () => {
     await render(<IndexScreen />);
     await fireEvent.press(screen.getByLabelText('Menüyü aç'));
     expect(screen.getByText('ÖĞREN')).toBeTruthy();
-    expect(screen.getByText('Kataloglar')).toBeTruthy();
+    expect(screen.queryByText('Kataloglar')).toBeNull();
     expect(screen.getByText('Ders Notları')).toBeTruthy();
+    expect(screen.getByText('PRATİK')).toBeTruthy();
+    expect(screen.getByText('Vakalar')).toBeTruthy();
+    expect(screen.getByText('Rehberler ve araçlar')).toBeTruthy();
+    expect(screen.queryByText('Çalışan araçları')).toBeNull();
     expect(screen.getByText('Sigi hakkı bugün')).toBeTruthy();
     expect(screen.queryByText('Açık · Koyu')).toBeNull();
     expect(screen.queryByText('TR · EN')).toBeNull();
-    expect(screen.getByText('Kataloglar')).toBeTruthy();
     await fireEvent.press(screen.getAllByLabelText('Menüyü kapat')[0]);
     expect(useAppStore.getState().drawerOpen).toBe(false);
+  });
+
+  it('geniş ekranda kenar çubuğunda Kataloglar yok, Rehberler ve araçlar durur', async () => {
+    mockedDimensions.mockReturnValue({ width: 1280, height: 800, scale: 2, fontScale: 1 });
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
+    expect(screen.queryByText('Kataloglar')).toBeNull();
+    expect(screen.getByText('Ders Notları')).toBeTruthy();
+    expect(screen.getByText('Vakalar')).toBeTruthy();
+    expect(screen.getByText('Rehberler ve araçlar')).toBeTruthy();
+    expect(screen.queryByText('Çalışan araçları')).toBeNull();
+    expect(screen.getByText('Ana sayfa')).toBeTruthy();
+    expect(screen.getByText('Keşfet')).toBeTruthy();
   });
 
   it('çekmece giriş yapan hesabın adını gösterir, yer tutucu kullanmaz', async () => {
@@ -533,9 +563,56 @@ describe('Faz 01 kabuk', () => {
     }) as unknown as typeof fetch;
     useAppStore.setState({ onboardingComplete: true, connection: 'offline' });
     await render(<IndexScreen />);
-    expect(screen.getByText('Sunucuya ulaşılamıyor. Kayıtlı notlar salt okunur açılır.')).toBeTruthy();
-    expect(screen.getByText('Tekrar Dene')).toBeTruthy();
+    await waitFor(() => {
+      useAppStore.setState({ connection: 'offline', statusBanner: 'offline' });
+      expect(screen.getByText('Tümü')).toBeTruthy();
+      expect(screen.queryByText('Sunucuya ulaşılamıyor. Kayıtlı notlar salt okunur açılır.')).toBeNull();
+      expect(screen.queryByText('Tekrar Dene')).toBeNull();
+    });
+  });
+
+  it('kasa, eşitleme ve oturum bantları sorun olunca durur', async () => {
+    useAppStore.setState({ onboardingComplete: true });
+    await render(<IndexScreen />);
     expect(screen.getByText('Tümü')).toBeTruthy();
+    await waitFor(() => {
+      expect(useAppStore.getState().connection).toBe('online');
+    });
+    await waitFor(() => {
+      useAppStore.setState({ statusBanner: 'vault' });
+      expect(screen.getByText('Not kasası açılamadı. Sunucu bağlantısı duruyor; fırsatlar kesilmez.')).toBeTruthy();
+    });
+    await waitFor(() => {
+      useAppStore.setState({ statusBanner: 'sync' });
+      expect(screen.getByText('Notlar eşitlenemedi. Sunucu bağlantısı duruyor.')).toBeTruthy();
+    });
+    await waitFor(() => {
+      useAppStore.setState({ statusBanner: 'session' });
+      expect(screen.getByText('Oturum doğrulanamadı. Yeniden giriş yapın.')).toBeTruthy();
+    });
+    expect(screen.getByText('Tekrar Dene')).toBeTruthy();
+  });
+
+  it('çevrimdışıyken Notlarım kendi ekranını açar', async () => {
+    globalThis.fetch = jest.fn(async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'myNotes', connection: 'offline' });
+    await render(<IndexScreen />);
+    expect(screen.getAllByText('Notlarım').length).toBeGreaterThan(0);
+    expect(screen.getByText('Ekle')).toBeTruthy();
+    expect(screen.queryByText('Sunucuya ulaşılamıyor. Kayıtlı notlar salt okunur açılır.')).toBeNull();
+  });
+
+  it('yönetici ana sayfada moderasyon kuyruğunu görür', async () => {
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing', role: 'admin' },
+    });
+    await render(<IndexScreen />);
+    expect(await screen.findByText('Moderasyon kuyruğu')).toBeTruthy();
+    expect(screen.getByText('İnceleme bekleyen içerik yok.')).toBeTruthy();
   });
 
   it('boş içerik durumunu gösterir', async () => {
@@ -558,7 +635,8 @@ describe('Faz 01 kabuk', () => {
     useAppStore.setState({ onboardingComplete: true });
     await render(<IndexScreen />);
     await fireEvent.press(screen.getByLabelText('Menüyü aç'));
-    expect(screen.getByText('Kataloglar')).toBeTruthy();
+    expect(screen.getByText('Ders Notları')).toBeTruthy();
+    expect(screen.queryByText('Kataloglar')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Menüyü kapat'));
     await waitFor(() => {
       expect(useAppStore.getState().drawerOpen).toBe(false);
@@ -1358,17 +1436,24 @@ describe('Faz 01 kabuk', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Eğitim amaçlıdır; tanı veya tedavi değildir.').length).toBeGreaterThan(0);
     });
-    expect(screen.getByText('Kamera ile paylaş')).toBeTruthy();
-    expect(screen.getByText('Galeriden paylaş')).toBeTruthy();
+    expect(screen.queryByText('Kamera ile paylaş')).toBeNull();
+    expect(screen.queryByText('Galeriden paylaş')).toBeNull();
     expect(screen.getAllByText('Şikâyet et').length).toBeGreaterThan(0);
-    expect(screen.getByText('Hikâyeler')).toBeTruthy();
-    expect(screen.getByText('İlan ver')).toBeTruthy();
+    expect(screen.queryByText('Hikâyeler')).toBeNull();
+    expect(screen.queryByText('İlan ver')).toBeNull();
   });
 
   it('ilan durumunda standart etiket ve güvenlik listesi görünür', async () => {
-    useAppStore.setState({ onboardingComplete: true, authenticated: true });
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/market/listings') || url.includes('/market/discounts') || url.includes('/cases/summary')) {
+        return { ok: true, status: 200, json: async () => ({ listings: [], items: [], empty: true, photosEnabled: false }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'market' });
     await render(<IndexScreen />);
-    await fireEvent.press(screen.getByText('İlan ver'));
+    await fireEvent.press(await screen.findByText('İlan ver'));
     expect(screen.getByText('Sıfır / hiç kullanılmamış')).toBeTruthy();
     expect(screen.getByText('Yeni gibi')).toBeTruthy();
     expect(screen.getByText('Az kullanılmış')).toBeTruthy();
@@ -1394,11 +1479,26 @@ describe('Faz 01 kabuk', () => {
 
   it('karanlık temada ve %200 yazıda ilan ve şikâyet ekranları görünür kalır', async () => {
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 2 });
-    useAppStore.setState({ onboardingComplete: true, authenticated: true, themeOverride: 'dark' });
-    await render(<IndexScreen />);
-    await fireEvent.press(screen.getByText('İlan ver'));
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/market/listings') || url.includes('/market/discounts') || url.includes('/cases/summary')) {
+        return { ok: true, status: 200, json: async () => ({ listings: [], items: [], empty: true, photosEnabled: false }) };
+      }
+      if (url.includes('/feed?') || url.endsWith('/feed')) {
+        return { ok: true, status: 200, json: async () => demoFeed('all') };
+      }
+      if (url.includes('/feed/stories')) {
+        return { ok: true, status: 200, json: async () => ({ schema_version: 1, stories: [] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, themeOverride: 'dark', route: 'market' });
+    const view = await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByText('İlan ver'));
     expect(screen.getByText('Sıfır / hiç kullanılmamış')).toBeTruthy();
     expect(screen.getByText('Kart veya IBAN paylaşmayın.')).toBeTruthy();
+    useAppStore.setState({ route: 'home' });
+    await view.rerender(<IndexScreen />);
     await waitFor(() => {
       expect(screen.getAllByText('Şikâyet et').length).toBeGreaterThan(0);
     });
@@ -1543,9 +1643,17 @@ describe('Faz 11 ders notları', () => {
     }) as unknown as typeof fetch;
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'lesson3d' });
     await render(<IndexScreen />);
-    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
-    expect(screen.getByText('Doğrulanmış model')).toBeTruthy();
+    expect(screen.queryByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeNull();
+    expect(screen.queryByText('Doğrulanmış model')).toBeNull();
+    expect(screen.queryByText('Parmağınla sürükle: döndür · Çimdik: yakınlaştır · Dokun: not ekle')).toBeNull();
     expect(screen.queryByText('WebGL yok veya cihaz zayıf. 2D yedek görünüm açık.')).toBeNull();
+    expect(screen.getByLabelText('Kalp kası görünür')).toBeTruthy();
+    expect(screen.getByText('Soru üret')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Bilgi'));
+    expect(await screen.findByText('Doğrulanmış model')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
+    expect(screen.getByText('MEDSIGHT eğitim şeması · CC0-1.0')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Kapat'));
     await fireEvent.press(screen.getByText('Soru üret'));
     expect(await screen.findByText('Kartlar Notlarım’da hazır.')).toBeTruthy();
   });
@@ -1560,6 +1668,9 @@ describe('Faz 11 ders notları', () => {
     });
     await render(<IndexScreen />);
     expect(screen.getByText('Eşleşen doğrulanmış model yok. 3D açılmadı.')).toBeTruthy();
+    expect(screen.queryByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Bilgi'));
+    expect(await screen.findByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
 
   it('sahne yokken boş durum gösterir', async () => {
@@ -1572,15 +1683,24 @@ describe('Faz 11 ders notları', () => {
     });
     await render(<IndexScreen />);
     expect(screen.getByText('Açık sahne yok. Doğrulanmış bir model seçin.')).toBeTruthy();
+    expect(screen.getByLabelText('Bilgi')).toBeTruthy();
   });
 
   it('yaklaşık görselleştirmeyi anatomik referans gibi sunmaz', async () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'lesson3d' });
     await render(<IndexScreen />);
-    expect(screen.getByText('Yaklaşık görselleştirme')).toBeTruthy();
-    expect(screen.getByText('Bu sonuç anatomik referans değildir.')).toBeTruthy();
+    expect(screen.queryByText('Yaklaşık görselleştirme')).toBeNull();
+    expect(screen.queryByText('Bu sonuç anatomik referans değildir.')).toBeNull();
     expect(screen.getByText('Tahta fotoğrafı çek')).toBeTruthy();
+    expect(screen.getByText('Görsel seç')).toBeTruthy();
+    expect(screen.getByText('PDF veya slayt seç')).toBeTruthy();
     expect(screen.getByText('Henüz yaklaşık sahne yok. Tahta fotoğrafı çekerek başlayın.')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Bilgi'));
+    expect(await screen.findByText('Yaklaşık görselleştirme')).toBeTruthy();
+    expect(screen.getByText('Bu sonuç anatomik referans değildir.')).toBeTruthy();
+    expect(
+      screen.getByText('Tahta fotoğrafı, görsel veya slayt sayfasından kabartma sahne üretilir. Sonuç anatomik referans değildir.'),
+    ).toBeTruthy();
   });
 
   it('webde WebGL yoksa 2D yedek görünüm açılır', async () => {
@@ -1754,6 +1874,14 @@ describe('Faz 17 çalışan araçları', () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'staffTools', staffTool: 'guides' });
     await render(<IndexScreen />);
     expect(await screen.findByText('İzolasyon önlemleri (eski sürüm)', {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.getByText('Rehberler ve araçlar')).toBeTruthy();
+    expect(screen.queryByText('Çalışan araçları')).toBeNull();
+    expect(screen.getByText('Pazar panosu')).toBeTruthy();
+    expect(screen.getByText('Rehberler')).toBeTruthy();
+    expect(screen.getByText('Vardiya devri')).toBeTruthy();
+    expect(screen.getByText('Meslektaş')).toBeTruthy();
+    expect(screen.getByText('Gündem')).toBeTruthy();
+    expect(screen.getByText('Kültürel rehber')).toBeTruthy();
     expect(screen.getByText(/Süresi geçmiş rehber/)).toBeTruthy();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
   });
@@ -2588,7 +2716,7 @@ describe('Faz 19 pazar yeri', () => {
     expect(screen.getByText('Dış mağaza bağlantısı açılacak. Kart veya IBAN paylaşmayın; ön ödeme yapmayın.')).toBeTruthy();
   });
 
-  it('çalışan araçlarından pazar panosuna geçilir', async () => {
+  it('rehberler ve araçlardan pazar panosuna geçilir', async () => {
     marketFetch();
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'staffTools' });
     await render(<IndexScreen />);
@@ -2760,6 +2888,7 @@ describe('Faz 21 yayın', () => {
     expect(screen.getByText('Hesap ve güvenlik')).toBeTruthy();
     expect(screen.getAllByText('Pro ve kota').length).toBeGreaterThan(0);
     expect(screen.getByText('Hakkında')).toBeTruthy();
+    expect(screen.getAllByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.').length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByText('Karanlık tema'));
     expect(useAppStore.getState().themePreference).toBe('dark');
     expect(screen.getByText('Español · Yakında')).toBeTruthy();

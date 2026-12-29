@@ -185,15 +185,6 @@ export function ReliefPanel({ tokens }: { tokens: ThemeTokens }) {
 
   return (
     <View style={{ gap: spacing.sm }}>
-      <AppText tokens={tokens} weight="semibold" accessibilityRole="header">
-        {t('reliefTitle')}
-      </AppText>
-      <AppText tokens={tokens} size="sm">
-        {t('reliefHint')}
-      </AppText>
-      <AppText tokens={tokens} size="sm" weight="semibold">
-        {t('reliefNotAnatomy')}
-      </AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         <AppButton tokens={tokens} label={t('reliefCamera')} onPress={() => void startFromImage(true)} />
         <AppButton tokens={tokens} variant="secondary" label={t('reliefGallery')} onPress={() => void startFromImage(false)} />

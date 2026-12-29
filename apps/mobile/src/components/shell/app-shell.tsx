@@ -52,12 +52,12 @@ export function AppShell() {
   const { tokens } = useAppTheme();
   const { width } = useWindowDimensions();
   const route = useAppStore((state) => state.route);
-  const connection = useAppStore((state) => state.connection);
   const statusBanner = useAppStore((state) => state.statusBanner);
   const setConnection = useAppStore((state) => state.setConnection);
   const setStatusBanner = useAppStore((state) => state.setStatusBanner);
   const mode = layoutMode(width);
-  const visibleBanner = connection === 'offline' ? 'offline' : statusBanner;
+  const visibleBanner =
+    statusBanner === 'vault' || statusBanner === 'sync' || statusBanner === 'session' ? statusBanner : null;
 
   useEffect(() => {
     void probeConnection();
@@ -126,7 +126,7 @@ export function AppShell() {
           route === 'plantCell' ? null : (
             <TopBar tokens={tokens} />
           )}
-          {visibleBanner !== 'none' ? (
+          {visibleBanner ? (
             <OfflineBanner tokens={tokens} kind={visibleBanner} onRetry={() => void probeConnection()} />
           ) : null}
           <View style={{ flex: 1 }}>{body}</View>

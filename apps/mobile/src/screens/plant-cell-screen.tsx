@@ -35,6 +35,7 @@ import {
 
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
+import { SceneAttributionText, SceneInfoButton, SceneInfoPanel } from '@/components/ui/scene-info-panel';
 import { useCopy } from '@/i18n/use-copy';
 import { PlantCellStage } from '@/screens/plant-cell-stage';
 import { recordDevError, recordDevStep } from '@/state/dev-error';
@@ -58,21 +59,6 @@ function pinchDistance(touches: ReadonlyArray<{ pageX: number; pageY: number }>)
   const second = touches[1];
   if (!first || !second) return 0;
   return Math.hypot(first.pageX - second.pageX, first.pageY - second.pageY);
-}
-
-function AttributionText({ tokens, text }: { tokens: ThemeTokens; text: string }) {
-  const ref = useRef<ComponentRef<typeof View>>(null);
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    const node = ref.current as unknown as { setAttribute?: (name: string, value: string) => void } | null;
-    node?.setAttribute?.('translate', 'no');
-    node?.setAttribute?.('class', 'notranslate');
-  }, []);
-  return (
-    <View ref={ref}>
-      <AppText tokens={tokens}>{text}</AppText>
-    </View>
-  );
 }
 
 function densify(points: Array<{ x: number; y: number }>): Array<{ x: number; y: number }> {
@@ -116,6 +102,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   const [syncing, setSyncing] = useState(false);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [notesReady, setNotesReady] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [tool, setTool] = useState<'pen' | 'eraser'>('pen');
   const [color, setColor] = useState<string>(tokens.text);
   const [width, setWidth] = useState(3);
@@ -441,7 +428,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
     return (
       <View style={{ flex: 1, padding: spacing.lg, gap: spacing.md, backgroundColor: tokens.bg }}>
         <AppText tokens={tokens}>{t('plantCellLicenseBlocked')}</AppText>
-        <AttributionText tokens={tokens} text={t('plantCellAttribution')} />
+        <SceneAttributionText tokens={tokens} text={t('plantCellAttribution')} />
       </View>
     );
   }
@@ -456,17 +443,14 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
         }}
         contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: 96 }}
       >
-        <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-          {locale === 'en' ? plantCellModel.name : plantCellModel.nameTr}
-        </AppText>
-        <AppText tokens={tokens}>{t('educationWarning')}</AppText>
-        <AttributionText tokens={tokens} text={t('plantCellAttribution')} />
-        <AppText tokens={tokens} tone="muted">
-          {t('plantCellSource')} · {t('plantCellLicense')}
-        </AppText>
-        <AppText tokens={tokens} tone="muted">
-          {t('plantCellHint')}
-        </AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
+              {locale === 'en' ? plantCellModel.name : plantCellModel.nameTr}
+            </AppText>
+          </View>
+          <SceneInfoButton tokens={tokens} onPress={() => setInfoOpen(true)} />
+        </View>
         {MODEL_SKETCH_OFFLINE_ENABLED && connection === 'offline' ? (
           <AppText tokens={tokens} tone="muted">
             {t('sketchDraft')}
@@ -602,6 +586,16 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
         )}
         <AppButton tokens={tokens} variant="ghost" label={t('back')} onPress={() => setRoute('lesson3d')} />
       </ScrollView>
+      <SceneInfoPanel
+        tokens={tokens}
+        visible={infoOpen}
+        explanations={[t('plantCellHint'), t('educationWarning')]}
+        sources={[
+          { text: t('plantCellAttribution'), lockTranslate: true },
+          { text: `${t('plantCellSource')} · ${t('plantCellLicense')}` },
+        ]}
+        onClose={() => setInfoOpen(false)}
+      />
       {editor ? (
         <View
           accessibilityViewIsModal

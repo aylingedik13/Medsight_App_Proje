@@ -18,7 +18,6 @@ import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
 
 const itemGlyph: Record<string, GlyphName> = {
-  catalogs: 'catalogs',
   lectureNotes: 'lectureNotes',
   lesson3d: 'lesson3d',
   articles: 'articles',

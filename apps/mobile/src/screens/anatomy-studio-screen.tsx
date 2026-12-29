@@ -19,6 +19,7 @@ import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
+import { SceneInfoButton, SceneInfoPanel } from '@/components/ui/scene-info-panel';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { ReliefPanel } from '@/screens/relief-panel';
@@ -62,6 +63,7 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
   const [selectedPinId, setSelectedPinId] = useState<string | null>(model?.pins[0]?.id ?? null);
   const [message, setMessage] = useState<string | null>(null);
   const [summary, setSummary] = useState<StudySummary | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
   const webgl = detectWebGl();
   const allow3d = canOpen3d({ webgl, weakDevice: false });
 
@@ -154,18 +156,29 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
     return <ScreenState tokens={tokens} status={status} onRetry={() => setScreenStatus('ready')} />;
   }
 
+  const reliefExplanations = [t('reliefTitle'), t('reliefHint'), t('reliefNotAnatomy'), t('educationWarning')];
+
   if (!model) {
     return (
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
-        <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-          {t('lesson3d')}
-        </AppText>
-        <AppText tokens={tokens} size="sm" weight="semibold">
-          {t('educationWarning')}
-        </AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
+              {t('lesson3d')}
+            </AppText>
+          </View>
+          <SceneInfoButton tokens={tokens} onPress={() => setInfoOpen(true)} />
+        </View>
         <AppText tokens={tokens}>{query ? t('anatomyNoModel') : t('anatomyEmpty')}</AppText>
         <AppButton tokens={tokens} label={t('plantCellOpen')} onPress={() => openPlantCell()} />
         <ReliefPanel tokens={tokens} />
+        <SceneInfoPanel
+          tokens={tokens}
+          visible={infoOpen}
+          explanations={reliefExplanations}
+          sources={[]}
+          onClose={() => setInfoOpen(false)}
+        />
       </ScrollView>
     );
   }
@@ -177,10 +190,8 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
           <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
             {locale === 'en' ? model.titleEn : model.titleTr}
           </AppText>
-          <AppText tokens={tokens} size="sm" tone="muted">
-            {t('anatomyVerified')}
-          </AppText>
         </View>
+        <SceneInfoButton tokens={tokens} onPress={() => setInfoOpen(true)} />
         <AppButton
           tokens={tokens}
           variant="secondary"
@@ -195,9 +206,6 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
           }}
         />
       </View>
-      <AppText tokens={tokens} size="sm" weight="semibold">
-        {t('educationWarning')}
-      </AppText>
       <AppButton tokens={tokens} variant="secondary" label={t('plantCellOpen')} onPress={() => openPlantCell()} />
       {!allow3d ? (
         <AppText tokens={tokens} size="sm" tone="muted">
@@ -226,7 +234,7 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
             label={t('anatomyZoomIn')}
             onPress={() => setZoom((value) => Math.min(4, Number((value + 0.3).toFixed(1))))}
           />
-          <ToolButton tokens={tokens} label={t('anatomyLayers')} onPress={() => setMessage(t('anatomyOpacityHint'))} />
+          <ToolButton tokens={tokens} label={t('anatomyLayers')} onPress={() => setInfoOpen(true)} />
         </View>
         <View
           testID="anatomy-heart-stage"
@@ -324,12 +332,6 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
         ) : null}
       </View>
 
-      <AppText tokens={tokens} size="sm" tone="muted">
-        {t('anatomyGestureHint')}
-      </AppText>
-      <AppText tokens={tokens} size="sm">
-        {t('anatomyDetail')}: {details.join(' · ')}
-      </AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         <AppButton tokens={tokens} variant="secondary" label={t('anatomyZoomOut')} onPress={() => setZoom((value) => Math.max(0.7, Number((value - 0.3).toFixed(1))))} />
         {layers.map((layer) => (
@@ -365,10 +367,6 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
           </Pressable>
         ))}
       </View>
-      <AppText tokens={tokens} size="sm" tone="muted">
-        {t('anatomyOpacityHint')} · {t('anatomySourcePrefix')}: {model.source} · {model.license}
-      </AppText>
-
       {summary ? (
         <View style={{ gap: spacing.sm }}>
           <AppText tokens={tokens} weight="semibold">
@@ -403,6 +401,19 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
         </AppText>
       ) : null}
       <ReliefPanel tokens={tokens} />
+      <SceneInfoPanel
+        tokens={tokens}
+        visible={infoOpen}
+        explanations={[
+          t('anatomyVerified'),
+          t('anatomyGestureHint'),
+          `${t('anatomyDetail')}: ${details.join(' · ')}`,
+          t('anatomyOpacityHint'),
+          ...reliefExplanations,
+        ]}
+        sources={[{ text: `${model.source} · ${model.license}`, lockTranslate: true }]}
+        onClose={() => setInfoOpen(false)}
+      />
     </ScrollView>
   );
 }

@@ -2,7 +2,7 @@ export const drawerGroups = [
   {
     id: 'learn',
     titleKey: 'groupLearn',
-    items: ['catalogs', 'lectureNotes', 'lesson3d', 'articles'],
+    items: ['lectureNotes', 'lesson3d', 'articles'],
   },
   {
     id: 'practice',
@@ -22,7 +22,6 @@ export const drawerGroups = [
 ] as const;
 
 export const drawerItemIds = [
-  'catalogs',
   'lectureNotes',
   'lesson3d',
   'articles',
@@ -36,7 +35,7 @@ export const drawerItemIds = [
 
 export const bottomTabs = ['home', 'discover', 'sigi', 'myNotes', 'profile'] as const;
 
-export const feedChips = ['all', 'following', 'case', 'animation', 'article'] as const;
+export const feedChips = ['all', 'case', 'article'] as const;
 
 export type DrawerItemId = (typeof drawerItemIds)[number];
 export type BottomTabId = (typeof bottomTabs)[number];
@@ -55,4 +54,5 @@ export type AppRoute =
   | 'messages'
   | 'dmReview'
   | 'plantCell'
+  | 'catalogs'
   | DrawerItemId;

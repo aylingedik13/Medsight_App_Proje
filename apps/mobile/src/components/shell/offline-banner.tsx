@@ -6,7 +6,6 @@ import { AppText } from '@/components/ui/app-text';
 import { useCopy } from '@/i18n/use-copy';
 
 const bannerKey = {
-  offline: 'offlineBanner',
   vault: 'vaultIssueBanner',
   sync: 'syncIssueBanner',
   session: 'sessionIssueBanner',

@@ -82,17 +82,50 @@ describe('Faz 23 bitki hücresi', () => {
     await openPlantCell();
     expect(screen.getByText('Bitki Hücresi, Organellere Göre Renk Kodlaması')).toBeTruthy();
     expect(
-      screen.getByText(
+      screen.queryByText(
+        'Plant Cell, Color Coded by Organelle, Julian Neagu (VisionVix), CC BY 4.0, NIH 3D 3DPX-024218. Boyut için küçültülmüştür.',
+      ),
+    ).toBeNull();
+    expect(screen.queryByText('Kaynak: NIH 3D · Lisans: CC BY 4.0')).toBeNull();
+    expect(screen.queryByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeNull();
+    expect(screen.queryByText('Sürükleyerek döndürün, tekerlek veya iki parmakla yakınlaştırın.')).toBeNull();
+    expect(await screen.findByText('Sıfırla')).toBeTruthy();
+    expect(screen.getByText('Not al')).toBeTruthy();
+    expect(screen.getByText('Geri')).toBeTruthy();
+    expect(await screen.findByText('Bu modelin notları (0/50)')).toBeTruthy();
+    expect(screen.getByLabelText('Başlığa göre ara')).toBeTruthy();
+    expect(screen.getByLabelText('Bilgi')).toBeTruthy();
+    expect(screen.queryByText('Web’de çevrimdışı destek sınırlıdır; internet kesilince taslak bu oturumda korunur.')).toBeNull();
+    expect(screen.queryByText('Aynı not iki yerde değişirse en son değiştirilen geçerlidir.')).toBeNull();
+  });
+
+  it('bilgi panelinde açıklama, eğitim uyarısı ve kaynak durur', async () => {
+    await openPlantCell();
+    await fireEvent.press(screen.getByLabelText('Bilgi'));
+    expect(
+      await screen.findByText(
         'Plant Cell, Color Coded by Organelle, Julian Neagu (VisionVix), CC BY 4.0, NIH 3D 3DPX-024218. Boyut için küçültülmüştür.',
       ),
     ).toBeTruthy();
+    expect(screen.getByText('Kaynak')).toBeTruthy();
     expect(screen.getByText('Kaynak: NIH 3D · Lisans: CC BY 4.0')).toBeTruthy();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
-    expect(await screen.findByText('Sıfırla')).toBeTruthy();
-    expect(screen.getByText('Not al')).toBeTruthy();
-    expect(screen.getByLabelText('Başlığa göre ara')).toBeTruthy();
-    expect(screen.queryByText('Web’de çevrimdışı destek sınırlıdır; internet kesilince taslak bu oturumda korunur.')).toBeNull();
-    expect(screen.queryByText('Aynı not iki yerde değişirse en son değiştirilen geçerlidir.')).toBeNull();
+    expect(screen.getByText('Sürükleyerek döndürün, tekerlek veya iki parmakla yakınlaştırın.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Kapat'));
+    await waitFor(() => {
+      expect(
+        screen.queryByText(
+          'Plant Cell, Color Coded by Organelle, Julian Neagu (VisionVix), CC BY 4.0, NIH 3D 3DPX-024218. Boyut için küçültülmüştür.',
+        ),
+      ).toBeNull();
+    });
+  });
+
+  it('bilgi düğmesi en az 44 piksel dokunma alanındadır', async () => {
+    await openPlantCell();
+    const info = screen.getByLabelText('Bilgi');
+    expect(info.props.style.minWidth).toBeGreaterThanOrEqual(44);
+    expect(info.props.style.minHeight).toBeGreaterThanOrEqual(44);
   });
 
   it('tuval hazır değilken Not al pasiftir', async () => {

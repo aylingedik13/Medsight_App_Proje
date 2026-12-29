@@ -70,7 +70,6 @@ describe('i18n', () => {
 describe('çekmece maddeleri', () => {
   it('faz listesi ile görsel menü birleşimini içerir', () => {
     expect(drawerItemIds).toEqual([
-      'catalogs',
       'lectureNotes',
       'lesson3d',
       'articles',

@@ -25,7 +25,6 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
-import { pickAndPrepare } from '@/upload/pick-and-prepare';
 import { keepDraft } from '@/vault/drafts';
 import {
   BlockScreen,
@@ -34,11 +33,9 @@ import {
   ReportScreen,
 } from '@/screens/share-panels';
 
-const chipKey: Record<FeedChipId, 'chipAll' | 'chipFollowing' | 'chipCase' | 'chipAnimation' | 'chipArticle'> = {
+const chipKey: Record<FeedChipId, 'chipAll' | 'chipCase' | 'chipArticle'> = {
   all: 'chipAll',
-  following: 'chipFollowing',
   case: 'chipCase',
-  animation: 'chipAnimation',
   article: 'chipArticle',
 };
 
@@ -61,7 +58,6 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
   const chip = useAppStore((state) => state.feedChip);
   const setFeedChip = useAppStore((state) => state.setFeedChip);
-  const openStaffTool = useAppStore((state) => state.openStaffTool);
   const status = useAppStore((state) => state.screenStatus);
   const setScreenStatus = useAppStore((state) => state.setScreenStatus);
   const connection = useAppStore((state) => state.connection);
@@ -218,11 +214,7 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
         </ScrollView>
 
         <View style={{ paddingHorizontal: spacing.lg, gap: spacing.sm }}>
-          <AppText tokens={tokens} weight="semibold">
-            {t('feedStories')}
-          </AppText>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-            <AppButton tokens={tokens} variant="secondary" label={t('feedStoryAdd')} onPress={() => void addStory()} />
             {stories.map((story) => (
               <View
                 key={story.id}
@@ -248,14 +240,6 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
         </View>
 
         <View style={{ marginHorizontal: spacing.lg, gap: spacing.sm }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            <AppButton tokens={tokens} label={t('feedShareCamera')} onPress={() => void shareMedia(true)} />
-            <AppButton tokens={tokens} variant="secondary" label={t('feedShareGallery')} onPress={() => void shareMedia(false)} />
-            <AppButton tokens={tokens} variant="ghost" label={t('feedCompose')} onPress={() => setComposeOpen((open) => !open)} />
-          </View>
-          <AppText tokens={tokens} size="sm" tone="muted">
-            {t('feedImagesOnly')}
-          </AppText>
           {composeOpen ? (
             <View
               style={{
@@ -327,53 +311,6 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
           ) : null}
         </View>
 
-        <View
-          style={{
-            marginHorizontal: spacing.lg,
-            padding: spacing.md,
-            borderRadius: radius.md,
-            backgroundColor: tokens.warningBg,
-          }}
-        >
-          <AppText tokens={tokens} size="sm" weight="semibold" style={{ color: tokens.warningText }}>
-            {t('educationWarning')}
-          </AppText>
-        </View>
-
-        <View style={{ marginHorizontal: spacing.lg, gap: spacing.sm }}>
-          <AppText tokens={tokens} weight="semibold">
-            {t('staffQuickAccess')}
-          </AppText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {(
-              [
-                ['guides', 'staffGuides'],
-                ['handover', 'staffHandover'],
-                ['colleagues', 'staffColleagues'],
-                ['agenda', 'staffAgenda'],
-                ['culture', 'staffCulture'],
-              ] as const
-            ).map(([tool, key]) => (
-              <Pressable
-                key={tool}
-                accessibilityRole="button"
-                accessibilityLabel={t(key)}
-                onPress={() => openStaffTool(tool)}
-                style={{
-                  minHeight: touchTarget,
-                  minWidth: touchTarget,
-                  paddingHorizontal: spacing.md,
-                  borderRadius: radius.md,
-                  justifyContent: 'center',
-                  backgroundColor: tokens.surface,
-                }}
-              >
-                <AppText tokens={tokens}>{t(key)}</AppText>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
         {profile?.role === 'admin' ? (
           <View style={{ marginHorizontal: spacing.lg, gap: spacing.sm }}>
             <AppText tokens={tokens} weight="semibold">
@@ -402,12 +339,6 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
         ) : null}
 
         <View style={{ marginHorizontal: spacing.lg, gap: spacing.sm }}>
-          <AppButton
-            tokens={tokens}
-            variant="secondary"
-            label={t('feedListingOpen')}
-            onPress={() => setListingOpen((open) => !open)}
-          />
           {listingOpen ? (
             <ListingComposer
               tokens={tokens}
@@ -424,74 +355,6 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
               onPublish={() => void publishListing()}
             />
           ) : null}
-          {listings.length === 0 ? (
-            <AppText tokens={tokens} tone="muted" size="sm">
-              {t('feedListingEmpty')}
-            </AppText>
-          ) : (
-            listings.map((item) => (
-              <View
-                key={item.id}
-                style={{
-                  gap: spacing.xs,
-                  padding: spacing.md,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: tokens.border,
-                  backgroundColor: tokens.surface,
-                }}
-              >
-                <AppText tokens={tokens} weight="semibold">
-                  {item.title}
-                </AppText>
-                <AppText tokens={tokens} size="sm">
-                  {t(
-                    item.condition === 'unused'
-                      ? 'feedConditionUnused'
-                      : item.condition === 'like_new'
-                        ? 'feedConditionLikeNew'
-                        : item.condition === 'lightly_used'
-                          ? 'feedConditionLight'
-                          : 'feedConditionWorn',
-                  )}
-                </AppText>
-                <AppText tokens={tokens} size="sm" tone="muted">
-                  {item.text}
-                </AppText>
-                {item.defectNote ? (
-                  <AppText tokens={tokens} size="sm">
-                    {item.defectNote}
-                  </AppText>
-                ) : null}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                  <AppButton
-                    tokens={tokens}
-                    variant="ghost"
-                    label={t('feedReport')}
-                    onPress={() => {
-                      setReportTargetType('listing');
-                      setReportScreen({ targetType: 'listing', targetId: item.id, authorId: item.author.id });
-                    }}
-                  />
-                  <AppButton
-                    tokens={tokens}
-                    variant="ghost"
-                    label={t('feedListingMessage')}
-                    onPress={() => setActiveListingId(item.id)}
-                  />
-                  <AppButton
-                    tokens={tokens}
-                    variant="ghost"
-                    label={t('feedBlock')}
-                    onPress={() => {
-                      setBlockConfirmed(false);
-                      setBlockScreen({ userId: item.author.id, username: item.author.username });
-                    }}
-                  />
-                </View>
-              </View>
-            ))
-          )}
           {activeListingId ? (
             <ListingMessageComposer
               tokens={tokens}
@@ -564,46 +427,6 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
     return <ScreenState tokens={tokens} status={status} onRetry={() => setScreenStatus('ready')} />;
   }
 
-  async function shareMedia(capture: boolean) {
-    setMessage(null);
-    if (!authenticated) {
-      setMessage(t('feedNeedAuth'));
-      return;
-    }
-    try {
-      const next = await pickAndPrepare(capture);
-      if (next === 'denied') {
-        setMessage(t('permissionDenied'));
-        return;
-      }
-      if (next === 'failed') {
-        setMessage(t('photoAddFailed'));
-        return;
-      }
-      if (!next) return;
-      const uploaded = await apiFetch('/uploads', {
-        method: 'POST',
-        body: JSON.stringify({
-          schema_version: 1,
-          filename: next.filename,
-          mime: next.mime,
-          contentBase64: next.contentBase64,
-        }),
-      });
-      if (!uploaded.ok) {
-        setMessage(t('feedPublishFailed'));
-        return;
-      }
-      const payload = (await uploaded.json()) as { uploadId?: string };
-      if (payload.uploadId) {
-        setUploadId(payload.uploadId);
-        setComposeOpen(true);
-      }
-    } catch {
-      setMessage(t('feedPublishFailed'));
-    }
-  }
-
   async function publish() {
     setMessage(null);
     if (!authenticated) {
@@ -632,23 +455,6 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
     setUploadId(null);
     setConsent(false);
     setComposeOpen(false);
-    await load();
-  }
-
-  async function addStory() {
-    setMessage(null);
-    if (!authenticated) {
-      setMessage(t('feedNeedAuth'));
-      return;
-    }
-    const response = await apiFetch('/feed/stories', {
-      method: 'POST',
-      body: JSON.stringify({ schema_version: 1, text: t('feedStoryAdd') }),
-    });
-    if (!response.ok) {
-      setMessage(t('feedPublishFailed'));
-      return;
-    }
     await load();
   }
 
