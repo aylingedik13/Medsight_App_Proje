@@ -75,7 +75,7 @@ export function DmReviewScreen({ tokens }: { tokens: ThemeTokens }) {
   }, []);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   async function openReport(id: string) {

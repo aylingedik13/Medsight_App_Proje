@@ -1,4 +1,6 @@
 import { CLIENT_VERSION, CLIENT_VERSION_HEADER, publicProfileSchema, type PublicProfileDto } from '@medsight/shared';
+
+import { recordDevError } from '@/state/dev-error';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
@@ -76,7 +78,43 @@ export async function clearTokens(): Promise<void> {
   await store.deleteItemAsync(REFRESH_KEY);
 }
 
-export const apiBase = 'http://localhost:3001';
+const LOCAL_API_BASE = 'http://localhost:3001';
+
+export function resolveApiBase(
+  os: typeof Platform.OS = Platform.OS,
+  publicUrl: string | undefined = process.env.EXPO_PUBLIC_API_URL,
+): string {
+  if (os === 'web') {
+    return LOCAL_API_BASE;
+  }
+  const trimmed = publicUrl?.trim().replace(/\/$/, '') ?? '';
+  return trimmed.length > 0 ? trimmed : LOCAL_API_BASE;
+}
+
+export const apiBase = resolveApiBase();
+
+export type HealthProbeResult =
+  | { ok: true; status: number }
+  | { ok: false; kind: 'timeout' | 'network' | 'http'; status?: number };
+
+export async function probeApiHealth(timeoutMs = 8000): Promise<HealthProbeResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${apiBase}/health`, { signal: controller.signal });
+    if (!response.ok) {
+      return { ok: false, kind: 'http', status: response.status };
+    }
+    return { ok: true, status: response.status };
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      return { ok: false, kind: 'timeout' };
+    }
+    return { ok: false, kind: 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export async function apiFetch(
   path: string,
@@ -184,7 +222,8 @@ export async function restoreSession(): Promise<PublicProfileDto | null> {
     }
     const parsed = publicProfileSchema.safeParse(await response.json());
     return parsed.success ? parsed.data : null;
-  } catch {
+  } catch (error) {
+    recordDevError('session', error);
     return null;
   }
 }

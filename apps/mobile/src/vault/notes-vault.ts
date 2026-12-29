@@ -1,6 +1,4 @@
 import {
-  decryptVaultPayload,
-  encryptVaultPayload,
   mergeSyncedNotes,
   migrateCachedMaterial,
   migrateVaultDraft,
@@ -17,6 +15,7 @@ import {
 
 import { clearVaultKey, loadOrCreateVaultKey, VaultKeyLossError } from '@/vault/crypto-key';
 import type { KeyValueStore } from '@/vault/memory';
+import { decryptVaultPayload, encryptVaultPayload } from '@/vault/payload-crypto';
 
 const VAULT_BLOB = 'medsight.vault.blob';
 

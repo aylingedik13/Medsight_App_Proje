@@ -39,19 +39,16 @@ export function ReliefPanel({ tokens }: { tokens: ThemeTokens }) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!job || (job.status !== 'queued' && job.status !== 'running')) {
-      return;
-    }
-    let cancelled = false;
-    const timer = setInterval(() => {
-      void poll(job.id, cancelled);
-    }, 400);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [job]);
+  function reasonMessage(reason?: string): string {
+    if (reason === 'low_confidence') return t('reliefLowConfidence');
+    if (reason === 'face') return t('reliefFace');
+    if (reason === 'pii' || reason === 'uncertain') return t('reliefPii');
+    if (reason === 'quota') return t('reliefQuota');
+    if (reason === 'cost_cap') return t('reliefCostCap');
+    if (reason === 'timeout') return t('reliefTimeout');
+    if (reason === 'cancelled') return t('reliefCancelled');
+    return t('reliefFailed');
+  }
 
   async function poll(jobId: string, cancelled: boolean) {
     try {
@@ -69,16 +66,19 @@ export function ReliefPanel({ tokens }: { tokens: ThemeTokens }) {
     }
   }
 
-  function reasonMessage(reason?: string): string {
-    if (reason === 'low_confidence') return t('reliefLowConfidence');
-    if (reason === 'face') return t('reliefFace');
-    if (reason === 'pii' || reason === 'uncertain') return t('reliefPii');
-    if (reason === 'quota') return t('reliefQuota');
-    if (reason === 'cost_cap') return t('reliefCostCap');
-    if (reason === 'timeout') return t('reliefTimeout');
-    if (reason === 'cancelled') return t('reliefCancelled');
-    return t('reliefFailed');
-  }
+  useEffect(() => {
+    if (!job || (job.status !== 'queued' && job.status !== 'running')) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setInterval(() => {
+      void poll(job.id, cancelled);
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [job]);
 
   async function startFromImage(capture: boolean) {
     if (connection === 'offline') {
@@ -90,6 +90,11 @@ export function ReliefPanel({ tokens }: { tokens: ThemeTokens }) {
       const picked = await pickAndPrepare(capture);
       if (picked === 'denied' || !picked) {
         setBusy(false);
+        return;
+      }
+      if (picked === 'failed') {
+        setBusy(false);
+        setMessage(t('photoAddFailed'));
         return;
       }
       await enqueue({

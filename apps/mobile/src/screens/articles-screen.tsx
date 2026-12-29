@@ -73,7 +73,7 @@ export function ArticlesScreen({ tokens }: { tokens: ThemeTokens }) {
   }, [authenticated, connection, filter, locale, query, t]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   async function addNote(item: ArticleItem) {

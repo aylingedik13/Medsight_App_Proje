@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
+import { recordDevError } from '@/state/dev-error';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { Glyph } from '@/components/ui/glyph';
@@ -21,6 +22,7 @@ import { useAppStore } from '@/state/app-store';
 import { getNotesVault } from '@/vault/runtime';
 import { disableScreenshotGuard, enableScreenshotGuard } from '@/vault/screenshot';
 import { syncNotesVault } from '@/vault/sync';
+import { isNotesSyncError, isSessionAuthError } from '@/vault/sync-errors';
 import { VaultKeyLossError } from '@/vault/crypto-key';
 
 const tagKey: Record<NoteTag, 'tagShift' | 'tagEncrypted' | 'tagLesson' | 'tagSigiSummary' | 'tagModelSketch'> = {
@@ -36,12 +38,14 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
   const setRoute = useAppStore((state) => state.setRoute);
   const openPlantCell = useAppStore((state) => state.openPlantCell);
   const connection = useAppStore((state) => state.connection);
-  const setConnection = useAppStore((state) => state.setConnection);
+  const setStatusBanner = useAppStore((state) => state.setStatusBanner);
   const [notes, setNotes] = useState<VaultNote[]>([]);
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [paste, setPaste] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const lastPin = useRef(false);
   const [showUpload, setShowUpload] = useState(false);
   const [locked, setLocked] = useState(false);
   const [dueCount, setDueCount] = useState(0);
@@ -66,6 +70,7 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
         setNotes([]);
         return;
       }
+      recordDevError('vault_open', error);
       setMessage(t('vaultLocked'));
     }
   }, [query, t]);
@@ -86,16 +91,40 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
       setDueCount(review.dueCount ?? 0);
       setReminderEnabled(review.reminderEnabled ?? true);
       setStudyCards(review.cards ?? []);
-    } catch {
+    } catch (error) {
+      recordDevError('study_load', error);
       if (mounted.current) setDueCount(0);
     }
   }, [connection]);
 
+  async function refreshStudy() {
+    if (connection === 'offline') return;
+    try {
+      const response = await apiFetch('/study/review-today');
+      if (!response.ok) return;
+      const body: unknown = await response.json();
+      if (!body || typeof body !== 'object') return;
+      const review = body as {
+        dueCount?: number;
+        reminderEnabled?: boolean;
+        cards?: Array<{ id: string; prompt: string; answer: string }>;
+      };
+      setDueCount(review.dueCount ?? 0);
+      setReminderEnabled(review.reminderEnabled ?? true);
+      setStudyCards(review.cards ?? []);
+    } catch (error) {
+      recordDevError('study_load', error);
+      setDueCount(0);
+    }
+  }
+
   useEffect(() => {
     mounted.current = true;
     void enableScreenshotGuard();
-    void load();
-    void loadStudy();
+    void Promise.resolve().then(() => {
+      void load();
+      void loadStudy();
+    });
     return () => {
       mounted.current = false;
       void disableScreenshotGuard();
@@ -120,9 +149,14 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
 
   async function savePaste(pin: boolean) {
     const body = paste.trim();
-    if (!body) return;
-    const vault = await getNotesVault();
+    lastPin.current = pin;
+    setSaveFailed(false);
+    if (!body) {
+      setMessage(t('notesEmpty'));
+      return;
+    }
     try {
+      const vault = await getNotesVault();
       await vault.upsert({
         body,
         pinned: pin,
@@ -134,23 +168,29 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
       } else {
         try {
           const synced = await syncNotesVault();
-          if (synced.wiped) {
-            setMessage(t('vaultWiped'));
-          } else if (synced.conflicts > 0) {
+          if (synced.conflicts > 0) {
             setMessage(t('conflictKept'));
+          } else {
+            setMessage(null);
           }
-          setConnection('online');
-        } catch {
+          setStatusBanner('none');
+        } catch (error) {
+          recordDevError(isSessionAuthError(error) ? 'session' : isNotesSyncError(error) ? 'notes_sync' : 'vault_open', error);
           await vault.saveDraft(body);
-          setConnection('offline');
-          setMessage(t('draftKept'));
+          setStatusBanner(isSessionAuthError(error) ? 'session' : isNotesSyncError(error) ? 'sync' : 'vault');
+          setMessage(isSessionAuthError(error) ? t('sessionIssueBanner') : isNotesSyncError(error) ? t('syncIssueBanner') : t('draftKept'));
         }
       }
       await load();
     } catch (error) {
+      recordDevError('vault_open', error);
       if (error instanceof VaultKeyLossError) {
         setLocked(true);
+        setMessage(t('vaultLocked'));
+        return;
       }
+      setSaveFailed(true);
+      setMessage(t('notesSaveFailed'));
     }
   }
 
@@ -162,11 +202,12 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
     }
     try {
       await syncNotesVault();
-      setConnection('online');
+      setStatusBanner('none');
       setMessage(t('draftReady'));
       await load();
-    } catch {
-      setConnection('offline');
+    } catch (error) {
+      recordDevError(isSessionAuthError(error) ? 'session' : 'notes_sync', error);
+      setStatusBanner(isSessionAuthError(error) ? 'session' : 'sync');
       setMessage(t('draftKept'));
     }
   }
@@ -181,8 +222,9 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
         setMessage(t('studyFailed'));
         return;
       }
-      await loadStudy();
-    } catch {
+      await refreshStudy();
+    } catch (error) {
+      recordDevError('study_quiz', error);
       setMessage(t('studyFailed'));
     }
   }
@@ -409,7 +451,11 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
               textAlignVertical: 'top',
             }}
           />
-          <View style={{ alignItems: 'flex-end' }}>
+          <AppText tokens={tokens} size="sm" tone="muted">
+            {t('notesEnterHint')}
+          </AppText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'flex-end' }}>
+            <AppButton tokens={tokens} variant="secondary" label={t('addNote')} onPress={() => void savePaste(false)} />
             <AppButton
               tokens={tokens}
               label={t('pinNote')}
@@ -422,6 +468,9 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
           <AppText tokens={tokens} accessibilityLiveRegion="polite">
             {message}
           </AppText>
+        ) : null}
+        {saveFailed ? (
+          <AppButton tokens={tokens} variant="secondary" label={t('retry')} onPress={() => void savePaste(lastPin.current)} />
         ) : null}
         {connection === 'online' ? (
           <AppButton tokens={tokens} variant="secondary" label={t('sendDraft')} onPress={() => void sendReadyDrafts()} />

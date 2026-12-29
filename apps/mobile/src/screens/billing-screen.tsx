@@ -63,7 +63,7 @@ export function BillingScreen({ tokens }: { tokens: ThemeTokens }) {
   }
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, []);
 
   async function send(path: string, payload: Record<string, unknown>) {

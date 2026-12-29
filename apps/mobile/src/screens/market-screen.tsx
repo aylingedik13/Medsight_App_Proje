@@ -135,7 +135,7 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
   }, [authenticated, connection, t]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   useEffect(() => {
@@ -242,6 +242,10 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
       const result = source === 'camera' ? await pickListingCamera() : await pickListingGallery();
       if (result.status === 'denied') {
         setPhotoDenied(true);
+        return;
+      }
+      if (result.status === 'failed') {
+        setMessage(t('photoAddFailed'));
         return;
       }
       if (result.status === 'picked') {

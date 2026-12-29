@@ -1,13 +1,15 @@
 import { Platform } from 'react-native';
 
-import { pickBrowserFile, prepareBrowserFile, type PreparedUpload } from './prepare-image';
+import { readPendingPickerAsset } from './pick-and-prepare';
+import { pickBrowserFile, prepareBrowserFile, prepareNativeImage, type PreparedUpload } from './prepare-image';
 
 export type PhotoAccess = 'granted' | 'denied' | 'limited' | 'undetermined';
 
 export type ListingPhotoResult =
   | { status: 'picked'; photo: PreparedUpload; access: PhotoAccess }
   | { status: 'canceled' }
-  | { status: 'denied'; source: 'gallery' | 'camera' };
+  | { status: 'denied'; source: 'gallery' | 'camera' }
+  | { status: 'failed' };
 
 type PermissionLike = {
   granted: boolean;
@@ -38,23 +40,8 @@ export function accessFromPermission(permission: PermissionLike): PhotoAccess {
   return 'undetermined';
 }
 
-async function prepareNativeAsset(uri: string): Promise<PreparedUpload> {
-  const Manipulator = await import('expo-image-manipulator');
-  const manipulated = await Manipulator.manipulateAsync(
-    uri,
-    [{ resize: { width: 1600 } }],
-    { compress: 0.86, format: Manipulator.SaveFormat.JPEG, base64: true },
-  );
-  if (!manipulated.base64) {
-    throw new Error('Görsel hazırlanamadı');
-  }
-  return {
-    filename: 'ilan.jpg',
-    mime: 'image/jpeg',
-    contentBase64: manipulated.base64,
-    width: manipulated.width,
-    height: manipulated.height,
-  };
+async function prepareNativeAsset(uri: string, width?: number, height?: number): Promise<PreparedUpload> {
+  return prepareNativeImage(uri, width, height, 'ilan.jpg');
 }
 
 async function pickWebImage(capture: boolean): Promise<PreparedUpload | null> {
@@ -72,6 +59,13 @@ async function defaultGetLibraryAccess(): Promise<PhotoAccess> {
 }
 
 async function defaultLaunchLibrary(): Promise<PreparedUpload | null> {
+  const pending = await readPendingPickerAsset();
+  if (pending === 'failed') {
+    throw new Error('Fotoğraf eklenemedi');
+  }
+  if (pending) {
+    return prepareNativeAsset(pending.uri, pending.width, pending.height);
+  }
   const ImagePicker = await import('expo-image-picker');
   const result = await ImagePicker.launchImageLibraryAsync({
     quality: 0.8,
@@ -82,7 +76,7 @@ async function defaultLaunchLibrary(): Promise<PreparedUpload | null> {
   if (result.canceled || !asset) {
     return null;
   }
-  return prepareNativeAsset(asset.uri);
+  return prepareNativeAsset(asset.uri, asset.width, asset.height);
 }
 
 async function defaultGetCameraAccess(): Promise<PhotoAccess> {
@@ -96,13 +90,20 @@ async function defaultRequestCamera(): Promise<PhotoAccess> {
 }
 
 async function defaultLaunchCamera(): Promise<PreparedUpload | null> {
+  const pending = await readPendingPickerAsset();
+  if (pending === 'failed') {
+    throw new Error('Fotoğraf eklenemedi');
+  }
+  if (pending) {
+    return prepareNativeAsset(pending.uri, pending.width, pending.height);
+  }
   const ImagePicker = await import('expo-image-picker');
   const result = await ImagePicker.launchCameraAsync({ quality: 0.8, exif: false });
   const asset = result.assets?.[0];
   if (result.canceled || !asset) {
     return null;
   }
-  return prepareNativeAsset(asset.uri);
+  return prepareNativeAsset(asset.uri, asset.width, asset.height);
 }
 
 export function createListingPhotoDeps(): ListingPhotoDeps {
@@ -131,7 +132,7 @@ export async function pickListingGallery(deps: ListingPhotoDeps = createListingP
     }
     return { status: 'picked', photo, access: access === 'limited' ? 'limited' : 'granted' };
   } catch {
-    return { status: 'denied', source: 'gallery' };
+    return access === 'denied' ? { status: 'denied', source: 'gallery' } : { status: 'failed' };
   }
 }
 
@@ -152,7 +153,7 @@ export async function pickListingCamera(deps: ListingPhotoDeps = createListingPh
     const photo = await deps.launchCamera();
     return photo ? { status: 'picked', photo, access: 'granted' } : { status: 'canceled' };
   } catch {
-    return { status: 'denied', source: 'camera' };
+    return { status: 'failed' };
   }
 }
 

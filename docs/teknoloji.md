@@ -16,6 +16,7 @@
 | expo-crypto / expo-screen-capture | ~58.0.9 / ~58.0.6 (Expo SDK 58) |
 | @react-native-async-storage/async-storage | 2.2.0 (Expo SDK 58) |
 | three / @react-three/fiber / expo-gl | 0.187 / 9.8.2 / ~58.0.4 (Faz 06'da cihazda doğrulanacak) |
+| expo-file-system | ~58.0.18 (Expo SDK 58; legacy okuma, GL anlık görüntüsü) |
 | LLM sağlayıcı | Yerelde `LLM_PROVIDER=mock`; canlı model sürümü sağlayıcı seçilince `docs/teknoloji.md`ye eklenir |
 | DOI / DergiPark OAI-PMH | Yerelde `DOI_PROVIDER=mock`, `OAI_PROVIDER=mock`; canlı çözümleme sağlayıcı seçilene kadar yapılmaz |
 | Web araması | Seçilen sağlayıcı Brave Search API; yerelde `SEARCH_PROVIDER=mock`, `WEB_SEARCH_ENABLED=false`. Google Custom Search JSON API yeni müşteriye kapalıdır ve 1 Ocak 2027’de kapanır |

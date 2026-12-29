@@ -5,6 +5,7 @@ import { useWindowDimensions } from 'react-native';
 import IndexScreen from '../app/index';
 import { writeLegalAccepted } from '../auth/legal-consent';
 import { useAppStore } from '../state/app-store';
+import { clearLastDevError, getLastDevStep } from '../state/dev-error';
 import { getNotesVault, wipeNotesVault } from '../vault/runtime';
 
 jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({
@@ -53,12 +54,18 @@ async function openPlantCell(extra: Record<string, unknown> = {}) {
   });
   await writeLegalAccepted(true);
   await render(<IndexScreen />);
+  if ((extra.route ?? 'plantCell') === 'plantCell') {
+    await screen.findByText('Bitki Hücresi, Organellere Göre Renk Kodlaması');
+  }
 }
 
 describe('Faz 23 bitki hücresi', () => {
   beforeEach(async () => {
     globalThis.__MEDSIGHT_PLANT_CELL_FAIL = false;
+    globalThis.__MEDSIGHT_PLANT_CELL_HOLD = false;
+    globalThis.__MEDSIGHT_PLANT_CELL_CAPTURE_FAIL = false;
     mockedDimensions.mockReturnValue({ width: 390, height: 844, scale: 2, fontScale: 1 });
+    clearLastDevError();
     await wipeNotesVault();
     globalThis.fetch = jest.fn(async () => ({
       ok: true,
@@ -88,10 +95,56 @@ describe('Faz 23 bitki hücresi', () => {
     expect(screen.queryByText('Aynı not iki yerde değişirse en son değiştirilen geçerlidir.')).toBeNull();
   });
 
+  it('tuval hazır değilken Not al pasiftir', async () => {
+    globalThis.__MEDSIGHT_PLANT_CELL_HOLD = true;
+    await openPlantCell();
+    const button = await screen.findByLabelText('Not al');
+    expect(button.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(button);
+    expect(screen.queryByText('Kalem')).toBeNull();
+  });
+
+  it('görüntü alınamazsa kırmızı kutu yerine mesaj gösterir', async () => {
+    globalThis.__MEDSIGHT_PLANT_CELL_CAPTURE_FAIL = true;
+    await openPlantCell();
+    const button = await screen.findByLabelText('Not al');
+    await waitFor(() => {
+      expect(button.props.accessibilityState.disabled).toBe(false);
+    });
+    await fireEvent.press(button);
+    expect(await screen.findByText('Görüntü alınamadı, tekrar dene')).toBeTruthy();
+    expect(screen.queryByText('Kalem')).toBeNull();
+    expect(getLastDevStep()).toBe('capture_start');
+  });
+
+  it('Not al adımlarını kaydeder ve editörü ekranın önüne açar', async () => {
+    await openPlantCell();
+    await fireEvent.press(await screen.findByText('Not al'));
+    expect(await screen.findByText('Kalem')).toBeTruthy();
+    expect(screen.getByText('Silgi')).toBeTruthy();
+    expect(screen.getByText('Koyu')).toBeTruthy();
+    expect(screen.getByText(/Kalınlık/)).toBeTruthy();
+    expect(screen.getByText('Geri al')).toBeTruthy();
+    expect(screen.getByText('İleri al')).toBeTruthy();
+    expect(screen.getByText('Temizle')).toBeTruthy();
+    expect(screen.getByLabelText('Yazı notu')).toBeTruthy();
+    expect(screen.getByText('Notu kaydet')).toBeTruthy();
+    expect(getLastDevStep()).toBe('editor_open');
+  });
+
+  it('sahne açıkken çizim katmanı görünmez', async () => {
+    await openPlantCell();
+    expect(await screen.findByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeTruthy();
+    expect(screen.queryByText('Kalem')).toBeNull();
+    await fireEvent.press(screen.getByText('Not al'));
+    expect(await screen.findByText('Kalem')).toBeTruthy();
+    expect(screen.queryByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeNull();
+  });
+
   it('not alır, kaydeder ve listeler', async () => {
     await openPlantCell();
     await fireEvent.press(await screen.findByText('Not al'));
-    await fireEvent.changeText(screen.getByLabelText('Başlık'), 'Çekirdek notu');
+    await fireEvent.changeText(await screen.findByLabelText('Başlık'), 'Çekirdek notu');
     await fireEvent.changeText(screen.getByLabelText('Yazı notu'), 'Nükleus');
     await fireEvent.press(screen.getByText('Notu kaydet'));
     expect(await screen.findByText('3D not kaydedildi.')).toBeTruthy();
@@ -102,11 +155,11 @@ describe('Faz 23 bitki hücresi', () => {
   it('aynı modelden ikinci notu ayrı kaydeder', async () => {
     await openPlantCell();
     await fireEvent.press(await screen.findByText('Not al'));
-    await fireEvent.changeText(screen.getByLabelText('Başlık'), 'Birinci not');
+    await fireEvent.changeText(await screen.findByLabelText('Başlık'), 'Birinci not');
     await fireEvent.press(screen.getByText('Notu kaydet'));
     expect(await screen.findByText('Birinci not')).toBeTruthy();
     await fireEvent.press(await screen.findByText('Not al'));
-    await fireEvent.changeText(screen.getByLabelText('Başlık'), 'İkinci not');
+    await fireEvent.changeText(await screen.findByLabelText('Başlık'), 'İkinci not');
     await fireEvent.press(screen.getByText('Notu kaydet'));
     expect(await screen.findByText('İkinci not')).toBeTruthy();
     expect(screen.getByText('Birinci not')).toBeTruthy();
@@ -160,7 +213,7 @@ describe('Faz 23 bitki hücresi', () => {
   it('çizim araçlarını gösterir', async () => {
     await openPlantCell();
     await fireEvent.press(await screen.findByText('Not al'));
-    expect(screen.getByText('Kalem')).toBeTruthy();
+    expect(await screen.findByText('Kalem')).toBeTruthy();
     expect(screen.getByText('Silgi')).toBeTruthy();
     expect(screen.getByText('Koyu')).toBeTruthy();
     expect(screen.getByText('Vurgu')).toBeTruthy();
@@ -223,7 +276,7 @@ describe('Faz 23 bitki hücresi', () => {
     mockedDimensions.mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 });
     await openPlantCell({ themePreference: 'dark', themeOverride: 'dark', fontScale: 2 });
     await fireEvent.press(await screen.findByText('Not al'));
-    expect(screen.getByText('Kalem')).toBeTruthy();
+    expect(await screen.findByText('Kalem')).toBeTruthy();
     expect(screen.getByLabelText('Yazı notu')).toBeTruthy();
     expect(screen.getByText('Notu kaydet')).toBeTruthy();
     expect(screen.getByText('Bitki Hücresi, Organellere Göre Renk Kodlaması')).toBeTruthy();
@@ -232,7 +285,7 @@ describe('Faz 23 bitki hücresi', () => {
   it('açık temada çizim araçları ve not metni durur', async () => {
     await openPlantCell({ themePreference: 'light', themeOverride: 'light' });
     await fireEvent.press(await screen.findByText('Not al'));
-    expect(screen.getByText('Kalem')).toBeTruthy();
+    expect(await screen.findByText('Kalem')).toBeTruthy();
     expect(screen.getByLabelText('Yazı notu')).toBeTruthy();
     expect(screen.getByText('Notu kaydet')).toBeTruthy();
   });
@@ -240,7 +293,7 @@ describe('Faz 23 bitki hücresi', () => {
   it('çevrimdışı bayrak kapalıyken taslak yazılmaz ve taslak metni görünmez', async () => {
     await openPlantCell({ connection: 'offline' });
     await fireEvent.press(await screen.findByText('Not al'));
-    await fireEvent.changeText(screen.getByLabelText('Başlık'), 'Yarım not');
+    await fireEvent.changeText(await screen.findByLabelText('Başlık'), 'Yarım not');
     const vault = await getNotesVault();
     expect(await vault.listDrafts()).toHaveLength(0);
     expect(screen.queryByText('Yarım çizim yerel taslakta duruyor.')).toBeNull();
@@ -268,7 +321,7 @@ describe('Faz 23 bitki hücresi', () => {
     await openPlantCell();
     expect(await screen.findByText('Bu modelin notları (50/50)')).toBeTruthy();
     await fireEvent.press(await screen.findByText('Not al'));
-    await fireEvent.press(screen.getByText('Notu kaydet'));
+    await fireEvent.press(await screen.findByText('Notu kaydet'));
     expect(await screen.findByText('Bu model için en fazla 50 not kaydedilebilir.')).toBeTruthy();
   });
 
@@ -282,7 +335,7 @@ describe('Faz 23 bitki hücresi', () => {
     await openPlantCell({ connection: 'offline' });
     expect(await screen.findByText('Çekirdek notu')).toBeTruthy();
     await fireEvent.press(await screen.findByText('Not al'));
-    expect(screen.getByText('Kalem')).toBeTruthy();
+    expect(await screen.findByText('Kalem')).toBeTruthy();
   });
 
   it('çıkış yapılınca cihazdaki 3D notlar silinir', async () => {

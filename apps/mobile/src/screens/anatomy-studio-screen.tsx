@@ -14,7 +14,7 @@ import {
   type ThemeTokens,
 } from '@medsight/shared';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
@@ -30,7 +30,10 @@ const layerLabelKey = {
   valves: 'anatomyLayerValves',
 } as const;
 
-function detectWebGl(): boolean {
+export function detectWebGl(os: typeof Platform.OS = Platform.OS): boolean {
+  if (os !== 'web') {
+    return true;
+  }
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
     return false;
   }
@@ -62,15 +65,16 @@ export function AnatomyStudioScreen({ tokens }: { tokens: ThemeTokens }) {
   const webgl = detectWebGl();
   const allow3d = canOpen3d({ webgl, weakDevice: false });
 
-  useEffect(() => {
-    if (!model) return;
+  const [sceneModelId, setSceneModelId] = useState(model?.id ?? null);
+  if (model && model.id !== sceneModelId) {
     const initial = defaultSceneState(model);
+    setSceneModelId(model.id);
     setLayers(initial.layers);
     setPins(initial.pins);
     setSelectedPinId(initial.pins[0]?.id ?? null);
     setZoom(1);
     setView3d(false);
-  }, [model?.id]);
+  }
 
   useEffect(() => {
     let cancelled = false;

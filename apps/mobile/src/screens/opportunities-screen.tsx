@@ -17,6 +17,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { nextPermission, type RadarPermission } from '@/radar/permissions';
+import { recordDevError } from '@/state/dev-error';
 import { useAppStore } from '@/state/app-store';
 
 type OpportunityItem = {
@@ -130,7 +131,8 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
         setItems((current) => (nextCursor ? [...current, ...radarItems] : nextItems));
         setCursor(body.nextCursor ?? null);
         setStatus(nextItems.length === 0 && !nextCursor ? 'empty' : 'ready');
-      } catch {
+      } catch (error) {
+        recordDevError('opportunities', error);
         setStatus('error');
       }
     },
@@ -161,17 +163,18 @@ export function OpportunitiesScreen({ tokens }: { tokens: ThemeTokens }) {
       );
       setProviders(nextItems);
       setProviderStatus(nextItems.length === 0 ? 'empty' : 'ready');
-    } catch {
+    } catch (error) {
+      recordDevError('opportunities', error);
       setProviderStatus('error');
     }
   }, [authenticated, connection, locale, t]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   useEffect(() => {
-    void loadProviders();
+    void Promise.resolve().then(() => loadProviders());
   }, [loadProviders]);
 
   async function saveCalendarPermission(allow: boolean) {

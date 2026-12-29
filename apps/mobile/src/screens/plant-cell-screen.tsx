@@ -37,6 +37,7 @@ import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { useCopy } from '@/i18n/use-copy';
 import { PlantCellStage } from '@/screens/plant-cell-stage';
+import { recordDevError, recordDevStep } from '@/state/dev-error';
 import { useAppStore } from '@/state/app-store';
 import { getNotesVault } from '@/vault/runtime';
 import { syncNotesVault } from '@/vault/sync';
@@ -119,10 +120,13 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   const [color, setColor] = useState<string>(tokens.text);
   const [width, setWidth] = useState(3);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const captureRef = useRef<() => string>(() => '');
-  const strokeRef = useRef<Array<{ x: number; y: number }>>([]);
-  const pinchRef = useRef(0);
+  const captureRef = useRef<(() => Promise<string>) | null>(null);
+  const [stageReady, setStageReady] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const strokeGesture = useMemo(() => ({ points: [] as Array<{ x: number; y: number }> }), []);
+  const pinchGesture = useMemo(() => ({ distance: 0 }), []);
   const stageRef = useRef<ComponentRef<typeof View>>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const opened = canOpenLicensedModel(plantCellModel);
 
   const loadNotes = useCallback(async () => {
@@ -158,30 +162,33 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
 
   useEffect(() => {
     let cancelled = false;
-    setNotesReady(false);
-    void loadNotes()
-      .then(async (listed) => {
-        if (cancelled) return;
-        if (openNoteId) {
-          const found = listed.find((note) => note.id === openNoteId);
-          const body = found ? parseModelNote(found.body) : null;
-          if (body && found) {
-            setEditor({
-              id: found.id,
-              title: found.title,
-              text: body.text,
-              image: body.image,
-              history: { strokes: body.strokes, undo: [], redo: [] },
-              createdAt: body.createdAt,
-            });
-            return;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setNotesReady(false);
+      void loadNotes()
+        .then(async (listed) => {
+          if (cancelled) return;
+          if (openNoteId) {
+            const found = listed.find((note) => note.id === openNoteId);
+            const body = found ? parseModelNote(found.body) : null;
+            if (body && found) {
+              setEditor({
+                id: found.id,
+                title: found.title,
+                text: body.text,
+                image: body.image,
+                history: { strokes: body.strokes, undo: [], redo: [] },
+                createdAt: body.createdAt,
+              });
+              return;
+            }
           }
-        }
-        await restoreDraft();
-      })
-      .finally(() => {
-        if (!cancelled) setNotesReady(true);
-      });
+          await restoreDraft();
+        })
+        .finally(() => {
+          if (!cancelled) setNotesReady(true);
+        });
+    });
     return () => {
       cancelled = true;
     };
@@ -189,7 +196,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
 
   useEffect(() => {
     if (!MODEL_SKETCH_OFFLINE_ENABLED || connection !== 'online') return;
-    setSyncing(true);
+    void Promise.resolve().then(() => setSyncing(true));
     void syncNotesVault()
       .catch(() => undefined)
       .finally(() => {
@@ -228,26 +235,26 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
         onPanResponderTerminationRequest: () => false,
         onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: (event) => {
-          pinchRef.current = pinchDistance(event.nativeEvent.touches);
+          pinchGesture.distance = pinchDistance(event.nativeEvent.touches);
         },
         onPanResponderMove: (event, gesture) => {
           const touches = event.nativeEvent.touches;
           if (touches.length >= 2) {
             const next = pinchDistance(touches);
-            if (pinchRef.current > 0 && next > 0) {
-              const ratio = next / pinchRef.current;
+            if (pinchGesture.distance > 0 && next > 0) {
+              const ratio = next / pinchGesture.distance;
               setZoom((value) => Math.min(3, Math.max(0.4, Number((value * ratio).toFixed(2)))));
             }
-            pinchRef.current = next;
+            pinchGesture.distance = next;
             return;
           }
           setRotation((current) => [current[0] + gesture.dy * 0.01, current[1] + gesture.dx * 0.01, 0]);
         },
         onPanResponderRelease: () => {
-          pinchRef.current = 0;
+          pinchGesture.distance = 0;
         },
       }),
-    [editor],
+    [editor, pinchGesture],
   );
 
   const drawResponder = useMemo(
@@ -258,17 +265,17 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
         onPanResponderTerminationRequest: () => false,
         onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: (event) => {
-          strokeRef.current = [{ x: event.nativeEvent.locationX, y: event.nativeEvent.locationY }];
+          strokeGesture.points = [{ x: event.nativeEvent.locationX, y: event.nativeEvent.locationY }];
         },
         onPanResponderMove: (event) => {
-          strokeRef.current = [
-            ...strokeRef.current,
+          strokeGesture.points = [
+            ...strokeGesture.points,
             { x: event.nativeEvent.locationX, y: event.nativeEvent.locationY },
           ];
         },
         onPanResponderRelease: () => {
-          const points = strokeRef.current;
-          strokeRef.current = [];
+          const points = strokeGesture.points;
+          strokeGesture.points = [];
           setEditor((current) => {
             if (!current) return current;
             const next = {
@@ -280,7 +287,7 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
           });
         },
       }),
-    [color, editor, tool, width],
+    [color, editor, strokeGesture, tool, width],
   );
 
   async function persistDraft(next: EditorState) {
@@ -304,19 +311,52 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   }
 
   async function takeNote() {
-    const image = captureRef.current();
-    const next: EditorState = {
-      id: null,
-      title: '',
-      text: '',
-      image,
-      history: emptySketchHistory(),
-      createdAt: Date.now(),
-    };
-    setEditor(next);
-    setConfirmDelete(false);
-    await persistDraft(next);
-    if (MODEL_SKETCH_OFFLINE_ENABLED) setMessage(t('sketchDraft'));
+    recordDevStep('capture_start');
+    const capture = captureRef.current;
+    if (!stageReady || !capture) {
+      recordDevError('capture_start', new Error('Tuval hazır değil'));
+      setMessage(t('sketchCaptureFailed'));
+      return;
+    }
+    setCapturing(true);
+    setMessage(null);
+    try {
+      const image = await new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(t('sketchCaptureFailed'))), 8000);
+        capture().then(
+          (value) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          (error: unknown) => {
+            clearTimeout(timer);
+            reject(error);
+          },
+        );
+      });
+      if (!image.startsWith('data:image/')) {
+        throw new Error('Görüntü boş');
+      }
+      recordDevStep('capture_done');
+      const next: EditorState = {
+        id: null,
+        title: '',
+        text: '',
+        image,
+        history: emptySketchHistory(),
+        createdAt: Date.now(),
+      };
+      setEditor(next);
+      setConfirmDelete(false);
+      recordDevStep('editor_open');
+      await persistDraft(next);
+      if (MODEL_SKETCH_OFFLINE_ENABLED) setMessage(t('sketchDraft'));
+    } catch (error) {
+      recordDevError('capture_start', error);
+      setMessage(t('sketchCaptureFailed'));
+    } finally {
+      setCapturing(false);
+    }
   }
 
   async function saveNote() {
@@ -357,7 +397,8 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
     if (MODEL_SKETCH_OFFLINE_ENABLED && connection === 'online') {
       try {
         await syncNotesVault();
-      } catch {
+      } catch (error) {
+        recordDevError('notes_sync', error);
         await vault.saveDraft(encodeModelNote(prepared.note), 'note');
       }
     }
@@ -408,7 +449,11 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }}>
       <ScrollView
+        ref={scrollRef}
         scrollEnabled={editor === null}
+        onContentSizeChange={() => {
+          if (editor) scrollRef.current?.scrollTo({ y: 0, animated: false });
+        }}
         contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: 96 }}
       >
         <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
@@ -456,6 +501,8 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
                     label={t('plantCellRetry')}
                     onPress={() => {
                       setLoadError(false);
+                      setStageReady(false);
+                      captureRef.current = null;
                       setReloadKey((value) => value + 1);
                     }}
                   />
@@ -467,8 +514,13 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
                   zoom={zoom}
                   onReady={(capture) => {
                     captureRef.current = capture;
+                    setStageReady(true);
                   }}
-                  onError={() => setLoadError(true)}
+                  onError={() => {
+                    captureRef.current = null;
+                    setStageReady(false);
+                    setLoadError(true);
+                  }}
                 />
               )}
             </View>
@@ -481,12 +533,93 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
                 setZoom(1);
               }}
             />
-            <AppButton tokens={tokens} label={t('plantCellTakeNote')} onPress={() => void takeNote()} />
+            <AppButton
+              tokens={tokens}
+              label={t('plantCellTakeNote')}
+              disabled={!stageReady}
+              loading={capturing}
+              onPress={() => void takeNote()}
+            />
           </View>
         ) : null}
 
-        {editor ? (
-          <View style={{ gap: spacing.sm }}>
+
+        <AppText tokens={tokens} weight="semibold">
+          {t('plantCellNotes')} ({notes.length}/{MODEL_NOTE_LIMIT})
+        </AppText>
+        <TextInput
+          accessibilityLabel={t('sketchSearch')}
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('sketchSearch')}
+          placeholderTextColor={tokens.muted}
+          style={{
+            minHeight: touchTarget,
+            borderWidth: 1,
+            borderColor: tokens.border,
+            borderRadius: radius.md,
+            color: tokens.text,
+            paddingHorizontal: spacing.md,
+            ...inputTextStyle,
+          }}
+        />
+        {visibleNotes.length === 0 ? (
+          <AppText tokens={tokens} tone="muted">
+            {t('sketchEmpty')}
+          </AppText>
+        ) : (
+          visibleNotes.map((note) => (
+            <Pressable
+              key={note.vaultId}
+              accessibilityRole="button"
+              accessibilityLabel={note.title}
+              onPress={() => {
+                setConfirmDelete(false);
+                setEditor({
+                  id: note.vaultId,
+                  title: note.title,
+                  text: note.text,
+                  image: note.image,
+                  history: { strokes: note.strokes, undo: [], redo: [] },
+                  createdAt: note.createdAt,
+                });
+              }}
+              style={{
+                minHeight: touchTarget,
+                padding: spacing.md,
+                borderRadius: radius.md,
+                backgroundColor: tokens.surface,
+              }}
+            >
+              <AppText tokens={tokens} weight="semibold">
+                {note.title}
+              </AppText>
+              <AppText tokens={tokens} tone="muted">
+                {note.modelName} · {new Date(note.createdAt).toLocaleDateString(locale === 'en' ? 'en' : 'tr')}
+              </AppText>
+            </Pressable>
+          ))
+        )}
+        <AppButton tokens={tokens} variant="ghost" label={t('back')} onPress={() => setRoute('lesson3d')} />
+      </ScrollView>
+      {editor ? (
+        <View
+          accessibilityViewIsModal
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: tokens.bg }}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: 96 }}
+          >
+            <View style={{ gap: spacing.sm }}>
+            <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
+              {locale === 'en' ? plantCellModel.name : plantCellModel.nameTr}
+            </AppText>
+            {message ? (
+              <AppText tokens={tokens} accessibilityLiveRegion="polite">
+                {message}
+              </AppText>
+            ) : null}
             <View style={{ height: 280 }}>
               {editor.image ? (
                 <Image
@@ -659,67 +792,10 @@ export function PlantCellScreen({ tokens }: { tokens: ThemeTokens }) {
                 />
               )
             ) : null}
-          </View>
-        ) : null}
-
-        <AppText tokens={tokens} weight="semibold">
-          {t('plantCellNotes')} ({notes.length}/{MODEL_NOTE_LIMIT})
-        </AppText>
-        <TextInput
-          accessibilityLabel={t('sketchSearch')}
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t('sketchSearch')}
-          placeholderTextColor={tokens.muted}
-          style={{
-            minHeight: touchTarget,
-            borderWidth: 1,
-            borderColor: tokens.border,
-            borderRadius: radius.md,
-            color: tokens.text,
-            paddingHorizontal: spacing.md,
-            ...inputTextStyle,
-          }}
-        />
-        {visibleNotes.length === 0 ? (
-          <AppText tokens={tokens} tone="muted">
-            {t('sketchEmpty')}
-          </AppText>
-        ) : (
-          visibleNotes.map((note) => (
-            <Pressable
-              key={note.vaultId}
-              accessibilityRole="button"
-              accessibilityLabel={note.title}
-              onPress={() => {
-                setConfirmDelete(false);
-                setEditor({
-                  id: note.vaultId,
-                  title: note.title,
-                  text: note.text,
-                  image: note.image,
-                  history: { strokes: note.strokes, undo: [], redo: [] },
-                  createdAt: note.createdAt,
-                });
-              }}
-              style={{
-                minHeight: touchTarget,
-                padding: spacing.md,
-                borderRadius: radius.md,
-                backgroundColor: tokens.surface,
-              }}
-            >
-              <AppText tokens={tokens} weight="semibold">
-                {note.title}
-              </AppText>
-              <AppText tokens={tokens} tone="muted">
-                {note.modelName} · {new Date(note.createdAt).toLocaleDateString(locale === 'en' ? 'en' : 'tr')}
-              </AppText>
-            </Pressable>
-          ))
-        )}
-        <AppButton tokens={tokens} variant="ghost" label={t('back')} onPress={() => setRoute('lesson3d')} />
-      </ScrollView>
+            </View>
+          </ScrollView>
+        </View>
+      ) : null}
     </View>
   );
 }

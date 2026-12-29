@@ -1,17 +1,19 @@
 import { plantCellModel, type ThemeTokens } from '@medsight/shared';
 import { Canvas, useLoader, useThree } from '@react-three/fiber';
+import { Asset } from 'expo-asset';
 import { Component, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Image, View } from 'react-native';
+import { Image, Platform, View } from 'react-native';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Group } from 'three';
 
 import plantCellGlb from '../../../../assets/models/nih-ornek/plant-cell-nih3d-small.glb';
+import { captureStageImage } from '@/screens/capture-stage';
 
 type StageProps = {
   tokens: ThemeTokens;
   rotation: [number, number, number];
   zoom: number;
-  onReady: (capture: () => string) => void;
+  onReady: (capture: () => Promise<string>) => void;
   onError: () => void;
 };
 
@@ -29,16 +31,19 @@ function resolveGlbUri(mod: unknown): string | null {
   return null;
 }
 
-function CaptureBridge({ onReady }: { onReady: (capture: () => string) => void }) {
+async function loadGlbUri(mod: unknown): Promise<string | null> {
+  if (Platform.OS !== 'web' && typeof mod === 'number') {
+    const asset = Asset.fromModule(mod);
+    await asset.downloadAsync();
+    return asset.localUri ?? asset.uri ?? null;
+  }
+  return resolveGlbUri(mod);
+}
+
+function CaptureBridge({ onReady }: { onReady: (capture: () => Promise<string>) => void }) {
   const { gl } = useThree();
   useEffect(() => {
-    onReady(() => {
-      const canvas = gl.domElement as { toDataURL?: (type?: string, quality?: number) => string };
-      if (typeof canvas.toDataURL === 'function') {
-        return canvas.toDataURL('image/jpeg', 0.72);
-      }
-      return '';
-    });
+    onReady(() => captureStageImage(gl));
   }, [gl, onReady]);
   return null;
 }
@@ -80,16 +85,22 @@ export function PlantCellStage({ tokens, rotation, zoom, onReady, onError }: Sta
   const [uri, setUri] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const next = resolveGlbUri(plantCellGlb);
-      if (!next) {
-        onError();
-        return;
-      }
-      setUri(next);
-    } catch {
-      onError();
-    }
+    let cancelled = false;
+    void loadGlbUri(plantCellGlb)
+      .then((next) => {
+        if (cancelled) return;
+        if (!next) {
+          onError();
+          return;
+        }
+        setUri(next);
+      })
+      .catch(() => {
+        if (!cancelled) onError();
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [onError]);
 
   if (!uri) {
@@ -99,21 +110,23 @@ export function PlantCellStage({ tokens, rotation, zoom, onReady, onError }: Sta
   return (
     <View style={{ flex: 1, minHeight: 280, backgroundColor: tokens.bg }}>
       <StageErrorBoundary onError={onError}>
-        <Canvas
-          camera={{ position: [0, 0, 3.2], fov: 45 }}
-          gl={{ preserveDrawingBuffer: true }}
-          onCreated={({ gl }) => {
-            gl.setClearColor(tokens.bg);
-          }}
-          style={{ flex: 1 }}
-        >
-          <ambientLight intensity={0.75} />
-          <directionalLight position={[2, 3, 4]} intensity={1.1} />
-          <Suspense fallback={null}>
-            <PlantCellModel uri={uri} rotation={rotation} zoom={zoom} />
-          </Suspense>
-          <CaptureBridge onReady={onReady} />
-        </Canvas>
+        <View pointerEvents="none" style={{ flex: 1 }}>
+          <Canvas
+            camera={{ position: [0, 0, 3.2], fov: 45 }}
+            gl={{ preserveDrawingBuffer: true }}
+            onCreated={({ gl }) => {
+              gl.setClearColor(tokens.bg);
+            }}
+            style={{ flex: 1 }}
+          >
+            <ambientLight intensity={0.75} />
+            <directionalLight position={[2, 3, 4]} intensity={1.1} />
+            <Suspense fallback={null}>
+              <PlantCellModel uri={uri} rotation={rotation} zoom={zoom} />
+            </Suspense>
+            <CaptureBridge onReady={onReady} />
+          </Canvas>
+        </View>
       </StageErrorBoundary>
     </View>
   );

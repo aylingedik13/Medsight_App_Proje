@@ -77,6 +77,11 @@ export function StaffToolsScreen({ tokens }: { tokens: ThemeTokens }) {
   const initialTool = useAppStore((state) => state.staffTool);
   const setRoute = useAppStore((state) => state.setRoute);
   const [tool, setTool] = useState<StaffToolId>(initialTool);
+  const [toolSource, setToolSource] = useState<StaffToolId>(initialTool);
+  if (initialTool !== toolSource) {
+    setToolSource(initialTool);
+    setTool(initialTool);
+  }
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
   const [message, setMessage] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -133,11 +138,7 @@ export function StaffToolsScreen({ tokens }: { tokens: ThemeTokens }) {
   }, [authenticated, connection, query, region, t]);
 
   useEffect(() => {
-    setTool(initialTool);
-  }, [initialTool]);
-
-  useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   async function addHandover() {

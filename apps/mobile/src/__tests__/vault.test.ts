@@ -100,6 +100,15 @@ describe('şifreli not kasası', () => {
     expect(await vault.list()).toHaveLength(0);
   });
 
+  it('aynı anda iki kez açılınca kasa anahtarı bozulmaz', async () => {
+    const storage = createMemoryKeyValueStore();
+    const keys = createMemoryKeyValueStore();
+    const vault = createNotesVault({ storage, keyStore: keys, deviceId: 'device-a' });
+    await Promise.all([vault.list(), vault.listDrafts(), vault.markDraftsReady()]);
+    await vault.upsert({ body: 'eşzamanlı açılış notu' });
+    expect((await vault.list()).some((note) => note.body === 'eşzamanlı açılış notu')).toBe(true);
+  });
+
   it('3D taslak silinince listeden düşer', async () => {
     const storage = createMemoryKeyValueStore();
     const keys = createMemoryKeyValueStore();

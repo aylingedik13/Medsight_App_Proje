@@ -238,21 +238,23 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
   }, [threadId]);
 
   useEffect(() => {
-    void loadAccess();
+    void Promise.resolve().then(() => loadAccess());
   }, [loadAccess]);
 
   useEffect(() => {
     if (allowed !== true) return;
-    if (pane === 'list') void loadInbox();
-    if (pane === 'requests' || pane === 'restricted') void loadRequests();
-    if (pane === 'blocked') void loadBlocked();
-    if (pane === 'thread') void loadThread();
-    if (pane === 'compose') {
-      void latestDraft('message').then((value) => {
-        if (value) setDraft(value);
-      });
-      setStatus('ready');
-    }
+    void Promise.resolve().then(() => {
+      if (pane === 'list') void loadInbox();
+      if (pane === 'requests' || pane === 'restricted') void loadRequests();
+      if (pane === 'blocked') void loadBlocked();
+      if (pane === 'thread') void loadThread();
+      if (pane === 'compose') {
+        void latestDraft('message').then((value) => {
+          if (value) setDraft(value);
+        });
+        setStatus('ready');
+      }
+    });
   }, [allowed, loadBlocked, loadInbox, loadRequests, loadThread, pane]);
 
   useEffect(() => {
@@ -380,6 +382,10 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
     if (picked.status === 'denied') {
       setPermDenied(true);
       setNotice(t('dmPermissionDenied'));
+      return;
+    }
+    if (picked.status === 'failed') {
+      setNotice(t('photoAddFailed'));
       return;
     }
     await sendMedia(picked.photo.filename.replace('ilan.jpg', 'sohbet.jpg'), 'image/jpeg', picked.photo.contentBase64);

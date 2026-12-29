@@ -55,6 +55,10 @@ jest.mock('expo-screen-capture', () => ({
   allowScreenCaptureAsync: async () => undefined,
 }));
 
+jest.mock('./src/screens/plant-cell-loader', () => ({
+  importPlantCellScreen: () => Promise.resolve(jest.requireActual('./src/screens/plant-cell-screen')),
+}));
+
 jest.mock('./src/screens/plant-cell-stage', () => {
   const React = require('react');
   const { View } = require('react-native');
@@ -63,7 +67,7 @@ jest.mock('./src/screens/plant-cell-stage', () => {
       onReady,
       onError,
     }: {
-      onReady: (capture: () => string) => void;
+      onReady: (capture: () => Promise<string>) => void;
       onError: () => void;
     }) => {
       React.useEffect(() => {
@@ -71,9 +75,30 @@ jest.mock('./src/screens/plant-cell-stage', () => {
           onError();
           return;
         }
-        onReady(() => 'data:image/jpeg;base64,aaa');
+        if (globalThis.__MEDSIGHT_PLANT_CELL_HOLD === true) {
+          return;
+        }
+        onReady(async () => {
+          if (globalThis.__MEDSIGHT_PLANT_CELL_CAPTURE_FAIL === true) {
+            throw new Error("Missing 'READ' permission");
+          }
+          return 'data:image/jpeg;base64,aaa';
+        });
       }, [onError, onReady]);
       return React.createElement(View, { accessibilityLabel: 'plant-cell-stage' });
     },
   };
 });
+
+// React Native loads these through lazy getters. The first access transforms a large
+// module tree, and with Jest cache disabled that cost can exceed a test timeout.
+const rn = require('react-native');
+void rn.FlatList;
+void rn.Image;
+void rn.Linking;
+void rn.Modal;
+void rn.Pressable;
+void rn.ScrollView;
+void rn.Share;
+void rn.Text;
+void rn.TextInput;

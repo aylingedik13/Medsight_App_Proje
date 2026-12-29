@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { apiBase } from '@/auth/session';
 import { BottomNav } from '@/components/shell/bottom-nav';
 import { DrawerMenu } from '@/components/shell/drawer-menu';
 import { OfflineBanner } from '@/components/shell/offline-banner';
@@ -29,11 +28,10 @@ import { ArticlesScreen } from '@/screens/articles-screen';
 import { LegalScreen } from '@/screens/legal-screen';
 import { MessagesScreen } from '@/screens/messages-screen';
 import { DmReviewScreen } from '@/screens/dm-review-screen';
-import { PlantCellScreen } from '@/screens/plant-cell-screen';
+import { PlantCellGate } from '@/screens/plant-cell-gate';
 import { useAppStore } from '@/state/app-store';
 import { useAppTheme } from '@/theme/use-app-theme';
-import { getNotesVault } from '@/vault/runtime';
-import { syncNotesVault } from '@/vault/sync';
+import { probeConnection } from '@/vault/probe-connection';
 
 const placeholderTitle: Record<string, MessageKey> = {
   discover: 'discover',
@@ -55,27 +53,21 @@ export function AppShell() {
   const { width } = useWindowDimensions();
   const route = useAppStore((state) => state.route);
   const connection = useAppStore((state) => state.connection);
+  const statusBanner = useAppStore((state) => state.statusBanner);
   const setConnection = useAppStore((state) => state.setConnection);
+  const setStatusBanner = useAppStore((state) => state.setStatusBanner);
   const mode = layoutMode(width);
-
-  async function probeConnection() {
-    try {
-      await fetch(`${apiBase}/health`);
-      setConnection('online');
-      const vault = await getNotesVault();
-      await vault.markDraftsReady();
-      await syncNotesVault();
-    } catch {
-      setConnection('offline');
-    }
-  }
+  const visibleBanner = connection === 'offline' ? 'offline' : statusBanner;
 
   useEffect(() => {
     void probeConnection();
     const onOnline = () => {
       void probeConnection();
     };
-    const onOffline = () => setConnection('offline');
+    const onOffline = () => {
+      setConnection('offline');
+      setStatusBanner('offline');
+    };
     const canListen = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
     if (canListen) {
       window.addEventListener('online', onOnline);
@@ -87,7 +79,7 @@ export function AppShell() {
         window.removeEventListener('offline', onOffline);
       }
     };
-  }, [setConnection]);
+  }, [setConnection, setStatusBanner]);
 
   let body = <HomeScreen tokens={tokens} />;
   if (route === 'lectureNotes') body = <LectureNotesScreen tokens={tokens} />;
@@ -108,7 +100,7 @@ export function AppShell() {
   else if (route === 'legal') body = <LegalScreen tokens={tokens} />;
   else if (route === 'messages') body = <MessagesScreen tokens={tokens} />;
   else if (route === 'dmReview') body = <DmReviewScreen tokens={tokens} />;
-  else if (route === 'plantCell') body = <PlantCellScreen tokens={tokens} />;
+  else if (route === 'plantCell') body = <PlantCellGate tokens={tokens} />;
   else if (route !== 'home') {
     body = <PlaceholderScreen tokens={tokens} titleKey={placeholderTitle[route] ?? 'home'} />;
   }
@@ -134,8 +126,8 @@ export function AppShell() {
           route === 'plantCell' ? null : (
             <TopBar tokens={tokens} />
           )}
-          {connection === 'offline' ? (
-            <OfflineBanner tokens={tokens} onRetry={() => void probeConnection()} />
+          {visibleBanner !== 'none' ? (
+            <OfflineBanner tokens={tokens} kind={visibleBanner} onRetry={() => void probeConnection()} />
           ) : null}
           <View style={{ flex: 1 }}>{body}</View>
           {mode === 'bottom-nav' ? <BottomNav tokens={tokens} /> : null}

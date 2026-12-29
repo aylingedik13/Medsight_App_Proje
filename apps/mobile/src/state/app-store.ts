@@ -31,6 +31,7 @@ type AppState = {
   feedChip: FeedChipId;
   screenStatus: ScreenStatus;
   connection: 'online' | 'offline';
+  statusBanner: 'none' | 'offline' | 'vault' | 'sync' | 'session';
   sigiAdminUpload: boolean;
   anatomySceneId: string | null;
   anatomyQuery: string;
@@ -87,6 +88,7 @@ type AppState = {
   setFeedChip: (chip: FeedChipId) => void;
   setScreenStatus: (status: ScreenStatus) => void;
   setConnection: (connection: 'online' | 'offline') => void;
+  setStatusBanner: (statusBanner: 'none' | 'offline' | 'vault' | 'sync' | 'session') => void;
   setSigiAdminUpload: (enabled: boolean) => void;
   setAnatomyScene: (sceneId: string | null, query?: string) => void;
   setStaffTool: (tool: StaffToolId) => void;
@@ -115,6 +117,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   feedChip: 'all',
   screenStatus: 'ready',
   connection: 'online',
+  statusBanner: 'none',
   sigiAdminUpload: true,
   anatomySceneId: 'heart',
   anatomyQuery: 'kalp',
@@ -211,6 +214,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   setFeedChip: (feedChip) => set({ feedChip }),
   setScreenStatus: (screenStatus) => set({ screenStatus }),
   setConnection: (connection) => set({ connection }),
+  setStatusBanner: (statusBanner) => set({ statusBanner }),
   setSigiAdminUpload: (sigiAdminUpload) => set({ sigiAdminUpload }),
   setAnatomyScene: (anatomySceneId, anatomyQuery = '') => set({ anatomySceneId, anatomyQuery }),
   setStaffTool: (staffTool) => set({ staffTool }),

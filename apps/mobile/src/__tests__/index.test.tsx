@@ -533,7 +533,7 @@ describe('Faz 01 kabuk', () => {
     }) as unknown as typeof fetch;
     useAppStore.setState({ onboardingComplete: true, connection: 'offline' });
     await render(<IndexScreen />);
-    expect(screen.getByText('Bağlantı yok. Kayıtlı notlar salt okunur açılır.')).toBeTruthy();
+    expect(screen.getByText('Sunucuya ulaşılamıyor. Kayıtlı notlar salt okunur açılır.')).toBeTruthy();
     expect(screen.getByText('Tekrar Dene')).toBeTruthy();
     expect(screen.getByText('Tümü')).toBeTruthy();
   });
@@ -628,7 +628,9 @@ describe('Faz 01 kabuk', () => {
     useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'myNotes' });
     await render(<IndexScreen />);
     expect(screen.getAllByText('Notlarım').length).toBeGreaterThan(0);
+    expect(screen.getByText('Ekle')).toBeTruthy();
     expect(screen.getByText('Sabitle')).toBeTruthy();
+    expect(screen.getByText('Enter yeni satır ekler. Kaydetmek için Ekle’ye basın.')).toBeTruthy();
     expect(screen.getByText('Sabitlenenler')).toBeTruthy();
     expect(screen.getByText('Tümü')).toBeTruthy();
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
@@ -992,7 +994,7 @@ describe('Faz 01 kabuk', () => {
     });
     await render(<IndexScreen />);
     expect(screen.getByText('Havuz durumu')).toBeTruthy();
-    expect(screen.getByText('Çevrimdışısınız')).toBeTruthy();
+    expect(screen.getByText('Sunucuya ulaşılamıyor')).toBeTruthy();
     expect(screen.queryByText('Karaciğer lobları')).toBeNull();
   });
 
@@ -1543,7 +1545,7 @@ describe('Faz 11 ders notları', () => {
     await render(<IndexScreen />);
     expect(screen.getByText('MEDSIGHT eğitim amaçlıdır; tanı veya tedavi koymaz.')).toBeTruthy();
     expect(screen.getByText('Doğrulanmış model')).toBeTruthy();
-    expect(screen.getByText('WebGL yok veya cihaz zayıf. 2D yedek görünüm açık.')).toBeTruthy();
+    expect(screen.queryByText('WebGL yok veya cihaz zayıf. 2D yedek görünüm açık.')).toBeNull();
     await fireEvent.press(screen.getByText('Soru üret'));
     expect(await screen.findByText('Kartlar Notlarım’da hazır.')).toBeTruthy();
   });
@@ -1579,6 +1581,18 @@ describe('Faz 11 ders notları', () => {
     expect(screen.getByText('Bu sonuç anatomik referans değildir.')).toBeTruthy();
     expect(screen.getByText('Tahta fotoğrafı çek')).toBeTruthy();
     expect(screen.getByText('Henüz yaklaşık sahne yok. Tahta fotoğrafı çekerek başlayın.')).toBeTruthy();
+  });
+
+  it('webde WebGL yoksa 2D yedek görünüm açılır', async () => {
+    const originalOs = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    try {
+      useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'lesson3d' });
+      await render(<IndexScreen />);
+      expect(screen.getByText('WebGL yok veya cihaz zayıf. 2D yedek görünüm açık.')).toBeTruthy();
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOs });
+    }
   });
 
   it('iğne düğmeleri kalp düğmesinin içinde durmaz', async () => {

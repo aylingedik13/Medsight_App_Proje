@@ -146,7 +146,7 @@ export function CasesScreen({ tokens }: { tokens: ThemeTokens }) {
   }
 
   useEffect(() => {
-    void loadList();
+    void Promise.resolve().then(() => loadList());
   }, [authenticated, connection]);
 
   async function openCase(caseId: string) {

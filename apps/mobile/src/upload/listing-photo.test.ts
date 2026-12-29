@@ -77,6 +77,18 @@ describe('ilan fotoğraf izni', () => {
     expect(getLibraryAccess).not.toHaveBeenCalled();
   });
 
+  it('seçici hatasında failed döner', async () => {
+    const result = await pickListingGallery(
+      deps({
+        getLibraryAccess: async () => 'granted',
+        launchLibrary: async () => {
+          throw new Error('native crash');
+        },
+      }),
+    );
+    expect(result).toEqual({ status: 'failed' });
+  });
+
   it('sınırlı izni granted saymaz', () => {
     expect(accessFromPermission({ granted: true, accessPrivileges: 'limited' })).toBe('limited');
     expect(accessFromPermission({ granted: false, status: 'denied' })).toBe('denied');

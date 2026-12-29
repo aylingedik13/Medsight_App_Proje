@@ -74,7 +74,7 @@ export function BranchPicker({ tokens, value, onChange }: Props) {
   }, [connection]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   const visible = useMemo(

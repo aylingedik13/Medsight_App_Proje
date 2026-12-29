@@ -160,7 +160,7 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
     if (status !== 'ready' && status !== 'offline') {
       return;
     }
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load, status]);
 
   useEffect(() => {
@@ -574,6 +574,10 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
       const next = await pickAndPrepare(capture);
       if (next === 'denied') {
         setMessage(t('permissionDenied'));
+        return;
+      }
+      if (next === 'failed') {
+        setMessage(t('photoAddFailed'));
         return;
       }
       if (!next) return;

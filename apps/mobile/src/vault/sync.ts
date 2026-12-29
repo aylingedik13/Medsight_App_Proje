@@ -1,7 +1,8 @@
 import { migrateVaultNote, type VaultNote } from '@medsight/shared';
 
 import { apiFetch, getDeviceId } from '@/auth/session';
-import { getNotesVault, wipeNotesVault } from '@/vault/runtime';
+import { getNotesVault } from '@/vault/runtime';
+import { NotesSyncError } from '@/vault/sync-errors';
 
 export async function syncNotesVault(): Promise<{ conflicts: number; wiped: boolean }> {
   const vault = await getNotesVault();
@@ -16,12 +17,8 @@ export async function syncNotesVault(): Promise<{ conflicts: number; wiped: bool
       notes: local,
     }),
   });
-  if (response.status === 401) {
-    await wipeNotesVault();
-    return { conflicts: 0, wiped: true };
-  }
   if (!response.ok) {
-    throw new Error('sync-failed');
+    throw new NotesSyncError(response.status);
   }
   const body: unknown = await response.json();
   const notes =

@@ -13,7 +13,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
-import { apiFetch, clearTokens, saveTokens } from '@/auth/session';
+import { apiBase, apiFetch, clearTokens, probeApiHealth, saveTokens } from '@/auth/session';
 import { getNotesVault, wipeNotesVault } from '@/vault/runtime';
 import { BranchPicker } from '@/components/branch-picker';
 import { AppButton } from '@/components/ui/app-button';
@@ -21,10 +21,23 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
+import {
+  formatLastDevError,
+  getLastDevError,
+  getLastDevStep,
+  recordDevError,
+  subscribeDevError,
+} from '@/state/dev-error';
 
 type SessionItem = { id: string; deviceId: string; current: boolean; revoked: boolean };
 
-export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
+export function SettingsScreen({
+  tokens,
+  showDevTools = typeof __DEV__ !== 'undefined' && __DEV__,
+}: {
+  tokens: ThemeTokens;
+  showDevTools?: boolean;
+}) {
   const { t } = useCopy();
   const profile = useAppStore((state) => state.profile);
   const setProfile = useAppStore((state) => state.setProfile);
@@ -78,6 +91,11 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [backupBlob, setBackupBlob] = useState('');
   const [confirmRestore, setConfirmRestore] = useState(false);
+  const [devProbe, setDevProbe] = useState<string | null>(null);
+  const [lastDevError, setLastDevError] = useState(formatLastDevError(getLastDevError()));
+  const [lastDevStep, setLastDevStep] = useState(getLastDevStep());
+  const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [cost, setCost] = useState<{
     spentTodayUsd: number;
     spentMonthUsd: number;
@@ -88,6 +106,13 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
     monthlyCostPerActiveUserUsd?: number;
     suggestedPriceUsd?: number;
   } | null>(null);
+
+  useEffect(() => {
+    return subscribeDevError(() => {
+      setLastDevError(formatLastDevError(getLastDevError()));
+      setLastDevStep(getLastDevStep());
+    });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,7 +184,8 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
           }
         }
         if (!cancelled) setStatus('ready');
-      } catch {
+      } catch (error) {
+        recordDevError('settings_load', error);
         if (!cancelled) setStatus('offline');
       }
     }
@@ -171,122 +197,188 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
 
   async function saveProfile() {
     setError(null);
+    setProfileError(null);
+    setRetryAction(null);
     const year = classYear.trim() ? Number(classYear) : undefined;
-    const response = await apiFetch('/me', {
-      method: 'PATCH',
-      body: JSON.stringify({
-        displayName,
-        username,
-        declaredRole: role,
-        branch,
-        ...(year ? { classYear: year } : {}),
-      }),
-    });
-    const body: unknown = await response.json();
-    if (!response.ok) {
-      setError(readError(body) ?? t('authGenericError'));
-      return;
-    }
-    if (body && typeof body === 'object' && 'displayName' in body && 'username' in body) {
-      setProfile({
-        displayName: String(body.displayName),
-        username: String(body.username),
-        branch: 'branch' in body ? String(body.branch) : branch,
-        classYear: 'classYear' in body && typeof body.classYear === 'number' ? body.classYear : year ?? null,
-        declaredRole: role,
-        academicApproved: 'academicApproved' in body && body.academicApproved === true,
+    try {
+      const response = await apiFetch('/me', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          displayName,
+          username,
+          declaredRole: role,
+          branch,
+          ...(year ? { classYear: year } : {}),
+        }),
       });
-      setMessage(t('saveProfile'));
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const message = readError(body) ?? t('profileSaveFailed');
+        recordDevError('profile_save', Object.assign(new Error(message), { name: String(response.status) }));
+        setProfileError(message);
+        setError(message);
+        setRetryAction(() => () => void saveProfile());
+        return;
+      }
+      if (body && typeof body === 'object' && 'displayName' in body && 'username' in body) {
+        setProfile({
+          displayName: String(body.displayName),
+          username: String(body.username),
+          branch: 'branch' in body ? String(body.branch) : branch,
+          classYear: 'classYear' in body && typeof body.classYear === 'number' ? body.classYear : year ?? null,
+          declaredRole: role,
+          academicApproved: 'academicApproved' in body && body.academicApproved === true,
+        });
+        setMessage(t('saveProfile'));
+      }
+    } catch (error) {
+      recordDevError('profile_save', error);
+      setProfileError(t('profileSaveFailed'));
+      setError(t('profileSaveFailed'));
+      setRetryAction(() => () => void saveProfile());
     }
   }
 
   async function changePassword() {
     setError(null);
-    const response = await apiFetch('/auth/password', {
-      method: 'POST',
-      body: JSON.stringify({ currentPassword, newPassword }),
-    });
-    const body: unknown = await response.json();
-    if (!response.ok) {
-      setError(readError(body) ?? t('authGenericError'));
-      return;
+    setRetryAction(null);
+    try {
+      const response = await apiFetch('/auth/password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const message = readError(body) ?? t('settingsSaveFailed');
+        recordDevError('password_save', Object.assign(new Error(message), { name: String(response.status) }));
+        setError(message);
+        setRetryAction(() => () => void changePassword());
+        return;
+      }
+      await persistTokens(body);
+      setMessage(t('changePassword'));
+    } catch (error) {
+      recordDevError('password_save', error);
+      setError(t('settingsSaveFailed'));
+      setRetryAction(() => () => void changePassword());
     }
-    await persistTokens(body);
-    setMessage(t('changePassword'));
   }
 
   async function startTotp() {
     setError(null);
-    const response = await apiFetch('/auth/2fa/setup', { method: 'POST' });
-    const body: unknown = await response.json();
-    if (
-      !response.ok ||
-      !body ||
-      typeof body !== 'object' ||
-      !('secret' in body) ||
-      typeof body.secret !== 'string' ||
-      !('qrDataUrl' in body) ||
-      typeof body.qrDataUrl !== 'string'
-    ) {
-      setError(readError(body) ?? t('authGenericError'));
-      return;
+    setRetryAction(null);
+    try {
+      const response = await apiFetch('/auth/2fa/setup', { method: 'POST' });
+      const body: unknown = await response.json();
+      if (
+        !response.ok ||
+        !body ||
+        typeof body !== 'object' ||
+        !('secret' in body) ||
+        typeof body.secret !== 'string' ||
+        !('qrDataUrl' in body) ||
+        typeof body.qrDataUrl !== 'string'
+      ) {
+        const message = readError(body) ?? t('settingsSaveFailed');
+        recordDevError('totp_setup', Object.assign(new Error(message), { name: String(response.status) }));
+        setError(message);
+        setRetryAction(() => () => void startTotp());
+        return;
+      }
+      setTotpSecret(body.secret);
+      setTotpQr(body.qrDataUrl);
+      setTotpCode('');
+      setTotpNotice(null);
+    } catch (error) {
+      recordDevError('totp_setup', error);
+      setError(t('settingsSaveFailed'));
+      setRetryAction(() => () => void startTotp());
     }
-    setTotpSecret(body.secret);
-    setTotpQr(body.qrDataUrl);
-    setTotpCode('');
-    setTotpNotice(null);
   }
 
   async function enableTotp() {
     setError(null);
     setTotpNotice(null);
-    const response = await apiFetch(
-      '/auth/2fa/enable',
-      {
-        method: 'POST',
-        body: JSON.stringify({ code: totpCode }),
-      },
-      8000,
-      { refreshOn401: false },
-    );
-    const body: unknown = await response.json();
-    if (!response.ok) {
-      const rejected = response.status === 401 && readError(body) === TOTP_REJECTED;
-      setTotpNotice(rejected ? t('totpInvalid') : (readError(body) ?? t('authGenericError')));
-      return;
-    }
-    await persistTokens(body);
-    setTotpNotice(t('totpEnabled'));
-    if (body && typeof body === 'object' && 'recoveryCodes' in body && Array.isArray(body.recoveryCodes)) {
-      setRecoveryCodes(body.recoveryCodes.filter((item): item is string => typeof item === 'string'));
+    setRetryAction(null);
+    try {
+      const response = await apiFetch(
+        '/auth/2fa/enable',
+        {
+          method: 'POST',
+          body: JSON.stringify({ code: totpCode }),
+        },
+        8000,
+        { refreshOn401: false },
+      );
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const rejected = response.status === 401 && readError(body) === TOTP_REJECTED;
+        const message = rejected ? t('totpInvalid') : (readError(body) ?? t('settingsSaveFailed'));
+        recordDevError('totp_enable', Object.assign(new Error(message), { name: String(response.status) }));
+        setTotpNotice(message);
+        if (!rejected) {
+          setError(message);
+          setRetryAction(() => () => void enableTotp());
+        }
+        return;
+      }
+      await persistTokens(body);
+      setTotpNotice(t('totpEnabled'));
+      if (body && typeof body === 'object' && 'recoveryCodes' in body && Array.isArray(body.recoveryCodes)) {
+        setRecoveryCodes(body.recoveryCodes.filter((item): item is string => typeof item === 'string'));
+      }
+    } catch (error) {
+      recordDevError('totp_enable', error);
+      setError(t('settingsSaveFailed'));
+      setRetryAction(() => () => void enableTotp());
     }
   }
 
   async function requestPhone() {
     setError(null);
-    const response = await apiFetch('/auth/phone/request', {
-      method: 'POST',
-      body: JSON.stringify({ phone }),
-    });
-    if (!response.ok) {
-      const body: unknown = await response.json();
-      setError(readError(body) ?? t('authGenericError'));
+    setRetryAction(null);
+    try {
+      const response = await apiFetch('/auth/phone/request', {
+        method: 'POST',
+        body: JSON.stringify({ phone }),
+      });
+      if (!response.ok) {
+        const body: unknown = await response.json();
+        const message = readError(body) ?? t('settingsSaveFailed');
+        recordDevError('phone_request', Object.assign(new Error(message), { name: String(response.status) }));
+        setError(message);
+        setRetryAction(() => () => void requestPhone());
+      }
+    } catch (error) {
+      recordDevError('phone_request', error);
+      setError(t('settingsSaveFailed'));
+      setRetryAction(() => () => void requestPhone());
     }
   }
 
   async function confirmPhone() {
     setError(null);
-    const response = await apiFetch('/auth/phone/confirm', {
-      method: 'POST',
-      body: JSON.stringify({ phone, code: otp }),
-    });
-    const body: unknown = await response.json();
-    if (!response.ok) {
-      setError(readError(body) ?? t('authGenericError'));
-      return;
+    setRetryAction(null);
+    try {
+      const response = await apiFetch('/auth/phone/confirm', {
+        method: 'POST',
+        body: JSON.stringify({ phone, code: otp }),
+      });
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const message = readError(body) ?? t('settingsSaveFailed');
+        recordDevError('phone_save', Object.assign(new Error(message), { name: String(response.status) }));
+        setError(message);
+        setRetryAction(() => () => void confirmPhone());
+        return;
+      }
+      await persistTokens(body);
+      setMessage(t('changePhone'));
+    } catch (error) {
+      recordDevError('phone_save', error);
+      setError(t('settingsSaveFailed'));
+      setRetryAction(() => () => void confirmPhone());
     }
-    await persistTokens(body);
-    setMessage(t('changePhone'));
   }
 
   async function revoke(id: string) {
@@ -304,6 +396,8 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
   }
 
   async function saveRadarPrefs(next: { newsEnabled?: boolean; opportunityEnabled?: boolean; quietHours?: boolean }) {
+    setError(null);
+    setRetryAction(null);
     const payload = {
       schema_version: 1 as const,
       newsEnabled: next.newsEnabled ?? newsEnabled,
@@ -313,16 +407,24 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
       quietHours: next.quietHours ?? quietHours,
       timeZone: 'Europe/Istanbul',
     };
-    const response = await apiFetch('/radar/prefs', {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    });
-    if (!response.ok) {
-      setError(t('authGenericError'));
-      return;
+    try {
+      const response = await apiFetch('/radar/prefs', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        recordDevError('radar_prefs', Object.assign(new Error(t('settingsSaveFailed')), { name: String(response.status) }));
+        setError(t('settingsSaveFailed'));
+        setRetryAction(() => () => void saveRadarPrefs(next));
+        return;
+      }
+      setNewsEnabled(payload.newsEnabled);
+      setOpportunityEnabled(payload.opportunityEnabled);
+    } catch (error) {
+      recordDevError('radar_prefs', error);
+      setError(t('settingsSaveFailed'));
+      setRetryAction(() => () => void saveRadarPrefs(next));
     }
-    setNewsEnabled(payload.newsEnabled);
-    setOpportunityEnabled(payload.opportunityEnabled);
   }
 
   return (
@@ -584,8 +686,10 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
               const vault = await getNotesVault();
               setBackupBlob(await vault.exportBackup());
               setMessage(t('backupExported'));
-            } catch {
+            } catch (error) {
+              recordDevError('vault_open', error);
               setError(t('backupFailed'));
+              setRetryAction(null);
             }
           })();
         }}
@@ -609,7 +713,8 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
                   await vault.restoreBackup(backupBlob);
                   setConfirmRestore(false);
                   setMessage(t('backupRestored'));
-                } catch {
+                } catch (error) {
+                  recordDevError('vault_open', error);
                   setError(t('backupFailed'));
                 }
               })();
@@ -631,6 +736,57 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
       ))}
       <BranchPicker tokens={tokens} value={branch} onChange={setBranch} />
       <AppButton tokens={tokens} label={t('saveProfile')} onPress={() => void saveProfile()} />
+      {profileError ? (
+        <>
+          <AppText tokens={tokens} tone="danger" accessibilityLiveRegion="polite">
+            {profileError}
+          </AppText>
+          <AppButton tokens={tokens} variant="secondary" label={t('retry')} onPress={() => void saveProfile()} />
+        </>
+      ) : null}
+      {showDevTools ? (
+        <View style={{ gap: spacing.sm }}>
+          <AppText tokens={tokens} weight="semibold">
+            {t('devInfoTitle')}
+          </AppText>
+          <AppText tokens={tokens} size="sm">
+            {t('devApiBase')}: {apiBase}
+          </AppText>
+          <AppButton
+            tokens={tokens}
+            variant="secondary"
+            label={t('devProbeHealth')}
+            onPress={() => {
+              void probeApiHealth().then((result) => {
+                if (result.ok) {
+                  setDevProbe(`${t('devProbeOk')} · ${result.status}`);
+                  return;
+                }
+                if (result.kind === 'timeout') {
+                  setDevProbe(t('devProbeTimeout'));
+                  return;
+                }
+                if (result.kind === 'http') {
+                  setDevProbe(`${t('devProbeHttp')} · ${result.status ?? ''}`.trim());
+                  return;
+                }
+                setDevProbe(t('devProbeNetwork'));
+              });
+            }}
+          />
+          {devProbe ? (
+            <AppText tokens={tokens} size="sm" accessibilityLiveRegion="polite">
+              {devProbe}
+            </AppText>
+          ) : null}
+          <AppText tokens={tokens} size="sm" accessibilityLiveRegion="polite">
+            {t('devLastStep')}: {lastDevStep ?? '—'}
+          </AppText>
+          <AppText tokens={tokens} size="sm" accessibilityLiveRegion="polite">
+            {t('devLastError')}: {lastDevError ?? '—'}
+          </AppText>
+        </View>
+      ) : null}
       {profile?.role === 'admin' && Platform.OS === 'web' ? (
         <AppButton tokens={tokens} variant="secondary" label={t('dmAdminReports')} onPress={() => setRoute('dmReview')} />
       ) : null}
@@ -869,6 +1025,9 @@ export function SettingsScreen({ tokens }: { tokens: ThemeTokens }) {
         <AppText tokens={tokens} tone="danger">
           {error}
         </AppText>
+      ) : null}
+      {retryAction ? (
+        <AppButton tokens={tokens} variant="secondary" label={t('retry')} onPress={() => retryAction()} />
       ) : null}
       {message ? (
         <AppText tokens={tokens} tone="muted">

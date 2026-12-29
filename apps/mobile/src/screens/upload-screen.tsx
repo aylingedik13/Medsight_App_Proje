@@ -1,6 +1,6 @@
 import { spacing, type ThemeTokens } from '@medsight/shared';
-import { useState } from 'react';
-import { Platform, ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, TextInput, View } from 'react-native';
 
 import { apiFetch, getDeviceId } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
@@ -8,8 +8,8 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
-import { pickAndPrepare } from '@/upload/pick-and-prepare';
-import type { PreparedUpload } from '@/upload/prepare-image';
+import { pickAndPrepare, readPendingPickerAsset } from '@/upload/pick-and-prepare';
+import { prepareNativeImage, type PreparedUpload } from '@/upload/prepare-image';
 
 export function UploadScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
@@ -20,6 +20,29 @@ export function UploadScreen({ tokens }: { tokens: ThemeTokens }) {
   const [license, setLicense] = useState('cc-by');
   const [sourceUrl, setSourceUrl] = useState('https://example.org/kaynak');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function recoverPending() {
+      const pending = await readPendingPickerAsset();
+      if (cancelled) return;
+      if (pending === 'failed') {
+        setMessage(t('photoAddFailed'));
+        return;
+      }
+      if (!pending) return;
+      try {
+        const preparedPending = await prepareNativeImage(pending.uri, pending.width, pending.height);
+        if (!cancelled) setPrepared(preparedPending);
+      } catch {
+        if (!cancelled) setMessage(t('photoAddFailed'));
+      }
+    }
+    void recoverPending();
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
 
   if (status !== 'ready') {
     return <ScreenState tokens={tokens} status={status} onRetry={() => setScreenStatus('ready')} />;
@@ -34,11 +57,15 @@ export function UploadScreen({ tokens }: { tokens: ThemeTokens }) {
         setMessage(t('permissionDenied'));
         return;
       }
+      if (next === 'failed') {
+        setMessage(t('photoAddFailed'));
+        return;
+      }
       if (next) {
         setPrepared(next);
       }
     } catch {
-      setScreenStatus(Platform.OS === 'web' && typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
+      setMessage(t('photoAddFailed'));
     } finally {
       setBusy(false);
     }

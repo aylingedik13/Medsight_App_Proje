@@ -135,7 +135,7 @@ export function ScanReviewScreen({ tokens }: { tokens: ThemeTokens }) {
   }, [connection, t]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   async function runScan() {

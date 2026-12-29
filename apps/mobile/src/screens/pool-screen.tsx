@@ -108,7 +108,7 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
   }, [connection]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   async function decide(id: string, decision: 'onayli' | 'reddedildi') {

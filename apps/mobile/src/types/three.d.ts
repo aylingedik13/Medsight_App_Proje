@@ -15,6 +15,7 @@ declare module 'three' {
   export class WebGLRenderer {
     domElement: { toDataURL?: (type?: string, quality?: number) => string };
     setClearColor: (color: string) => void;
+    getContext: () => unknown;
   }
 }
 
