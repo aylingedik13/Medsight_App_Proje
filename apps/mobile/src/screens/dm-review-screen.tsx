@@ -8,6 +8,7 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
+import { useDetailBack } from '@/state/use-detail-back';
 
 type ReportRow = {
   id: string;
@@ -26,7 +27,6 @@ type ReportDetail = {
 
 export function DmReviewScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
-  const setRoute = useAppStore((state) => state.setRoute);
   const profile = useAppStore((state) => state.profile);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
   const [allowed, setAllowed] = useState(false);
@@ -78,6 +78,8 @@ export function DmReviewScreen({ tokens }: { tokens: ThemeTokens }) {
     void Promise.resolve().then(() => load());
   }, [load]);
 
+  useDetailBack(detail !== null, () => setDetail(null));
+
   async function openReport(id: string) {
     setNotice(null);
     const response = await apiFetch(`/admin/dm/reports/${id}`);
@@ -93,26 +95,6 @@ export function DmReviewScreen({ tokens }: { tokens: ThemeTokens }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-      <View
-        style={{
-          minHeight: 56,
-          paddingHorizontal: spacing.md,
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('back')}
-          onPress={() => setRoute('settings')}
-          style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center' }}
-        >
-          <AppText tokens={tokens}>‹</AppText>
-        </Pressable>
-        <AppText tokens={tokens} size="lg" weight="bold" style={{ flex: 1, textAlign: 'center' }}>
-          {t('dmAdminReports')}
-        </AppText>
-      </View>
       {status === 'loading' || status === 'error' || status === 'offline' ? (
         <ScreenState tokens={tokens} status={status} onRetry={() => void load()} />
       ) : !allowed || profile?.role !== 'admin' ? (
@@ -171,7 +153,6 @@ export function DmReviewScreen({ tokens }: { tokens: ThemeTokens }) {
             </View>
           ) : null}
           {notice ? <AppText tokens={tokens}>{notice}</AppText> : null}
-          <AppButton tokens={tokens} variant="secondary" label={t('back')} onPress={() => setRoute('settings')} />
         </ScrollView>
       )}
     </View>

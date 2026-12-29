@@ -13,9 +13,11 @@ import { useAppStore } from '@/state/app-store';
 export function LegalScreen({
   tokens,
   onAccepted,
+  showTitle = true,
 }: {
   tokens: ThemeTokens;
   onAccepted?: () => void;
+  showTitle?: boolean;
 }) {
   const { t, locale } = useCopy();
   const setRoute = useAppStore((state) => state.setRoute);
@@ -56,9 +58,11 @@ export function LegalScreen({
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.bg }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
-        <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-          {t('legalTitle')}
-        </AppText>
+        {showTitle ? (
+          <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
+            {t('legalTitle')}
+          </AppText>
+        ) : null}
         <AppText tokens={tokens} size="sm" weight="semibold">
           {t('educationWarning')}
         </AppText>

@@ -14,7 +14,6 @@ import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
 import { Pill } from '@/components/ui/pill';
-import { ScreenHeader } from '@/components/ui/screen-header';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
@@ -89,7 +88,6 @@ export function ArticlesScreen({ tokens }: { tokens: ThemeTokens }) {
   if (status !== 'ready' && status !== 'empty') {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-        <ScreenHeader tokens={tokens} title={t('articles')} />
         <ScreenState tokens={tokens} status={status} onRetry={() => void load()} />
         {message ? (
           <AppText tokens={tokens} style={{ padding: spacing.lg }}>
@@ -102,7 +100,6 @@ export function ArticlesScreen({ tokens }: { tokens: ThemeTokens }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-      <ScreenHeader tokens={tokens} title={t('articles')} />
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}

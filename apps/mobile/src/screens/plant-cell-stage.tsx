@@ -1,7 +1,7 @@
 import { plantCellModel, type ThemeTokens } from '@medsight/shared';
 import { Canvas, useLoader, useThree } from '@react-three/fiber';
 import { Asset } from 'expo-asset';
-import { Component, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Component, memo, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, Platform, View } from 'react-native';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Group } from 'three';
@@ -13,6 +13,7 @@ type StageProps = {
   tokens: ThemeTokens;
   rotation: [number, number, number];
   zoom: number;
+  pan: { x: number; y: number };
   onReady: (capture: () => Promise<string>) => void;
   onError: () => void;
 };
@@ -40,11 +41,22 @@ async function loadGlbUri(mod: unknown): Promise<string | null> {
   return resolveGlbUri(mod);
 }
 
-function CaptureBridge({ onReady }: { onReady: (capture: () => Promise<string>) => void }) {
-  const { gl } = useThree();
+function DemandInvalidator({ token }: { token: string }) {
+  const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {
-    onReady(() => captureStageImage(gl));
-  }, [gl, onReady]);
+    invalidate();
+  }, [invalidate, token]);
+  return null;
+}
+
+function CaptureBridge({ onReady }: { onReady: (capture: () => Promise<string>) => void }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    onReady(async () => {
+      (gl as typeof gl & { render: (nextScene: typeof scene, nextCamera: typeof camera) => void }).render(scene, camera);
+      return captureStageImage(gl);
+    });
+  }, [camera, gl, onReady, scene]);
   return null;
 }
 
@@ -52,14 +64,16 @@ function PlantCellModel({
   uri,
   rotation,
   zoom,
+  pan,
 }: {
   uri: string;
   rotation: [number, number, number];
   zoom: number;
+  pan: { x: number; y: number };
 }) {
   const gltf = useLoader(GLTFLoader, uri);
   const scene = useMemo(() => gltf.scene.clone(true) as Group, [gltf.scene]);
-  return <primitive object={scene} rotation={rotation} scale={zoom} />;
+  return <primitive object={scene} rotation={rotation} scale={zoom} position={[pan.x / 80, -pan.y / 80, 0]} />;
 }
 
 class StageErrorBoundary extends Component<
@@ -81,7 +95,7 @@ class StageErrorBoundary extends Component<
   }
 }
 
-export function PlantCellStage({ tokens, rotation, zoom, onReady, onError }: StageProps) {
+function PlantCellStageInner({ tokens, rotation, zoom, pan, onReady, onError }: StageProps) {
   const [uri, setUri] = useState<string | null>(null);
 
   useEffect(() => {
@@ -113,17 +127,21 @@ export function PlantCellStage({ tokens, rotation, zoom, onReady, onError }: Sta
         <View pointerEvents="none" style={{ flex: 1 }}>
           <Canvas
             camera={{ position: [0, 0, 3.2], fov: 45 }}
-            gl={{ preserveDrawingBuffer: true }}
-            onCreated={({ gl }) => {
+            dpr={[1, 1.5]}
+            frameloop="demand"
+            gl={{ preserveDrawingBuffer: false }}
+            onCreated={({ gl, invalidate }) => {
               gl.setClearColor(tokens.bg);
+              invalidate();
             }}
             style={{ flex: 1 }}
           >
             <ambientLight intensity={0.75} />
             <directionalLight position={[2, 3, 4]} intensity={1.1} />
             <Suspense fallback={null}>
-              <PlantCellModel uri={uri} rotation={rotation} zoom={zoom} />
+              <PlantCellModel uri={uri} rotation={rotation} zoom={zoom} pan={pan} />
             </Suspense>
+            <DemandInvalidator token={`${rotation.join(',')}|${zoom}|${pan.x}|${pan.y}`} />
             <CaptureBridge onReady={onReady} />
           </Canvas>
         </View>
@@ -131,5 +149,7 @@ export function PlantCellStage({ tokens, rotation, zoom, onReady, onError }: Sta
     </View>
   );
 }
+
+export const PlantCellStage = memo(PlantCellStageInner);
 
 export const plantCellAssetName = plantCellModel.assetPath;

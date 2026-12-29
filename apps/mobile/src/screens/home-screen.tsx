@@ -25,6 +25,7 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
+import { useDetailBack } from '@/state/use-detail-back';
 import { keepDraft } from '@/vault/drafts';
 import {
   BlockScreen,
@@ -171,6 +172,198 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
       })
       .catch(() => undefined);
   }, [profile?.role]);
+
+  async function publish() {
+    setMessage(null);
+    if (!authenticated) {
+      setMessage(t('feedNeedAuth'));
+      return;
+    }
+    const response = await apiFetch('/feed/posts', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        kind,
+        title: title.trim() || t('feedTitle'),
+        text: body.trim() || t('feedBody'),
+        license: 'cc-by',
+        sourceUrl: 'https://example.edu/paylasim',
+        ...(uploadId ? { uploadId } : {}),
+        ...(kind === 'case' ? { consent } : {}),
+      }),
+    });
+    if (!response.ok) {
+      setMessage(t('feedPublishFailed'));
+      return;
+    }
+    setTitle('');
+    setBody('');
+    setUploadId(null);
+    setConsent(false);
+    setComposeOpen(false);
+    await load();
+  }
+
+  async function publishListing() {
+    setMessage(null);
+    if (!authenticated) {
+      setMessage(t('feedNeedAuth'));
+      return;
+    }
+    if (!listingCondition) {
+      setMessage(t('feedListingNeedCondition'));
+      return;
+    }
+    if (!listingSafety) {
+      setMessage(t('feedListingNeedSafety'));
+      return;
+    }
+    const response = await apiFetch('/feed/listings', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        title: listingTitle.trim() || t('feedListingTitle'),
+        text: listingBody.trim() || t('feedListingBody'),
+        condition: listingCondition,
+        defectNote: listingDefect.trim() || undefined,
+        safetyAcknowledged: true,
+      }),
+    });
+    if (!response.ok) {
+      setMessage(t('feedPublishFailed'));
+      return;
+    }
+    const payload = (await response.json()) as { id?: string };
+    setListingTitle('');
+    setListingBody('');
+    setListingCondition(null);
+    setListingDefect('');
+    setListingSafety(false);
+    setListingOpen(false);
+    if (payload.id) setActiveListingId(payload.id);
+    await load();
+  }
+
+  async function sendListingMessage() {
+    setMessage(null);
+    if (!authenticated) {
+      setMessage(t('feedNeedAuth'));
+      return;
+    }
+    const listing = listings.find((item) => item.id === activeListingId);
+    if (!listing || !messageSafety) {
+      setMessage(t('feedListingNeedSafety'));
+      return;
+    }
+    const response = await apiFetch('/feed/messages', {
+      method: 'POST',
+      body: JSON.stringify({
+        schema_version: 1,
+        toUserId: listing.author.id,
+        text: messageDraft.trim(),
+        listingId: listing.id,
+        safetyAcknowledged: true,
+      }),
+    });
+    if (!response.ok) {
+      setMessage(t('feedPublishFailed'));
+      return;
+    }
+    setMessageDraft('');
+    setMessageSafety(false);
+  }
+
+  async function submitReport(category: string) {
+    if (!reportScreen) return;
+    let targetId = reportScreen.targetId;
+    if (reportTargetType === 'profile') targetId = reportScreen.authorId;
+    if (reportTargetType === 'listing' && reportScreen.targetType !== 'listing') {
+      targetId = listings[0]?.id ?? '';
+    }
+    if (reportTargetType === 'comment') {
+      targetId =
+        reportScreen.targetType === 'comment'
+          ? reportScreen.targetId
+          : (Object.values(openComments).flat()[0]?.id ?? '');
+    }
+    if (reportTargetType === 'post' && reportScreen.targetType !== 'post') {
+      targetId = posts[0]?.id ?? '';
+    }
+    if (!targetId) {
+      setMessage(t('feedPublishFailed'));
+      return;
+    }
+    const ok = await act('/feed/reports', {
+      schema_version: 1,
+      targetType: reportTargetType,
+      targetId,
+      category,
+    });
+    setMessage(ok ? t('feedReported') : t('feedReportDup'));
+    setReportScreen(null);
+    if (ok) await load();
+  }
+
+  async function confirmBlock() {
+    if (!blockScreen || !blockConfirmed) return;
+    const ok = await act('/feed/blocks', { schema_version: 1, userId: blockScreen.userId });
+    if (ok) {
+      setMessage(t('feedBlocked'));
+      setBlockScreen(null);
+      setBlockConfirmed(false);
+      await load();
+    }
+  }
+
+  async function confirmMute() {
+    if (!blockScreen || !blockConfirmed) return;
+    const ok = await act('/feed/mutes', { schema_version: 1, userId: blockScreen.userId });
+    if (ok) {
+      setMessage(t('feedMuted'));
+      setBlockScreen(null);
+      setBlockConfirmed(false);
+      await load();
+    }
+  }
+
+  async function decide(id: string, decision: 'approve' | 'remove' | 'warn' | 'restrict') {
+    await apiFetch(`/feed/moderation/${id}/decide`, {
+      method: 'POST',
+      body: JSON.stringify({ schema_version: 1, decision }),
+    });
+    setQueue((items) => items.filter((item) => item.id !== id));
+    await load();
+  }
+
+  async function act(path: string, payload?: Record<string, unknown>) {
+    if (!authenticated) {
+      setMessage(t('feedNeedAuth'));
+      return false;
+    }
+    try {
+      const response = await apiFetch(path, {
+        method: 'POST',
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async function reveal(post: FeedPostView) {
+    setRevealed((current) => ({ ...current, [post.id]: true }));
+    if (!post.hasMedia) return;
+    const response = await apiFetch(`/feed/posts/${post.id}/media`);
+    if (!response.ok) return;
+    const payload = (await response.json()) as { mime?: string; contentBase64?: string };
+    if (payload.mime && payload.contentBase64) {
+      setMediaUri((current) => ({
+        ...current,
+        [post.id]: `data:${payload.mime};base64,${payload.contentBase64}`,
+      }));
+    }
+  }
 
   const header = useMemo(
     () => (
@@ -423,200 +616,35 @@ export function HomeScreen({ tokens }: { tokens: ThemeTokens }) {
     ],
   );
 
+  useDetailBack(
+    Boolean(blockScreen || reportScreen || reportFor || activeListingId || listingOpen || composeOpen),
+    () => {
+      if (blockScreen) {
+        setBlockScreen(null);
+        return;
+      }
+      if (reportScreen) {
+        setReportScreen(null);
+        return;
+      }
+      if (reportFor) {
+        setReportFor(null);
+        return;
+      }
+      if (activeListingId) {
+        setActiveListingId(null);
+        return;
+      }
+      if (listingOpen) {
+        setListingOpen(false);
+        return;
+      }
+      setComposeOpen(false);
+    },
+  );
+
   if (status !== 'ready' && status !== 'offline') {
     return <ScreenState tokens={tokens} status={status} onRetry={() => setScreenStatus('ready')} />;
-  }
-
-  async function publish() {
-    setMessage(null);
-    if (!authenticated) {
-      setMessage(t('feedNeedAuth'));
-      return;
-    }
-    const response = await apiFetch('/feed/posts', {
-      method: 'POST',
-      body: JSON.stringify({
-        schema_version: 1,
-        kind,
-        title: title.trim() || t('feedTitle'),
-        text: body.trim() || t('feedBody'),
-        license: 'cc-by',
-        sourceUrl: 'https://example.edu/paylasim',
-        ...(uploadId ? { uploadId } : {}),
-        ...(kind === 'case' ? { consent } : {}),
-      }),
-    });
-    if (!response.ok) {
-      setMessage(t('feedPublishFailed'));
-      return;
-    }
-    setTitle('');
-    setBody('');
-    setUploadId(null);
-    setConsent(false);
-    setComposeOpen(false);
-    await load();
-  }
-
-  async function publishListing() {
-    setMessage(null);
-    if (!authenticated) {
-      setMessage(t('feedNeedAuth'));
-      return;
-    }
-    if (!listingCondition) {
-      setMessage(t('feedListingNeedCondition'));
-      return;
-    }
-    if (!listingSafety) {
-      setMessage(t('feedListingNeedSafety'));
-      return;
-    }
-    const response = await apiFetch('/feed/listings', {
-      method: 'POST',
-      body: JSON.stringify({
-        schema_version: 1,
-        title: listingTitle.trim() || t('feedListingTitle'),
-        text: listingBody.trim() || t('feedListingBody'),
-        condition: listingCondition,
-        defectNote: listingDefect.trim() || undefined,
-        safetyAcknowledged: true,
-      }),
-    });
-    if (!response.ok) {
-      setMessage(t('feedPublishFailed'));
-      return;
-    }
-    const payload = (await response.json()) as { id?: string };
-    setListingTitle('');
-    setListingBody('');
-    setListingCondition(null);
-    setListingDefect('');
-    setListingSafety(false);
-    setListingOpen(false);
-    if (payload.id) setActiveListingId(payload.id);
-    await load();
-  }
-
-  async function sendListingMessage() {
-    setMessage(null);
-    if (!authenticated) {
-      setMessage(t('feedNeedAuth'));
-      return;
-    }
-    const listing = listings.find((item) => item.id === activeListingId);
-    if (!listing || !messageSafety) {
-      setMessage(t('feedListingNeedSafety'));
-      return;
-    }
-    const response = await apiFetch('/feed/messages', {
-      method: 'POST',
-      body: JSON.stringify({
-        schema_version: 1,
-        toUserId: listing.author.id,
-        text: messageDraft.trim(),
-        listingId: listing.id,
-        safetyAcknowledged: true,
-      }),
-    });
-    if (!response.ok) {
-      setMessage(t('feedPublishFailed'));
-      return;
-    }
-    setMessageDraft('');
-    setMessageSafety(false);
-  }
-
-  async function submitReport(category: string) {
-    if (!reportScreen) return;
-    let targetId = reportScreen.targetId;
-    if (reportTargetType === 'profile') targetId = reportScreen.authorId;
-    if (reportTargetType === 'listing' && reportScreen.targetType !== 'listing') {
-      targetId = listings[0]?.id ?? '';
-    }
-    if (reportTargetType === 'comment') {
-      targetId =
-        reportScreen.targetType === 'comment'
-          ? reportScreen.targetId
-          : (Object.values(openComments).flat()[0]?.id ?? '');
-    }
-    if (reportTargetType === 'post' && reportScreen.targetType !== 'post') {
-      targetId = posts[0]?.id ?? '';
-    }
-    if (!targetId) {
-      setMessage(t('feedPublishFailed'));
-      return;
-    }
-    const ok = await act('/feed/reports', {
-      schema_version: 1,
-      targetType: reportTargetType,
-      targetId,
-      category,
-    });
-    setMessage(ok ? t('feedReported') : t('feedReportDup'));
-    setReportScreen(null);
-    if (ok) await load();
-  }
-
-  async function confirmBlock() {
-    if (!blockScreen || !blockConfirmed) return;
-    const ok = await act('/feed/blocks', { schema_version: 1, userId: blockScreen.userId });
-    if (ok) {
-      setMessage(t('feedBlocked'));
-      setBlockScreen(null);
-      setBlockConfirmed(false);
-      await load();
-    }
-  }
-
-  async function confirmMute() {
-    if (!blockScreen || !blockConfirmed) return;
-    const ok = await act('/feed/mutes', { schema_version: 1, userId: blockScreen.userId });
-    if (ok) {
-      setMessage(t('feedMuted'));
-      setBlockScreen(null);
-      setBlockConfirmed(false);
-      await load();
-    }
-  }
-
-  async function decide(id: string, decision: 'approve' | 'remove' | 'warn' | 'restrict') {
-    await apiFetch(`/feed/moderation/${id}/decide`, {
-      method: 'POST',
-      body: JSON.stringify({ schema_version: 1, decision }),
-    });
-    setQueue((items) => items.filter((item) => item.id !== id));
-    await load();
-  }
-
-  async function act(path: string, payload?: Record<string, unknown>) {
-    if (!authenticated) {
-      setMessage(t('feedNeedAuth'));
-      return false;
-    }
-    try {
-      const response = await apiFetch(path, {
-        method: 'POST',
-        ...(payload ? { body: JSON.stringify(payload) } : {}),
-      });
-      return response.ok;
-    } catch {
-      return false;
-    }
-  }
-
-  async function reveal(post: FeedPostView) {
-    setRevealed((current) => ({ ...current, [post.id]: true }));
-    if (!post.hasMedia) return;
-    const response = await apiFetch(`/feed/posts/${post.id}/media`);
-    if (!response.ok) return;
-    const payload = (await response.json()) as { mime?: string; contentBase64?: string };
-    if (payload.mime && payload.contentBase64) {
-      setMediaUri((current) => ({
-        ...current,
-        [post.id]: `data:${payload.mime};base64,${payload.contentBase64}`,
-      }));
-    }
   }
 
   if (loadState === 'loading' && posts.length === 0) {

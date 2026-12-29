@@ -466,18 +466,7 @@ export function SigiScreen({ tokens }: { tokens: ThemeTokens }) {
           gap: spacing.sm,
         }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('back')}
-          onPress={() => setRoute('home')}
-          style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center' }}
-        >
-          <AppText tokens={tokens}>←</AppText>
-        </Pressable>
         <View style={{ flex: 1 }}>
-          <AppText tokens={tokens} weight="bold" size="lg" accessibilityRole="header">
-            {t('sigi')}
-          </AppText>
           <AppText tokens={tokens} size="xs" tone="muted" numberOfLines={1}>
             {t('sigiSubtitle')}
           </AppText>

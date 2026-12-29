@@ -211,9 +211,6 @@ export function StaffToolsScreen({ tokens }: { tokens: ThemeTokens }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: tokens.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
-      <AppText tokens={tokens} size="lg" weight="bold">
-        {t('staffTitle')}
-      </AppText>
       <AppButton tokens={tokens} variant="secondary" label={t('marketBoardLink')} onPress={() => setRoute('market')} />
       <View
         style={{

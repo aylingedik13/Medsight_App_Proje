@@ -20,6 +20,7 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
+import { useDetailBack } from '@/state/use-detail-back';
 import { keepDraft, latestDraft } from '@/vault/drafts';
 import { openAppSettings, pickListingCamera, pickListingGallery } from '@/upload/listing-photo';
 import type { PreparedUpload } from '@/upload/prepare-image';
@@ -315,6 +316,26 @@ export function MarketScreen({ tokens }: { tokens: ThemeTokens }) {
     setPendingUrl(null);
     await Linking.openURL(opened.url);
   }
+
+  useDetailBack(detail !== null || active !== null || pendingUrl !== null || photoPrompt !== null || composeOpen, () => {
+    if (detail) {
+      setDetail(null);
+      return;
+    }
+    if (active) {
+      setActive(null);
+      return;
+    }
+    if (pendingUrl) {
+      setPendingUrl(null);
+      return;
+    }
+    if (photoPrompt) {
+      setPhotoPrompt(null);
+      return;
+    }
+    setComposeOpen(false);
+  });
 
   if (status !== 'ready' && status !== 'empty') {
     return (

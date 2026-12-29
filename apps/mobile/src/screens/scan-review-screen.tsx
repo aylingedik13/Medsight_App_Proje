@@ -2,14 +2,13 @@ import {
   formatLocaleDate,
   radius,
   spacing,
-  touchTarget,
   type MessageKey,
   type OpportunityScanCandidate,
   type OpportunityScanKind,
   type ThemeTokens,
 } from '@medsight/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
@@ -92,7 +91,6 @@ async function readError(response: Response, fallback: string): Promise<string> 
 
 export function ScanReviewScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t, locale } = useCopy();
-  const setRoute = useAppStore((state) => state.setRoute);
   const connection = useAppStore((state) => state.connection);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
   const [allowed, setAllowed] = useState(false);
@@ -179,26 +177,9 @@ export function ScanReviewScreen({ tokens }: { tokens: ThemeTokens }) {
     }
   }
 
-  const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, minHeight: touchTarget }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('back')}
-        onPress={() => setRoute('profile')}
-        style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center' }}
-      >
-        <AppText tokens={tokens}>←</AppText>
-      </Pressable>
-      <AppText tokens={tokens} weight="bold" size="lg" accessibilityRole="header" style={{ flex: 1 }}>
-        {t('scanReviewTitle')}
-      </AppText>
-    </View>
-  );
-
   if (status !== 'ready' && status !== 'empty') {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-        {header}
         <ScreenState tokens={tokens} status={status} onRetry={() => void load()} />
         {message ? (
           <AppText tokens={tokens} style={{ padding: spacing.lg }}>
@@ -211,7 +192,6 @@ export function ScanReviewScreen({ tokens }: { tokens: ThemeTokens }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-      {header}
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl }}>
         <AppText tokens={tokens} size="sm">
           {t('scanReviewHint')}

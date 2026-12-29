@@ -127,9 +127,6 @@ export function BillingScreen({ tokens }: { tokens: ThemeTokens }) {
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl }}>
-      <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-        {t('billingTitle')}
-      </AppText>
       <AppText tokens={tokens} size="sm" weight="semibold">
         {t('educationWarning')}
       </AppText>

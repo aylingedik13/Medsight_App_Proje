@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { restoreSession } from '@/auth/session';
-import { peekLegalAccepted, readLegalAccepted } from '@/auth/legal-consent';
+import { peekLegalAccepted, readLegalAccepted, readServerLegalAccepted, writeLegalAccepted } from '@/auth/legal-consent';
 import { AppShell } from '@/components/shell/app-shell';
 import { AppText } from '@/components/ui/app-text';
 import { AuthScreen } from '@/screens/auth-screen';
@@ -36,13 +36,17 @@ export default function IndexScreen() {
       const stored = await readPreferences();
       if (stored) hydratePreferences(stored);
       else setLocale(detectDeviceLocale());
-      const accepted = await readLegalAccepted();
-      if (!cancelled) {
-        setLegalAccepted(accepted);
-        setLegalReady(true);
-      }
+      let accepted = await readLegalAccepted();
       if (authenticated) {
-        if (!cancelled) setChecking(false);
+        if (!accepted) {
+          accepted = await readServerLegalAccepted();
+          if (accepted) await writeLegalAccepted(true);
+        }
+        if (!cancelled) {
+          setLegalAccepted(accepted);
+          setLegalReady(true);
+          setChecking(false);
+        }
         return;
       }
       const profile = await restoreSession();
@@ -54,8 +58,16 @@ export default function IndexScreen() {
           setSelectedBranch(profile.branch);
           completeOnboarding();
         }
+        if (!accepted) {
+          accepted = await readServerLegalAccepted();
+          if (accepted) await writeLegalAccepted(true);
+        }
       }
-      setChecking(false);
+      if (!cancelled) {
+        setLegalAccepted(accepted);
+        setLegalReady(true);
+        setChecking(false);
+      }
     }
     void restore();
     return () => {

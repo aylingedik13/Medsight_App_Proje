@@ -429,9 +429,6 @@ export function SettingsScreen({
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl }}>
-      <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-        {t('settings')}
-      </AppText>
       <AppText tokens={tokens} size="sm" weight="semibold">
         {t('educationWarning')}
       </AppText>

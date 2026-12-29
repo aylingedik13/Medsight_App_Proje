@@ -101,6 +101,8 @@ async function resetStore() {
     staffTool: 'guides',
     radarFocusItemId: null,
     plantCellNoteId: null,
+    routeStack: [],
+    detailBack: null,
     authenticated: true,
     profile: { displayName: 'Ayşe Yılmaz', username: 'ayse_med', branch: 'nursing' },
     themePreference: 'system',
@@ -2917,5 +2919,116 @@ describe('Faz 21 yayın', () => {
     expect(screen.getByText('Aydınlatma metni')).toBeTruthy();
     expect(screen.getByText('Açık rıza')).toBeTruthy();
     expect(screen.getByText('Kullanım koşulları')).toBeTruthy();
+  });
+
+  it('oturum varken sunucu onayı yasal ekranı atlar', async () => {
+    await writeLegalAccepted(false);
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'home' });
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/legal') && !url.includes('/legal/consent')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            schema_version: 1,
+            lawyerApproved: false,
+            accepted: true,
+            documents: { privacy: 'p', consent: 'c', terms: 't' },
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ notes: [], conflicts: [] }) };
+    }) as unknown as typeof fetch;
+    await render(<IndexScreen />);
+    expect(await screen.findByLabelText('Menüyü aç')).toBeTruthy();
+    expect(screen.queryByText('Yasal metinler')).toBeNull();
+  });
+
+  it('geri düğmesi bir önceki ekrana döner', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'home', routeStack: [] });
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByLabelText('Menüyü aç'));
+    await fireEvent.press(await screen.findByText('Ayarlar'));
+    expect(await screen.findByText('Görünüm')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Geri'));
+    expect(useAppStore.getState().route).toBe('home');
+  });
+
+  it('ana sayfada Geri yoktur', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'home', routeStack: [] });
+    await render(<IndexScreen />);
+    expect(screen.queryByLabelText('Geri')).toBeNull();
+  });
+
+  it.each([
+    'discover',
+    'sigi',
+    'myNotes',
+    'profile',
+    'settings',
+    'pool',
+    'billing',
+    'legal',
+    'scanReview',
+    'messages',
+    'dmReview',
+    'plantCell',
+    'catalogs',
+    'lectureNotes',
+    'lesson3d',
+    'articles',
+    'cases',
+    'staffTools',
+    'opportunities',
+    'market',
+    'news',
+  ] as const)('%s ekranında ortak Geri vardır', async (route) => {
+    if (route === 'market') {
+      globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/market/listings') || url.includes('/market/discounts') || url.includes('/cases/summary')) {
+          return { ok: true, status: 200, json: async () => ({ listings: [], items: [], empty: true, photosEnabled: false }) };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      }) as unknown as typeof fetch;
+    }
+    useAppStore.setState({
+      onboardingComplete: true,
+      authenticated: true,
+      route,
+      routeStack: ['home'],
+      detailBack: null,
+    });
+    await render(<IndexScreen />);
+    expect(await screen.findByLabelText('Geri')).toBeTruthy();
+  });
+
+  it('not yükleme detayında Geri yüklemeyi kapatır', async () => {
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'myNotes', routeStack: ['home'] });
+    await render(<IndexScreen />);
+    await fireEvent.press(screen.getByText('Dosya yükle'));
+    expect(screen.getByText('Galeriden seç')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Geri'));
+    expect(screen.queryByText('Galeriden seç')).toBeNull();
+    expect(useAppStore.getState().route).toBe('myNotes');
+    expect(screen.getByText('Dosya yükle')).toBeTruthy();
+  });
+
+  it('ilan ver açıkken Geri formu kapatır', async () => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/market/listings') || url.includes('/market/discounts') || url.includes('/cases/summary')) {
+        return { ok: true, status: 200, json: async () => ({ listings: [], items: [], empty: true, photosEnabled: false }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    useAppStore.setState({ onboardingComplete: true, authenticated: true, route: 'market', routeStack: ['home'] });
+    await render(<IndexScreen />);
+    await fireEvent.press(await screen.findByText('İlan ver'));
+    expect(screen.getByText('Sıfır / hiç kullanılmamış')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Geri'));
+    expect(screen.queryByText('Sıfır / hiç kullanılmamış')).toBeNull();
+    expect(useAppStore.getState().route).toBe('market');
   });
 });

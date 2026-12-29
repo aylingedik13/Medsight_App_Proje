@@ -1,13 +1,15 @@
-import { layoutMode, type MessageKey } from '@medsight/shared';
+import { layoutMode, type AppRoute, type MessageKey } from '@medsight/shared';
 import { useEffect } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { Alert, BackHandler, Platform, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomNav } from '@/components/shell/bottom-nav';
 import { DrawerMenu } from '@/components/shell/drawer-menu';
 import { OfflineBanner } from '@/components/shell/offline-banner';
+import { bindRouteHistory } from '@/components/shell/route-history';
 import { SidePanel } from '@/components/shell/side-panel';
 import { TopBar } from '@/components/shell/top-bar';
+import { ScreenHeader } from '@/components/ui/screen-header';
 import { HomeScreen } from '@/screens/home-screen';
 import { LectureNotesScreen } from '@/screens/lecture-notes-screen';
 import { NotesScreen } from '@/screens/notes-screen';
@@ -29,9 +31,35 @@ import { LegalScreen } from '@/screens/legal-screen';
 import { MessagesScreen } from '@/screens/messages-screen';
 import { DmReviewScreen } from '@/screens/dm-review-screen';
 import { PlantCellGate } from '@/screens/plant-cell-gate';
+import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
 import { useAppTheme } from '@/theme/use-app-theme';
 import { probeConnection } from '@/vault/probe-connection';
+
+const routeTitle: Record<AppRoute, MessageKey> = {
+  home: 'home',
+  discover: 'discover',
+  sigi: 'sigi',
+  myNotes: 'myNotes',
+  profile: 'profile',
+  settings: 'settings',
+  pool: 'poolTitle',
+  billing: 'billingTitle',
+  legal: 'legalTitle',
+  scanReview: 'scanReviewTitle',
+  messages: 'messages',
+  dmReview: 'dmAdminReports',
+  plantCell: 'plantCellTitle',
+  catalogs: 'catalogs',
+  lectureNotes: 'lectureNotes',
+  lesson3d: 'lesson3d',
+  articles: 'articles',
+  cases: 'cases',
+  staffTools: 'staffTools',
+  opportunities: 'opportunities',
+  market: 'market',
+  news: 'news',
+};
 
 const placeholderTitle: Record<string, MessageKey> = {
   discover: 'discover',
@@ -50,6 +78,7 @@ const placeholderTitle: Record<string, MessageKey> = {
 
 export function AppShell() {
   const { tokens } = useAppTheme();
+  const { t } = useCopy();
   const { width } = useWindowDimensions();
   const route = useAppStore((state) => state.route);
   const statusBanner = useAppStore((state) => state.statusBanner);
@@ -58,6 +87,20 @@ export function AppShell() {
   const mode = layoutMode(width);
   const visibleBanner =
     statusBanner === 'vault' || statusBanner === 'sync' || statusBanner === 'session' ? statusBanner : null;
+
+  useEffect(() => {
+    const confirmExit = () => {
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        return window.confirm(`${t('exitAppTitle')}\n${t('exitAppBody')}`);
+      }
+      Alert.alert(t('exitAppTitle'), t('exitAppBody'), [
+        { text: t('exitAppCancel'), style: 'cancel' },
+        { text: t('exitAppConfirm'), style: 'destructive', onPress: () => BackHandler.exitApp() },
+      ]);
+      return true;
+    };
+    return bindRouteHistory(confirmExit);
+  }, [t]);
 
   useEffect(() => {
     void probeConnection();
@@ -97,7 +140,7 @@ export function AppShell() {
   else if (route === 'market') body = <MarketScreen tokens={tokens} />;
   else if (route === 'billing') body = <BillingScreen tokens={tokens} />;
   else if (route === 'articles') body = <ArticlesScreen tokens={tokens} />;
-  else if (route === 'legal') body = <LegalScreen tokens={tokens} />;
+  else if (route === 'legal') body = <LegalScreen tokens={tokens} showTitle={false} />;
   else if (route === 'messages') body = <MessagesScreen tokens={tokens} />;
   else if (route === 'dmReview') body = <DmReviewScreen tokens={tokens} />;
   else if (route === 'plantCell') body = <PlantCellGate tokens={tokens} />;
@@ -110,22 +153,7 @@ export function AppShell() {
       <View style={{ flex: 1, flexDirection: mode === 'side-panel' ? 'row' : 'column' }}>
         {mode === 'side-panel' ? <SidePanel tokens={tokens} /> : null}
         <View style={{ flex: 1 }}>
-          {route === 'myNotes' ||
-          route === 'sigi' ||
-          route === 'lectureNotes' ||
-          route === 'lesson3d' ||
-          route === 'cases' ||
-          route === 'staffTools' ||
-          route === 'news' ||
-          route === 'opportunities' ||
-          route === 'articles' ||
-          route === 'profile' ||
-          route === 'legal' ||
-          route === 'messages' ||
-          route === 'dmReview' ||
-          route === 'plantCell' ? null : (
-            <TopBar tokens={tokens} />
-          )}
+          {route === 'home' ? <TopBar tokens={tokens} /> : <ScreenHeader tokens={tokens} title={t(routeTitle[route])} />}
           {visibleBanner ? (
             <OfflineBanner tokens={tokens} kind={visibleBanner} onRetry={() => void probeConnection()} />
           ) : null}

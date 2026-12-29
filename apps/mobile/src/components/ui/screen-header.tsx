@@ -1,23 +1,21 @@
 import { spacing, touchTarget, type ThemeTokens } from '@medsight/shared';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
+import { AppBackButton } from '@/components/ui/app-back-button';
 import { AppText } from '@/components/ui/app-text';
-import { Glyph } from '@/components/ui/glyph';
-import { useCopy } from '@/i18n/use-copy';
-import { useAppStore } from '@/state/app-store';
 
 export function ScreenHeader({
   tokens,
   title,
   right,
+  onBack,
 }: {
   tokens: ThemeTokens;
   title: string;
   right?: ReactNode;
+  onBack?: () => void;
 }) {
-  const { t } = useCopy();
-  const setRoute = useAppStore((state) => state.setRoute);
   return (
     <View
       style={{
@@ -29,14 +27,7 @@ export function ScreenHeader({
         backgroundColor: tokens.bg,
       }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('back')}
-        onPress={() => setRoute('home')}
-        style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center' }}
-      >
-        <Glyph name="back" tokens={tokens} />
-      </Pressable>
+      <AppBackButton tokens={tokens} onPress={onBack} />
       <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
         {title}
       </AppText>

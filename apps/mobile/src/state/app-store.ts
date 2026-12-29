@@ -40,6 +40,8 @@ type AppState = {
   messageThreadId: string | null;
   messagePane: 'list' | 'requests' | 'restricted' | 'blocked' | 'thread' | 'compose';
   plantCellNoteId: string | null;
+  routeStack: AppRoute[];
+  detailBack: (() => boolean) | null;
   authenticated: boolean;
   profile: {
     displayName: string;
@@ -84,6 +86,8 @@ type AppState = {
   completeOnboarding: () => void;
   setDrawerOpen: (open: boolean) => void;
   setRoute: (route: AppRoute) => void;
+  goBack: () => boolean;
+  setDetailBack: (handler: (() => boolean) | null) => void;
   setTab: (tab: BottomTabId) => void;
   setFeedChip: (chip: FeedChipId) => void;
   setScreenStatus: (status: ScreenStatus) => void;
@@ -126,6 +130,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   messageThreadId: null,
   messagePane: 'list',
   plantCellNoteId: null,
+  routeStack: [],
+  detailBack: null,
   authenticated: false,
   profile: null,
   setAuthenticated: (authenticated) => set({ authenticated }),
@@ -207,10 +213,38 @@ export const useAppStore = create<AppState>((set, get) => ({
       selectedDepartments: [...get().selectedDepartments, id],
     });
   },
-  completeOnboarding: () => set({ onboardingComplete: true, drawerOpen: false, route: 'home' }),
+  completeOnboarding: () => set({ onboardingComplete: true, drawerOpen: false, route: 'home', routeStack: [] }),
   setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
-  setRoute: (route) => set({ route, drawerOpen: false }),
-  setTab: (tab) => set({ route: tab, drawerOpen: false }),
+  setRoute: (route) => {
+    const current = get().route;
+    if (current === route) {
+      set({ drawerOpen: false });
+      return;
+    }
+    set({ route, drawerOpen: false, routeStack: [...get().routeStack, current], detailBack: null });
+  },
+  setDetailBack: (detailBack) => set({ detailBack }),
+  goBack: () => {
+    const { route, routeStack, detailBack } = get();
+    if (detailBack?.()) return true;
+    if (route === 'home' && routeStack.length === 0) return false;
+    const previous = routeStack[routeStack.length - 1] ?? 'home';
+    set({
+      route: previous,
+      routeStack: routeStack.slice(0, -1),
+      drawerOpen: false,
+      detailBack: null,
+    });
+    return true;
+  },
+  setTab: (tab) => {
+    const current = get().route;
+    if (current === tab) {
+      set({ drawerOpen: false });
+      return;
+    }
+    set({ route: tab, drawerOpen: false, routeStack: [...get().routeStack, current], detailBack: null });
+  },
   setFeedChip: (feedChip) => set({ feedChip }),
   setScreenStatus: (screenStatus) => set({ screenStatus }),
   setConnection: (connection) => set({ connection }),
@@ -218,11 +252,47 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSigiAdminUpload: (sigiAdminUpload) => set({ sigiAdminUpload }),
   setAnatomyScene: (anatomySceneId, anatomyQuery = '') => set({ anatomySceneId, anatomyQuery }),
   setStaffTool: (staffTool) => set({ staffTool }),
-  openStaffTool: (staffTool) => set({ staffTool, route: 'staffTools', drawerOpen: false }),
-  openRadarTarget: (route, itemId) => set({ route, radarFocusItemId: itemId, drawerOpen: false }),
-  openMessages: (pane = 'list', threadId = null) =>
-    set({ route: 'messages', messagePane: pane, messageThreadId: threadId, drawerOpen: false }),
-  openPlantCell: (noteId = null) => set({ route: 'plantCell', plantCellNoteId: noteId, drawerOpen: false }),
+  openStaffTool: (staffTool) => {
+    const current = get().route;
+    set({
+      staffTool,
+      route: 'staffTools',
+      drawerOpen: false,
+      routeStack: current === 'staffTools' ? get().routeStack : [...get().routeStack, current],
+      detailBack: null,
+    });
+  },
+  openRadarTarget: (route, itemId) => {
+    const current = get().route;
+    set({
+      route,
+      radarFocusItemId: itemId,
+      drawerOpen: false,
+      routeStack: current === route ? get().routeStack : [...get().routeStack, current],
+      detailBack: null,
+    });
+  },
+  openMessages: (pane = 'list', threadId = null) => {
+    const current = get().route;
+    set({
+      route: 'messages',
+      messagePane: pane,
+      messageThreadId: threadId,
+      drawerOpen: false,
+      routeStack: current === 'messages' ? get().routeStack : [...get().routeStack, current],
+      detailBack: null,
+    });
+  },
+  openPlantCell: (noteId = null) => {
+    const current = get().route;
+    set({
+      route: 'plantCell',
+      plantCellNoteId: noteId,
+      drawerOpen: false,
+      routeStack: current === 'plantCell' ? get().routeStack : [...get().routeStack, current],
+      detailBack: null,
+    });
+  },
 }));
 
 function persist(state: AppState): void {

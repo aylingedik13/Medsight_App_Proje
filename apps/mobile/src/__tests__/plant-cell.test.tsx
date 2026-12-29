@@ -22,6 +22,19 @@ jest.mock('../i18n/detect-device-locale', () => ({
 
 const mockedDimensions = useWindowDimensions as unknown as jest.Mock;
 
+function flattenStyle(style: unknown): Record<string, unknown> {
+  if (typeof style === 'function') {
+    return flattenStyle((style as (state: { pressed: boolean }) => unknown)({ pressed: false }));
+  }
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map((item) => flattenStyle(item)));
+  }
+  if (style && typeof style === 'object') {
+    return style as Record<string, unknown>;
+  }
+  return {};
+}
+
 function sampleNote(overrides: Partial<ModelNote> = {}): ModelNote {
   return {
     schema_version: 1,
@@ -91,7 +104,7 @@ describe('Faz 23 bitki hücresi', () => {
     expect(screen.queryByText('Sürükleyerek döndürün, tekerlek veya iki parmakla yakınlaştırın.')).toBeNull();
     expect(await screen.findByText('Sıfırla')).toBeTruthy();
     expect(screen.getByText('Not al')).toBeTruthy();
-    expect(screen.getByText('Geri')).toBeTruthy();
+    expect(screen.getByLabelText('Geri')).toBeTruthy();
     expect(await screen.findByText('Bu modelin notları (0/50)')).toBeTruthy();
     expect(screen.getByLabelText('Başlığa göre ara')).toBeTruthy();
     expect(screen.getByLabelText('Bilgi')).toBeTruthy();
@@ -165,12 +178,56 @@ describe('Faz 23 bitki hücresi', () => {
     expect(getLastDevStep()).toBe('editor_open');
   });
 
-  it('sahne açıkken çizim katmanı görünmez', async () => {
+  it('not alırken canlı sahne kalkar ve yalnızca editör kalır', async () => {
     await openPlantCell();
     expect(await screen.findByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeTruthy();
     expect(screen.queryByText('Kalem')).toBeNull();
     await fireEvent.press(screen.getByText('Not al'));
     expect(await screen.findByText('Kalem')).toBeTruthy();
+    expect(screen.queryByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeNull();
+    expect(screen.queryByLabelText('plant-cell-stage')).toBeNull();
+    expect(screen.getByLabelText('bitki-hucresi-cizim')).toBeTruthy();
+    expect(screen.getByLabelText('Yazı notu').props.multiline).toBe(true);
+    expect(screen.getByLabelText('Yazı notu').props.style.minHeight).toBeGreaterThanOrEqual(96);
+    expect(screen.getByText('Notu kaydet')).toBeTruthy();
+    expect(screen.getByText('Görüntüyü kaydet')).toBeTruthy();
+  });
+
+  it('çizim yüzeyi görüntü boyutunda kalır ve taşmayı keser', async () => {
+    await openPlantCell();
+    await fireEvent.press(await screen.findByText('Not al'));
+    const surface = await screen.findByLabelText('bitki-hucresi-cizim');
+    expect(surface.props.style.overflow).toBe('hidden');
+    expect(surface.props.style.userSelect).toBe('none');
+    expect(surface.props.style.touchAction).toBe('none');
+    expect(surface.props.style.width).toBeGreaterThan(0);
+    expect(surface.props.style.height).toBeGreaterThan(0);
+    expect(surface.props.style.maxWidth).toBe('100%');
+  });
+
+  it('kayıt düğmeleri editör genişliğine sığar', async () => {
+    mockedDimensions.mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 1 });
+    await openPlantCell();
+    await fireEvent.press(await screen.findByText('Not al'));
+    const save = flattenStyle((await screen.findByLabelText('Notu kaydet')).props.style);
+    const saveImage = flattenStyle(screen.getByLabelText('Görüntüyü kaydet').props.style);
+    expect(save.width).toBe('100%');
+    expect(save.maxWidth).toBe('100%');
+    expect(saveImage.width).toBe('100%');
+    expect(saveImage.maxWidth).toBe('100%');
+  });
+
+  it('editörde Geri taslağı silmeden sahneyi geri getirir', async () => {
+    await openPlantCell();
+    await fireEvent.press(await screen.findByText('Not al'));
+    await fireEvent.changeText(await screen.findByLabelText('Başlık'), 'Yarım not');
+    await fireEvent.changeText(screen.getByLabelText('Yazı notu'), 'Taslak yazı');
+    await fireEvent.press(screen.getByLabelText('Geri'));
+    expect(await screen.findByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeTruthy();
+    expect(screen.queryByText('Kalem')).toBeNull();
+    await fireEvent.press(await screen.findByText('Not al'));
+    expect(await screen.findByDisplayValue('Yarım not')).toBeTruthy();
+    expect(screen.getByDisplayValue('Taslak yazı')).toBeTruthy();
     expect(screen.queryByLabelText('bitki-hucresi-sahne zoom 1.00 donus 0.00 0.00')).toBeNull();
   });
 
@@ -312,7 +369,7 @@ describe('Faz 23 bitki hücresi', () => {
     expect(await screen.findByText('Kalem')).toBeTruthy();
     expect(screen.getByLabelText('Yazı notu')).toBeTruthy();
     expect(screen.getByText('Notu kaydet')).toBeTruthy();
-    expect(screen.getByText('Bitki Hücresi, Organellere Göre Renk Kodlaması')).toBeTruthy();
+    expect(screen.getAllByText('Bitki Hücresi, Organellere Göre Renk Kodlaması').length).toBeGreaterThan(0);
   });
 
   it('açık temada çizim araçları ve not metni durur', async () => {
@@ -355,7 +412,7 @@ describe('Faz 23 bitki hücresi', () => {
     expect(await screen.findByText('Bu modelin notları (50/50)')).toBeTruthy();
     await fireEvent.press(await screen.findByText('Not al'));
     await fireEvent.press(await screen.findByText('Notu kaydet'));
-    expect(await screen.findByText('Bu model için en fazla 50 not kaydedilebilir.')).toBeTruthy();
+    expect((await screen.findAllByText('Bu model için en fazla 50 not kaydedilebilir.')).length).toBeGreaterThan(0);
   });
 
   it('çevrimdışıyken kayıtlı 3D not listelenir', async () => {

@@ -23,9 +23,6 @@ export function PlaceholderScreen({
 
   return (
     <View style={{ flex: 1, padding: spacing.lg, gap: spacing.md }}>
-      <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-        {t(titleKey)}
-      </AppText>
       <AppText tokens={tokens} tone="muted">
         {titleKey === 'catalogs' ? t('catalogsHint') : t('laterPhase')}
       </AppText>

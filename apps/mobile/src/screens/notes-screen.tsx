@@ -19,6 +19,7 @@ import { Glyph } from '@/components/ui/glyph';
 import { useCopy } from '@/i18n/use-copy';
 import { UploadScreen } from '@/screens/upload-screen';
 import { useAppStore } from '@/state/app-store';
+import { useDetailBack } from '@/state/use-detail-back';
 import { getNotesVault } from '@/vault/runtime';
 import { disableScreenshotGuard, enableScreenshotGuard } from '@/vault/screenshot';
 import { syncNotesVault } from '@/vault/sync';
@@ -35,7 +36,6 @@ const tagKey: Record<NoteTag, 'tagShift' | 'tagEncrypted' | 'tagLesson' | 'tagSi
 
 export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
-  const setRoute = useAppStore((state) => state.setRoute);
   const openPlantCell = useAppStore((state) => state.openPlantCell);
   const connection = useAppStore((state) => state.connection);
   const setStatusBanner = useAppStore((state) => state.setStatusBanner);
@@ -140,6 +140,8 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
   );
   const pinned = useMemo(() => visible.filter((note) => note.pinned), [visible]);
   const rest = useMemo(() => visible.filter((note) => !note.pinned), [visible]);
+  useDetailBack(showUpload, () => setShowUpload(false));
+
   const grouped = useMemo(() => {
     const parsed = rest
       .map((note) => {
@@ -244,20 +246,9 @@ export function NotesScreen({ tokens }: { tokens: ThemeTokens }) {
           paddingHorizontal: spacing.md,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
         }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('back')}
-          onPress={() => setRoute('home')}
-          style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center' }}
-        >
-          <Glyph name="back" tokens={tokens} />
-        </Pressable>
-        <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-          {t('notesTitle')}
-        </AppText>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('notesSearch')}

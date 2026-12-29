@@ -13,7 +13,7 @@ import {
   type ThemeTokens,
 } from '@medsight/shared';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Platform, ScrollView, TextInput, View } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
@@ -28,7 +28,6 @@ type AuditBody = PoolAuditList;
 
 export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
-  const setRoute = useAppStore((state) => state.setRoute);
   const connection = useAppStore((state) => state.connection);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
   const [reviewOnWeb, setReviewOnWeb] = useState(false);
@@ -133,9 +132,6 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
   if (status !== 'ready' && status !== 'empty') {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-        <AppText tokens={tokens} weight="bold" size="lg" accessibilityRole="header">
-          {reviewOnWeb ? t('poolReviewTitle') : t('poolTitle')}
-        </AppText>
         <ScreenState tokens={tokens} status={status} onRetry={() => void load()} />
         <AppText tokens={tokens} size="sm" tone="muted">
           {t('educationWarning')}
@@ -148,28 +144,12 @@ export function PoolScreen({ tokens }: { tokens: ThemeTokens }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-      <View
-        style={{
-          minHeight: 56,
-          paddingHorizontal: spacing.md,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: spacing.sm,
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('back')}
-          onPress={() => setRoute('profile')}
-          style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center' }}
-        >
-          <AppText tokens={tokens}>←</AppText>
-        </Pressable>
-        <AppText tokens={tokens} weight="bold" size="lg" accessibilityRole="header">
-          {reviewOnWeb ? t('poolReviewTitle') : t('poolTitle')}
-        </AppText>
-      </View>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
+        {reviewOnWeb ? (
+          <AppText tokens={tokens} weight="bold" size="lg" accessibilityRole="header">
+            {t('poolReviewTitle')}
+          </AppText>
+        ) : null}
         <AppText tokens={tokens} size="sm">
           {reviewOnWeb ? t('poolReviewHint') : t('poolStatusHint')}
         </AppText>

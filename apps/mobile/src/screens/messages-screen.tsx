@@ -6,7 +6,7 @@ import {
   touchTarget,
   type ThemeTokens,
 } from '@medsight/shared';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Linking, Modal, Platform, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 
 import { apiFetch } from '@/auth/session';
@@ -75,7 +75,6 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
   const pane = useAppStore((state) => state.messagePane);
   const threadId = useAppStore((state) => state.messageThreadId);
   const openMessages = useAppStore((state) => state.openMessages);
-  const setRoute = useAppStore((state) => state.setRoute);
   const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error' | 'offline'>('loading');
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [query, setQuery] = useState('');
@@ -326,11 +325,6 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
     }
   }
 
-  function goBack() {
-    if (pane === 'list') setRoute('home');
-    else openMessages('list');
-  }
-
   function mediaBlockedReason(): string | null {
     if (!mediaEnabled) return t('dmMediaOff');
     if (threadStatus !== 'open') return t('dmMediaRequest');
@@ -492,7 +486,6 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
   if (allowed === null) {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-        <Header tokens={tokens} title={t('messages')} onBack={() => setRoute('home')} />
         <ScreenState
           tokens={tokens}
           status={status === 'error' || status === 'offline' ? status : 'loading'}
@@ -505,7 +498,6 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
   if (!allowed) {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-        <Header tokens={tokens} title={t('messages')} onBack={() => setRoute('home')} />
         <View style={{ padding: spacing.lg, gap: spacing.md }}>
           <AppText tokens={tokens}>{t('dmAdultOnly')}</AppText>
           <AppText tokens={tokens} size="sm" tone="muted">
@@ -518,32 +510,44 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: tokens.bg }}>
-      <Header
-        tokens={tokens}
-        title={title}
-        onBack={goBack}
-        right={
-          pane === 'list' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('dmCompose')}
-              onPress={() => openMessages('compose')}
-              style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Glyph name="notes" tokens={tokens} />
-            </Pressable>
-          ) : pane === 'thread' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('dmMore')}
-              onPress={() => setMenuOpen((value) => !value)}
-              style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <AppText tokens={tokens}>⋮</AppText>
-            </Pressable>
-          ) : null
-        }
-      />
+      <View
+        style={{
+          minHeight: 56,
+          paddingHorizontal: spacing.md,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        {pane === 'list' ? (
+          <View style={{ flex: 1 }} />
+        ) : (
+          <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header" style={{ flex: 1 }}>
+            {title}
+          </AppText>
+        )}
+        {pane === 'list' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('dmCompose')}
+            onPress={() => openMessages('compose')}
+            style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Glyph name="notes" tokens={tokens} />
+          </Pressable>
+        ) : pane === 'thread' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('dmMore')}
+            onPress={() => setMenuOpen((value) => !value)}
+            style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <AppText tokens={tokens}>⋮</AppText>
+          </Pressable>
+        ) : (
+          <View style={{ minWidth: touchTarget, minHeight: touchTarget }} />
+        )}
+      </View>
       {status === 'loading' || status === 'error' || status === 'offline' ? (
         <ScreenState
           tokens={tokens}
@@ -1210,46 +1214,6 @@ export function MessagesScreen({ tokens }: { tokens: ThemeTokens }) {
           </Modal>
         </View>
       )}
-    </View>
-  );
-}
-
-function Header({
-  tokens,
-  title,
-  onBack,
-  right,
-}: {
-  tokens: ThemeTokens;
-  title: string;
-  onBack: () => void;
-  right?: ReactNode;
-}) {
-  const { t } = useCopy();
-  return (
-    <View
-      style={{
-        minHeight: 56,
-        paddingHorizontal: spacing.md,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: tokens.bg,
-      }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('back')}
-        onPress={onBack}
-        style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center' }}
-      >
-        <Glyph name="back" tokens={tokens} />
-      </Pressable>
-      <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header" style={{ flex: 1, textAlign: 'center' }}>
-        {title}
-      </AppText>
-      <View style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
-        {right ?? null}
-      </View>
     </View>
   );
 }

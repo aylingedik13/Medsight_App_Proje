@@ -13,7 +13,6 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { apiFetch } from '@/auth/session';
 import { AppButton } from '@/components/ui/app-button';
 import { AppText } from '@/components/ui/app-text';
-import { Glyph } from '@/components/ui/glyph';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
@@ -30,7 +29,6 @@ const kindKey: Record<StudyItemKind, 'studyKindCritical' | 'studyKindMechanism' 
 
 export function LectureNotesScreen({ tokens }: { tokens: ThemeTokens }) {
   const { t } = useCopy();
-  const setRoute = useAppStore((state) => state.setRoute);
   const status = useAppStore((state) => state.screenStatus);
   const setScreenStatus = useAppStore((state) => state.setScreenStatus);
   const connection = useAppStore((state) => state.connection);
@@ -239,20 +237,9 @@ export function LectureNotesScreen({ tokens }: { tokens: ThemeTokens }) {
           paddingHorizontal: spacing.md,
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
         }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('back')}
-          onPress={() => setRoute('home')}
-          style={{ minWidth: touchTarget, minHeight: touchTarget, justifyContent: 'center' }}
-        >
-          <Glyph name="back" tokens={tokens} />
-        </Pressable>
-        <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-          {t('lectureNotes')}
-        </AppText>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('studyUpload')}

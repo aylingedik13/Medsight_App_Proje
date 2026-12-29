@@ -15,6 +15,7 @@ import { AppText } from '@/components/ui/app-text';
 import { ScreenState } from '@/components/ui/screen-state';
 import { useCopy } from '@/i18n/use-copy';
 import { useAppStore } from '@/state/app-store';
+import { useDetailBack } from '@/state/use-detail-back';
 import { keepDraft, latestDraft } from '@/vault/drafts';
 
 type CaseListItem = {
@@ -237,6 +238,15 @@ export function CasesScreen({ tokens }: { tokens: ThemeTokens }) {
     return Math.min(1, session.step / session.stepCount);
   }, [session]);
 
+  useDetailBack(session !== null || shareOpen, () => {
+    if (shareOpen) {
+      setShareOpen(false);
+      return;
+    }
+    setSession(null);
+    void loadList();
+  });
+
   if (status !== 'ready' && !session) {
     return (
       <View style={{ flex: 1, backgroundColor: tokens.bg }}>
@@ -261,19 +271,6 @@ export function CasesScreen({ tokens }: { tokens: ThemeTokens }) {
             gap: spacing.sm,
           }}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('caseBack')}
-            onPress={() => {
-              setSession(null);
-              void loadList();
-            }}
-            style={{ minHeight: touchTarget, minWidth: touchTarget, justifyContent: 'center' }}
-          >
-            <AppText tokens={tokens} size="lg">
-              ‹
-            </AppText>
-          </Pressable>
           <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
             {t('casePlay')}
           </AppText>
@@ -549,9 +546,6 @@ export function CasesScreen({ tokens }: { tokens: ThemeTokens }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: tokens.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}>
-      <AppText tokens={tokens} size="lg" weight="bold" accessibilityRole="header">
-        {t('cases')}
-      </AppText>
       <AppText tokens={tokens} size="sm" weight="semibold">
         {t('educationWarning')}
       </AppText>
